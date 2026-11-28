@@ -5,6 +5,7 @@ import { mapNowPlaying, type NowPlaying } from './now-playing';
 import { positionAt, type PositionClock } from './position';
 
 export const RESYNC_INTERVAL_MS = 15_000;
+const MAX_RESYNC_PASSES = 3;
 export const POLL_INTERVAL_MS = 2_000;
 
 const IDLE_CLOCK: PositionClock = { base: 0, at: 0, playing: false, duration: 0 };
@@ -26,6 +27,8 @@ export class PlayerStore {
   readonly #api: KodiApi;
   #resyncing: Promise<void> | null = null;
   #again = false;
+  #epoch = 0;
+  #stopStart: (() => void) | null = null;
   #pollTimer: ReturnType<typeof setInterval> | undefined;
 
   constructor(api: KodiApi) {
@@ -33,6 +36,7 @@ export class PlayerStore {
   }
 
   start(): () => void {
+    if (this.#stopStart) return this.#stopStart;
     const api = this.#api;
     const unsubscribe = [
       api.on('Player.OnPlay', (data) => this.#onPlaying(data.player.playerid, data.player.speed)),
@@ -41,25 +45,34 @@ export class PlayerStore {
         this.#onPlaying(data.player.playerid, data.player.speed),
       ),
       api.on('Player.OnPause', (data) => this.#onPause(data.player.playerid)),
-      api.on('Player.OnStop', () => this.#clear()),
+      api.on('Player.OnStop', () => {
+        this.#epoch++;
+        this.#clear();
+      }),
       api.on('Player.OnSeek', (data) => {
+        this.#epoch++;
         this.clock = { ...this.clock, base: fromKodiTime(data.player.time), at: Date.now() };
       }),
       api.on('Player.OnPropertyChanged', (data) => {
+        this.#epoch++;
         if (data.property.shuffled !== undefined) this.shuffled = data.property.shuffled;
         if (data.property.repeat !== undefined) this.repeat = data.property.repeat;
       }),
       api.on('Application.OnVolumeChanged', (data) => {
+        this.#epoch++;
         this.volume = data.volume;
         this.muted = data.muted;
       }),
     ];
     const interval = setInterval(() => this.#background(), RESYNC_INTERVAL_MS);
-    return () => {
+    this.#stopStart = () => {
+      this.#epoch++;
+      this.#stopStart = null;
       for (const off of unsubscribe) off();
       clearInterval(interval);
       this.setPolling(false);
     };
+    return this.#stopStart;
   }
 
   setPolling(enabled: boolean): void {
@@ -79,33 +92,47 @@ export class PlayerStore {
       return this.#resyncing;
     }
     this.#resyncing = (async () => {
-      do {
+      for (let pass = 1; ; pass++) {
         this.#again = false;
-        await this.#doResync();
-      } while (this.#again);
+        await this.#doResync(pass >= MAX_RESYNC_PASSES);
+        if (!this.#again) break;
+      }
     })().finally(() => {
       this.#resyncing = null;
     });
     return this.#resyncing;
   }
 
-  async #doResync(): Promise<void> {
+  async #doResync(lastPass: boolean): Promise<void> {
+    const epoch = this.#epoch;
+    const stale = () => !lastPass && this.#epoch !== epoch;
     const [players, app] = await Promise.all([
       this.#api.getActivePlayers(),
       this.#api.getApplicationProperties(),
     ]);
-    this.volume = app.volume;
-    this.muted = app.muted;
     const audio = players.find((player) => player.type === 'audio');
     if (!audio) {
+      if (stale()) {
+        this.#again = true;
+        return;
+      }
+      this.volume = app.volume;
+      this.muted = app.muted;
       this.#clear();
       return;
     }
+    const at = Date.now();
     const [item, properties] = await Promise.all([
       this.#api.getPlayerItem(audio.playerid),
       this.#api.getPlayerProperties(audio.playerid),
     ]);
+    if (stale()) {
+      this.#again = true;
+      return;
+    }
     const playing = properties.speed !== 0;
+    this.volume = app.volume;
+    this.muted = app.muted;
     this.playerId = audio.playerid;
     this.item = mapNowPlaying(item);
     this.playing = playing;
@@ -113,13 +140,14 @@ export class PlayerStore {
     this.repeat = properties.repeat;
     this.clock = {
       base: fromKodiTime(properties.time),
-      at: Date.now(),
+      at,
       playing,
       duration: fromKodiTime(properties.totaltime) || item.duration || 0,
     };
   }
 
   #onPlaying(playerid: number, speed: number): void {
+    this.#epoch++;
     const now = Date.now();
     this.playerId = playerid;
     this.playing = speed !== 0;
@@ -133,6 +161,7 @@ export class PlayerStore {
   }
 
   #onPause(playerid: number): void {
+    this.#epoch++;
     const now = Date.now();
     this.playerId = playerid;
     this.playing = false;

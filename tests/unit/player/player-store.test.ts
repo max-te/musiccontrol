@@ -173,4 +173,100 @@ describe('PlayerStore', () => {
     await store.resync();
     expect(store.item).toMatchObject({ trackId: null, title: 'Radio Stream', albumId: null });
   });
+
+  describe('stale in-flight resync', () => {
+    function deferredProperties(properties: Record<string, unknown> = {}) {
+      let resolve!: (value: unknown) => void;
+      const pending = new Promise((r) => {
+        resolve = r;
+      });
+      rpc.respond('Player.GetProperties', () => pending);
+      return {
+        resolve: () =>
+          resolve({
+            speed: 1,
+            time: t(1, 0),
+            totaltime: t(3, 50),
+            position: 0,
+            shuffled: false,
+            repeat: 'off',
+            playlistid: 0,
+            ...properties,
+          }),
+      };
+    }
+
+    it('does not undo an OnStop that arrived mid-resync', async () => {
+      kodiPlaying(rpc);
+      const stale = deferredProperties();
+      const done = store.resync();
+      await vi.advanceTimersByTimeAsync(0);
+      rpc.emit('Player.OnStop', { end: true, item: { id: 42, type: 'song' } });
+      kodiIdle(rpc);
+      stale.resolve();
+      await done;
+      expect(store.item).toBeNull();
+      expect(store.playing).toBe(false);
+    });
+
+    it('does not rewind an OnSeek that arrived mid-resync', async () => {
+      kodiPlaying(rpc);
+      const stale = deferredProperties();
+      const done = store.resync();
+      await vi.advanceTimersByTimeAsync(0);
+      rpc.emit('Player.OnSeek', {
+        item: { id: 42, type: 'song' },
+        player: { playerid: 0, speed: 1, time: t(2, 0), seekoffset: t(1, 0) },
+      });
+      kodiPlaying(rpc, { time: t(2, 0) });
+      stale.resolve();
+      await done;
+      expect(store.clock.base).toBe(120);
+    });
+
+    it('keeps an OnVolumeChanged that arrived mid-resync', async () => {
+      kodiPlaying(rpc);
+      let release!: () => void;
+      const gate = new Promise<void>((r) => {
+        release = r;
+      });
+      rpc.respond('Player.GetActivePlayers', async () => {
+        await gate;
+        return [{ playerid: 0, playertype: 'internal', type: 'audio' }];
+      });
+      const done = store.resync();
+      await vi.advanceTimersByTimeAsync(0);
+      rpc.emit('Application.OnVolumeChanged', { volume: 30, muted: false });
+      rpc.respond('Application.GetProperties', { volume: 30, muted: false });
+      release();
+      await done;
+      expect(store.volume).toBe(30);
+    });
+
+    it('applies the result after 3 passes even if events keep arriving', async () => {
+      kodiPlaying(rpc);
+      let calls = 0;
+      rpc.respond('Player.GetProperties', async () => {
+        calls += 1;
+        await Promise.resolve();
+        rpc.emit('Application.OnVolumeChanged', { volume: 30, muted: false });
+        return {
+          speed: 1,
+          time: t(1, 0),
+          totaltime: t(3, 50),
+          position: 0,
+          shuffled: false,
+          repeat: 'off',
+          playlistid: 0,
+        };
+      });
+      await store.resync();
+      expect(calls).toBe(3);
+      expect(store.item?.title).toBe('Dancing Queen');
+    });
+  });
+
+  it('start() while started returns the same stop function', () => {
+    expect(store.start()).toBe(stop);
+  });
 });
