@@ -10,7 +10,7 @@ also connected to the TV) and is used exclusively for music. The library is unde
 hand-tagged MP3s, with many samplers, best-ofs and compilations, tagged **inconsistently** (some compilations
 lack an album artist, so Kodi splits them up).
 
-The users (non-technical, German-speaking) control it from iPhones and iPads. Existing iOS Kodi remotes are
+The users (German-speaking, technically literate IT project managers, but not programmers) control it from iPhones and iPads. Existing iOS Kodi remotes are
 poorly designed, outdated and make the library hard to search.
 
 **Product goal:** A touch-friendly, music-focused web interface for Kodi, inspired by Yatse, Spotify and
@@ -46,7 +46,7 @@ rewrites.
 - Local library mirror, normalization (sub-projects 4–5)
 - Direct AVR control (volume goes through Kodi and CEC; AVR network APIs are out of scope)
 - Offline support / service worker (not possible on a plain-HTTP LAN origin; not needed)
-- Editing tags or the Kodi library
+- Editing tags or individual library entries (triggering a full library scan/clean *is* in scope, see §3)
 - Light theme
 - Video features of any kind
 
@@ -83,6 +83,7 @@ Kodi 21 on LibreELEC 12 ──HDMI/CEC──▶ AVR
 | `playback` | `PlaybackService`: `playTracks(tracks, startIndex)`, `togglePause`, `next`, `previous`, `seek(seconds)`, `setShuffle`, `cycleRepeat`, `volumeUp`, `volumeDown`, `toggleMute`. | `kodi/api` |
 | `player` | `PlayerStore` (runes-based class): connection-aware player state (current item, play/pause/stop, position, duration, shuffle, repeat, muted). Driven by notifications. Position runs on a local clock between events. | `kodi/api` |
 | `artwork` | Converts Kodi `image://` URLs to `/image/` URLs (respecting the configured host), and creates placeholder data (initials + hue from a hash of the title). | — |
+| `library/maintenance` | `LibraryMaintenanceStore`: scan/clean status (`idle` / `scanning` / `cleaning`) from notifications + resync, and `startScan()` / `startClean()`. | `kodi/api` |
 | `connection` | Resolves host and ports (same origin by default, overrides in `localStorage`), owns the `JsonRpcClient` instance, exposes connection state and transport mode. | `kodi/rpc` |
 | `i18n` | Paraglide setup, locale selection (setting > browser language > `de`). | — |
 | `ui/` | Design tokens (CSS custom properties) and primitives: `IconButton`, `Slider`, `Sheet`, `AlbumTile`, `TrackRow`, `TabBar`, `MiniPlayer`, `AlphabetScrubber`, `Toast`, `ConnectionBanner`. | — |
@@ -150,7 +151,7 @@ digit or symbol go under `#`.
 
 - Loads all albums with a single `AudioLibrary.GetAlbums` call, requesting only these properties:
   `title, displayartist, year, thumbnail, compilation`. Results are cached in memory for the session and
-  refreshed on `AudioLibrary.OnScanFinished`.
+  refreshed on `AudioLibrary.OnScanFinished` and `OnCleanFinished`.
 - Responsive cover grid: 2 columns on phones, then more up to 6 on large iPads, set with CSS grid
   `auto-fill` and a minimum tile width. Tile: square cover (or placeholder), title (1 line), artist (1 line).
 - Thumbnails use `loading="lazy"`. Tiles use `content-visibility: auto` with an intrinsic size.
@@ -196,6 +197,18 @@ Shuffle: step 3 gets `options: {shuffled: true}`.
 - Current transport mode (WebSocket / HTTP polling), with a hint for enabling remote control if it's
   HTTP polling.
 - Language: Automatic / Deutsch / English.
+- **Library maintenance:**
+  - *Bibliothek aktualisieren* (Update library) → `AudioLibrary.Scan`
+  - *Bibliothek bereinigen* (Clean library) → `AudioLibrary.Clean` (asks for confirmation first, since it
+    removes entries for missing files)
+  - Each button shows a running indicator while its job is in progress. Both are disabled while either
+    job runs.
+  - State comes from `AudioLibrary.OnScanStarted/OnScanFinished/OnCleanStarted/OnCleanFinished`, so jobs
+    started elsewhere (the TV UI, another device) are shown too.
+  - On connect/resync, scan state is read via `XBMC.GetInfoBooleans(["Library.IsScanningMusic"])`. Kodi
+    has no equivalent for clean, so a clean already running before connect is only shown once its
+    finished event arrives. That's acceptable, and noted in the UI code.
+  - When a scan or clean finishes, the album list cache is invalidated (see Albums).
 - App version (from `package.json`) and Kodi version.
 
 ## 4. Data flow and state
@@ -294,11 +307,14 @@ app always connects to the same origin. The `connection` module's "same origin" 
   - `PlayerStore` reducing scripted notification streams, including position interpolation
   - artwork URL helper and placeholder
   - router
+  - `LibraryMaintenanceStore`: state transitions from notification streams, resync via `GetInfoBooleans`,
+    buttons disabled while a job runs
 - **Component (Vitest + @testing-library/svelte):** `AlbumTile`, `TrackRow`, `AlphabetScrubber`,
   `MiniPlayer`, `ConnectionBanner`.
 - **E2E (Playwright, WebKit, iPhone 13 and iPad profiles)** against dockerized Kodi with the `sample`
   library: albums grid loads → open the multi-disc album → tap track 3 → mini-player and Now Playing show
-  it → pause → next. Plus: the connection banner appears when Kodi stops and disappears after restart.
+  it → pause → next. Plus: the connection banner appears when Kodi stops and disappears after restart. Plus: triggering a scan from Settings shows the running
+  indicator until `OnScanFinished`.
 - **Manual:** the `personal` profile (`~/Music`) and the real Pi before each release.
 - CI is out of scope for this sub-project. Everything runs locally through mise tasks.
 
@@ -329,6 +345,8 @@ mise.toml, package.json, vite.config.ts, tsconfig.json, playwright.config.ts
 3. An album can be played from any track. Now Playing reflects state changes made elsewhere (e.g. the TV
    remote) within 1 s over WebSocket.
 4. Volume −/+ and mute reach the AVR via CEC.
-5. After the iOS app is backgrounded and resumed, the connection and player state recover without a
+5. A library scan and a clean can be started from Settings; their progress state is shown, including for
+   jobs started from the TV UI.
+6. After the iOS app is backgrounded and resumed, the connection and player state recover without a
    manual reload.
-6. All unit, component and E2E tests pass, and `mise run check` is clean.
+7. All unit, component and E2E tests pass, and `mise run check` is clean.
