@@ -44,6 +44,8 @@
   {onpointermove}
   onpointerup={release}
   onpointercancel={release}
+  onlostpointercapture={release}
+  style:--rows={letters.length}
 >
   {#each letters as letter (letter)}
     <span class:active={letter === active}>{letter}</span>
@@ -60,17 +62,25 @@
     right: calc(var(--safe-right) + 2px);
     bottom: calc(var(--tabbar-height) + var(--miniplayer-height) + var(--safe-bottom) + 16px);
     z-index: 5;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-evenly;
-    width: 24px;
+    display: grid;
+    grid-template-rows: repeat(var(--rows, 1), 1fr);
+    grid-template-columns: 1fr 24px;
+    width: 48px;
+    container-type: size;
     color: var(--color-accent);
-    font-size: 0.6875rem;
     font-weight: 700;
     text-align: center;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
+  }
+  .scrubber span {
+    grid-column: 2;
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    font-size: min(0.6875rem, calc(100cqh / var(--rows, 1)));
+    line-height: 1;
   }
   span.active {
     transform: scale(1.4);

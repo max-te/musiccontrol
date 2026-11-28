@@ -20,7 +20,13 @@
 
 <div class="cover {size}" style:--hue={placeholder.hue}>
   {#if src && !failed}
-    <img {src} {alt} loading="lazy" decoding="async" onerror={() => (failed = true)} />
+    <img
+      {src}
+      {alt}
+      loading={size === 'hero' ? 'eager' : 'lazy'}
+      decoding="async"
+      onerror={() => (failed = true)}
+    />
   {:else}
     <span class="initials" aria-hidden="true">{placeholder.initials}</span>
   {/if}

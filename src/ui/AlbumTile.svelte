@@ -33,6 +33,14 @@
     contain-intrinsic-size: auto none auto 240px;
     transition: transform 120ms var(--ease);
   }
+  /* content-visibility clips outside paint, so draw the focus ring inside the box */
+  .tile:focus-visible {
+    outline: none;
+  }
+  .tile:focus-visible :global(.cover) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
   .tile:active {
     transform: scale(0.97);
   }

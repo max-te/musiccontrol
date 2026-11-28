@@ -31,7 +31,11 @@
 <section
   class="mini"
   aria-label={m.now_playing()}
-  onpointerdown={(event) => (startY = event.clientY)}
+  onpointerdown={(event) => {
+    startY = event.clientY;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }}
+  onpointercancel={() => (startY = null)}
   onpointerup={(event) => {
     if (startY !== null && startY - event.clientY > SWIPE_UP_PX) onopen();
     startY = null;
@@ -55,6 +59,7 @@
     align-items: center;
     gap: var(--space-2);
     height: var(--miniplayer-height);
+    touch-action: pan-x;
     margin: 0 var(--space-2);
     padding: var(--space-2);
     border-radius: var(--radius-m);

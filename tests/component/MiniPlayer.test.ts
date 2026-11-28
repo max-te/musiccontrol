@@ -41,4 +41,17 @@ describe('MiniPlayer', () => {
     await fireEvent.click(screen.getByRole('button', { name: /Dancing Queen/ }));
     expect(onopen).toHaveBeenCalledOnce();
   });
+
+  it('opens on a swipe up and ignores a cancelled gesture', async () => {
+    const { onopen } = setup();
+    const region = screen.getByRole('region', { name: 'Läuft gerade' });
+    await fireEvent.pointerDown(region, { clientY: 100 });
+    await fireEvent.pointerUp(region, { clientY: 40 });
+    expect(onopen).toHaveBeenCalledOnce();
+    onopen.mockClear();
+    await fireEvent.pointerDown(region, { clientY: 100 });
+    await fireEvent.pointerCancel(region);
+    await fireEvent.pointerUp(region, { clientY: 40 });
+    expect(onopen).not.toHaveBeenCalled();
+  });
 });
