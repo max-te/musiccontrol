@@ -3,7 +3,7 @@ FROM debian:trixie-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
- && apt-get install -y --no-install-recommends kodi xvfb xauth libgl1-mesa-dri ca-certificates curl \
+ && apt-get install -y --no-install-recommends kodi xvfb xauth pulseaudio libgl1-mesa-dri ca-certificates curl \
  && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --create-home --uid 1000 kodi \

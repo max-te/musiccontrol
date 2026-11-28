@@ -15,4 +15,13 @@ for _ in $(seq 1 50); do
   [ -e /tmp/.X11-unix/X99 ] && break
   sleep 0.1
 done
+[ -e /tmp/.X11-unix/X99 ] || { echo "Xvfb failed to start" >&2; exit 1; }
+
+# Silent audio sink: a PulseAudio null sink is paced in real time, so playback time advances.
+# (Kodi without any sink never progresses; an ALSA null device would not be paced.)
+export XDG_RUNTIME_DIR=/tmp/runtime-kodi
+mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+pulseaudio --daemonize=yes --exit-idle-time=-1 --disallow-exit --log-target=stderr \
+  -n -L module-native-protocol-unix -L module-always-sink \
+  -L "module-null-sink sink_name=silent"
 exec kodi --standalone
