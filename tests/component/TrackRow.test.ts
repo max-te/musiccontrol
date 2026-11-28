@@ -1,0 +1,31 @@
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import { describe, expect, it, vi } from 'vitest';
+import TrackRow from '../../src/ui/TrackRow.svelte';
+
+describe('TrackRow', () => {
+  it('shows number, title, duration and plays on tap', async () => {
+    const onplay = vi.fn();
+    render(TrackRow, { number: 3, title: 'Dritter Titel', duration: 60, onplay });
+    const row = screen.getByRole('button', { name: /Dritter Titel/ });
+    expect(row).toHaveTextContent('3');
+    expect(row).toHaveTextContent('1:00');
+    await fireEvent.click(row);
+    expect(onplay).toHaveBeenCalledOnce();
+  });
+
+  it('shows the track artist only when given', () => {
+    render(TrackRow, {
+      number: 1,
+      title: 'Fernando',
+      artist: 'ABBA',
+      duration: 250,
+      onplay: vi.fn(),
+    });
+    expect(screen.getByRole('button')).toHaveTextContent('ABBA');
+  });
+
+  it('marks the playing track', () => {
+    render(TrackRow, { number: 1, title: 'X', duration: 1, playing: true, onplay: vi.fn() });
+    expect(screen.getByRole('button')).toHaveAttribute('aria-current', 'true');
+  });
+});

@@ -1,0 +1,53 @@
+<script lang="ts">
+  import Cover from './Cover.svelte';
+
+  let {
+    href,
+    title,
+    artist,
+    coverSrc,
+    placeholder,
+  }: {
+    href: string;
+    title: string;
+    artist: string;
+    coverSrc?: string;
+    placeholder: { initials: string; hue: number };
+  } = $props();
+</script>
+
+<a class="tile" {href}>
+  <Cover src={coverSrc} {placeholder} />
+  <span class="title">{title}</span>
+  <span class="artist">{artist}</span>
+</a>
+
+<style>
+  .tile {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: inherit;
+    text-decoration: none;
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 240px;
+    transition: transform 120ms var(--ease);
+  }
+  .tile:active {
+    transform: scale(0.97);
+  }
+  .title,
+  .artist {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .title {
+    margin-top: var(--space-1);
+    font-weight: 600;
+  }
+  .artist {
+    color: var(--color-text-muted);
+    font-size: var(--text-s);
+  }
+</style>

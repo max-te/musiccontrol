@@ -1,0 +1,69 @@
+<script lang="ts">
+  let {
+    src,
+    placeholder,
+    alt = '',
+    size = 'tile',
+  }: {
+    src?: string;
+    placeholder: { initials: string; hue: number };
+    alt?: string;
+    size?: 'thumb' | 'tile' | 'hero';
+  } = $props();
+
+  let failed = $state(false);
+  $effect.pre(() => {
+    void src;
+    failed = false;
+  });
+</script>
+
+<div class="cover {size}" style:--hue={placeholder.hue}>
+  {#if src && !failed}
+    <img {src} {alt} loading="lazy" decoding="async" onerror={() => (failed = true)} />
+  {:else}
+    <span class="initials" aria-hidden="true">{placeholder.initials}</span>
+  {/if}
+</div>
+
+<style>
+  .cover {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: var(--radius-m);
+    background: hsl(var(--hue) 45% 32%);
+  }
+  .tile {
+    width: 100%;
+  }
+  .thumb {
+    width: 48px;
+    flex: none;
+    border-radius: var(--radius-s);
+  }
+  .hero {
+    width: min(78vw, 46vh, 420px);
+    border-radius: var(--radius-l);
+    box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .initials {
+    color: rgb(255 255 255 / 0.85);
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .thumb .initials {
+    font-size: 1rem;
+  }
+  .hero .initials {
+    font-size: 4rem;
+  }
+</style>
