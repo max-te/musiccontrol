@@ -6,3 +6,4 @@ tools/sample-library/out/
 playwright-report/
 test-results/
 .env
+project.inlang/cache/
