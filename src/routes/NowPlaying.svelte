@@ -48,6 +48,10 @@
         : m.player_repeat_off(),
   );
 
+  $effect(() => {
+    if (!open || disabled) preview = null;
+  });
+
   function act(action: () => Promise<void>) {
     void withErrorToast(action, m.toast_action_failed());
   }
@@ -186,6 +190,9 @@
     padding: 0 var(--space-5) var(--space-5);
   }
   .top {
+    position: relative;
+    z-index: 1;
+    margin-top: -32px;
     margin-left: calc(var(--space-3) * -1);
   }
   .art {
@@ -228,6 +235,9 @@
     color: var(--color-text-muted);
     font-size: var(--text-s);
     font-variant-numeric: tabular-nums;
+  }
+  .transport {
+    margin-top: auto;
   }
   .transport,
   .volume {
