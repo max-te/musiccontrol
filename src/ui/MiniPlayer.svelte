@@ -33,7 +33,6 @@
   aria-label={m.now_playing()}
   onpointerdown={(event) => {
     startY = event.clientY;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
   }}
   onpointercancel={() => (startY = null)}
   onpointerup={(event) => {
