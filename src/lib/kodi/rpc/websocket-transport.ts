@@ -12,6 +12,7 @@ export class WebSocketTransport implements Transport {
   readonly #connectTimeoutMs: number;
   readonly #WebSocketImpl: typeof WebSocket;
   #socket: WebSocket | null = null;
+  #abortConnect: (() => void) | null = null;
 
   constructor(
     url: string,
@@ -26,14 +27,31 @@ export class WebSocketTransport implements Transport {
     return new Promise((resolve, reject) => {
       const socket = new this.#WebSocketImpl(this.#url);
       let opened = false;
+      const detach = () => {
+        clearTimeout(timer);
+        socket.onopen = null;
+        socket.onmessage = null;
+        socket.onerror = null;
+        socket.onclose = null;
+      };
       const timer = setTimeout(() => {
+        this.#abortConnect = null;
+        detach();
         socket.close();
         reject(new TransportError(`WebSocket connect timeout: ${this.#url}`));
       }, this.#connectTimeoutMs);
 
+      this.#abortConnect = () => {
+        this.#abortConnect = null;
+        detach();
+        socket.close();
+        reject(new TransportError(`WebSocket connect aborted: ${this.#url}`));
+      };
+
       socket.onopen = () => {
         opened = true;
         clearTimeout(timer);
+        this.#abortConnect = null;
         this.#socket = socket;
         resolve();
       };
@@ -43,12 +61,14 @@ export class WebSocketTransport implements Transport {
       socket.onerror = () => {
         if (!opened) {
           clearTimeout(timer);
+          this.#abortConnect = null;
           reject(new TransportError(`WebSocket connect failed: ${this.#url}`));
         }
       };
       socket.onclose = (event: CloseEvent) => {
         clearTimeout(timer);
         if (!opened) {
+          this.#abortConnect = null;
           reject(new TransportError(`WebSocket closed before open: ${this.#url}`));
           return;
         }
@@ -65,6 +85,11 @@ export class WebSocketTransport implements Transport {
   }
 
   close(): void {
+    const abortConnect = this.#abortConnect;
+    if (abortConnect) {
+      abortConnect();
+      return;
+    }
     const socket = this.#socket;
     this.#socket = null;
     if (socket) {

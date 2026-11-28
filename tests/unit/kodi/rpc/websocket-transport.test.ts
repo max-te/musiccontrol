@@ -120,4 +120,18 @@ describe('WebSocketTransport', () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(socket.closeCalls).toBe(1);
   });
+
+  it('close() while connecting closes the socket and rejects connect()', async () => {
+    const transport = make();
+    const onClose = vi.fn();
+    transport.onClose = onClose;
+    const connecting = transport.connect();
+    const socket = FakeWebSocket.instances[0]!;
+    transport.close();
+    await expect(connecting).rejects.toBeInstanceOf(TransportError);
+    expect(socket.closeCalls).toBe(1);
+    socket.open();
+    await expect(transport.send('{}')).rejects.toBeInstanceOf(TransportError);
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });
