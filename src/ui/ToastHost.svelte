@@ -31,7 +31,7 @@
     pointer-events: auto;
   }
   .toast.error {
-    background: var(--color-danger);
+    background: var(--color-danger-strong);
     color: #fff;
   }
 </style>

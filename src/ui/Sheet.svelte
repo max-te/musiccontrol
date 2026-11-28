@@ -9,8 +9,18 @@
   }: { open: boolean; label: string; onclose: () => void; children: Snippet } = $props();
 
   const CLOSE_THRESHOLD_PX = 120;
+  let dialog: HTMLElement | undefined = $state();
   let startY = $state<number | null>(null);
   let dragY = $state(0);
+
+  $effect(() => {
+    if (!open) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialog?.focus({ preventScroll: true });
+    return () => {
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    };
+  });
 
   function onpointerdown(event: PointerEvent) {
     startY = event.clientY;
@@ -37,9 +47,11 @@
 <svelte:window {onkeydown} />
 
 <div
+  bind:this={dialog}
   class="sheet"
   class:dragging={startY !== null}
   role="dialog"
+  tabindex="-1"
   aria-modal="true"
   aria-label={label}
   aria-hidden={!open}
