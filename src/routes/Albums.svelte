@@ -101,7 +101,7 @@
     background: var(--color-surface);
   }
   .sort button {
-    min-height: 40px;
+    min-height: var(--touch);
     padding: 0 var(--space-4);
     border: none;
     border-radius: 999px;

@@ -96,3 +96,22 @@ describe('tileDomId', () => {
     expect(tileDomId(kodiAlbumId(12))).toBe('album-k-12');
   });
 });
+
+describe('sort persistence with unavailable storage', () => {
+  const throwingStorage = {
+    getItem() {
+      throw new DOMException('blocked', 'SecurityError');
+    },
+    setItem() {
+      throw new DOMException('blocked', 'SecurityError');
+    },
+  } as unknown as Storage;
+
+  it('loadSort falls back to title when reading storage throws', () => {
+    expect(loadSort(throwingStorage)).toBe('title');
+  });
+
+  it('saveSort does not throw when writing storage throws', () => {
+    expect(() => saveSort(throwingStorage, 'artist')).not.toThrow();
+  });
+});

@@ -33,9 +33,17 @@ export function tileDomId(id: AlbumId): string {
 }
 
 export function loadSort(storage: Storage): AlbumSort {
-  return storage.getItem(SORT_STORAGE_KEY) === 'artist' ? 'artist' : 'title';
+  try {
+    return storage.getItem(SORT_STORAGE_KEY) === 'artist' ? 'artist' : 'title';
+  } catch {
+    return 'title';
+  }
 }
 
 export function saveSort(storage: Storage, sort: AlbumSort): void {
-  storage.setItem(SORT_STORAGE_KEY, sort);
+  try {
+    storage.setItem(SORT_STORAGE_KEY, sort);
+  } catch {
+    // Storage may be blocked or full; the in-memory sort still applies.
+  }
 }
