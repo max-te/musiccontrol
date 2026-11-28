@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import { KodiApi } from '../../../src/lib/kodi/api/api';
+import { kodiAlbumId, kodiTrackId, type TrackId } from '../../../src/lib/library/ids';
+import type { Track } from '../../../src/lib/library/types';
+import { nextRepeat, PlaybackService } from '../../../src/lib/playback/playback-service';
+import { FakeRpc } from '../../helpers/fake-rpc';
+
+function track(songid: number): Track {
+  return {
+    id: kodiTrackId(songid),
+    title: `T${songid}`,
+    displayArtist: 'X',
+    albumId: kodiAlbumId(1),
+    disc: 1,
+    trackNumber: songid,
+    duration: 60,
+  };
+}
+
+function setup(
+  activePlayerId: number | null = 0,
+  volumeMode: 'setvolume' | 'action' = 'setvolume',
+) {
+  const rpc = new FakeRpc();
+  for (const method of [
+    'Playlist.Clear',
+    'Playlist.Add',
+    'Player.Open',
+    'Player.PlayPause',
+    'Player.GoTo',
+    'Player.Seek',
+    'Player.SetShuffle',
+    'Player.SetRepeat',
+    'Application.SetVolume',
+    'Application.SetMute',
+    'Input.ExecuteAction',
+  ]) {
+    rpc.respond(method, 'OK');
+  }
+  rpc.respond('Player.GetActivePlayers', [{ playerid: 5, playertype: 'internal', type: 'audio' }]);
+  const service = new PlaybackService(new KodiApi(rpc), {
+    activePlayerId: () => activePlayerId,
+    volumeMode,
+  });
+  return { rpc, service };
+}
+
+describe('PlaybackService.playTracks', () => {
+  it('clears the audio playlist, adds songs by songid and opens at the start index', async () => {
+    const { rpc, service } = setup();
+    await service.playTracks([track(1), track(2), track(3)], 2);
+    expect(rpc.calls).toEqual([
+      { method: 'Playlist.Clear', params: { playlistid: 0 } },
+      {
+        method: 'Playlist.Add',
+        params: { playlistid: 0, item: [{ songid: 1 }, { songid: 2 }, { songid: 3 }] },
+      },
+      { method: 'Player.Open', params: { item: { playlistid: 0, position: 2 } } },
+    ]);
+  });
+
+  it('opens shuffled when asked', async () => {
+    const { rpc, service } = setup();
+    await service.playTracks([track(1)], 0, { shuffled: true });
+    expect(rpc.calls.at(-1)).toEqual({
+      method: 'Player.Open',
+      params: { item: { playlistid: 0, position: 0 }, options: { shuffled: true } },
+    });
+  });
+
+  it('clamps the start index', async () => {
+    const { rpc, service } = setup();
+    await service.playTracks([track(1), track(2)], 9);
+    expect(rpc.calls.at(-1)!.params).toEqual({ item: { playlistid: 0, position: 1 } });
+  });
+
+  it('does nothing for an empty list', async () => {
+    const { rpc, service } = setup();
+    await service.playTracks([]);
+    expect(rpc.calls).toEqual([]);
+  });
+
+  it('refuses tracks that are not Kodi songs', async () => {
+    const { rpc, service } = setup();
+    const foreign = { ...track(1), id: 'c:x' as TrackId };
+    await expect(service.playTracks([foreign])).rejects.toThrow(/not playable/);
+    expect(rpc.calls).toEqual([]);
+  });
+});
+
+describe('PlaybackService player commands', () => {
+  it('uses the cached active player id', async () => {
+    const { rpc, service } = setup(0);
+    await service.togglePause();
+    await service.next();
+    await service.previous();
+    await service.seek(90);
+    await service.setShuffle(true);
+    expect(rpc.methods()).toEqual([
+      'Player.PlayPause',
+      'Player.GoTo',
+      'Player.GoTo',
+      'Player.Seek',
+      'Player.SetShuffle',
+    ]);
+    expect(rpc.calls[1]!.params).toEqual({ playerid: 0, to: 'next' });
+    expect(rpc.calls[2]!.params).toEqual({ playerid: 0, to: 'previous' });
+  });
+
+  it('asks Kodi for the active player when none is cached', async () => {
+    const { rpc, service } = setup(null);
+    await service.togglePause();
+    expect(rpc.calls).toEqual([
+      { method: 'Player.GetActivePlayers' },
+      { method: 'Player.PlayPause', params: { playerid: 5 } },
+    ]);
+  });
+
+  it('is a no-op when no audio player is active', async () => {
+    const { rpc, service } = setup(null);
+    rpc.respond('Player.GetActivePlayers', []);
+    await service.togglePause();
+    expect(rpc.methods()).toEqual(['Player.GetActivePlayers']);
+  });
+
+  it('cycles repeat off → all → one → off', async () => {
+    expect([nextRepeat('off'), nextRepeat('all'), nextRepeat('one')]).toEqual([
+      'all',
+      'one',
+      'off',
+    ]);
+    const { rpc, service } = setup(0);
+    await service.cycleRepeat('all');
+    expect(rpc.calls[0]).toEqual({
+      method: 'Player.SetRepeat',
+      params: { playerid: 0, repeat: 'one' },
+    });
+  });
+});
+
+describe('PlaybackService volume', () => {
+  it('uses Application.SetVolume/SetMute in setvolume mode', async () => {
+    const { rpc, service } = setup(0, 'setvolume');
+    await service.volumeUp();
+    await service.volumeDown();
+    await service.toggleMute();
+    expect(rpc.calls).toEqual([
+      { method: 'Application.SetVolume', params: { volume: 'increment' } },
+      { method: 'Application.SetVolume', params: { volume: 'decrement' } },
+      { method: 'Application.SetMute', params: { mute: 'toggle' } },
+    ]);
+  });
+
+  it('uses Input.ExecuteAction in action mode (CEC fallback)', async () => {
+    const { rpc, service } = setup(0, 'action');
+    await service.volumeUp();
+    await service.volumeDown();
+    await service.toggleMute();
+    expect(rpc.calls.map((c) => c.params)).toEqual([
+      { action: 'volumeup' },
+      { action: 'volumedown' },
+      { action: 'mute' },
+    ]);
+  });
+});
