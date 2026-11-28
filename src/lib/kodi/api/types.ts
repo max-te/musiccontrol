@@ -1,0 +1,96 @@
+export type KodiTime = { hours: number; minutes: number; seconds: number; milliseconds: number };
+
+export function toKodiTime(totalSeconds: number): KodiTime {
+  const whole = Math.max(0, Math.floor(totalSeconds));
+  return {
+    hours: Math.floor(whole / 3600),
+    minutes: Math.floor((whole % 3600) / 60),
+    seconds: whole % 60,
+    milliseconds: Math.round((Math.max(0, totalSeconds) - whole) * 1000),
+  };
+}
+
+export function fromKodiTime(time: KodiTime): number {
+  return time.hours * 3600 + time.minutes * 60 + time.seconds + time.milliseconds / 1000;
+}
+
+export const AUDIO_PLAYLIST_ID = 0;
+
+export type KodiRepeat = 'off' | 'one' | 'all';
+
+export type KodiAlbum = {
+  albumid: number;
+  label: string;
+  title: string;
+  displayartist: string;
+  year: number;
+  thumbnail: string;
+  compilation: boolean;
+};
+
+export type KodiSong = {
+  songid: number;
+  label: string;
+  title: string;
+  displayartist: string;
+  albumid: number;
+  album: string;
+  track: number;
+  disc: number;
+  duration: number;
+  thumbnail: string;
+};
+
+export type KodiActivePlayer = {
+  playerid: number;
+  playertype: string;
+  type: 'audio' | 'video' | 'picture';
+};
+
+export type KodiPlayerItem = {
+  id?: number;
+  type: string;
+  label: string;
+  title?: string;
+  displayartist?: string;
+  artist?: string[];
+  album?: string;
+  albumid?: number;
+  duration?: number;
+  thumbnail?: string;
+};
+
+export type KodiPlayerProperties = {
+  speed: number;
+  time: KodiTime;
+  totaltime: KodiTime;
+  position: number;
+  shuffled: boolean;
+  repeat: KodiRepeat;
+  playlistid: number;
+};
+
+export type KodiApplicationProperties = { volume: number; muted: boolean };
+
+type PlayerRef = { playerid: number; speed: number };
+type ItemRef = { id?: number; type: string };
+
+export type KodiNotifications = {
+  'Player.OnPlay': { item: ItemRef; player: PlayerRef };
+  'Player.OnResume': { item: ItemRef; player: PlayerRef };
+  'Player.OnAVStart': { item: ItemRef; player: PlayerRef };
+  'Player.OnPause': { item: ItemRef; player: PlayerRef };
+  'Player.OnStop': { end: boolean; item: ItemRef };
+  'Player.OnSeek': { item: ItemRef; player: PlayerRef & { time: KodiTime; seekoffset: KodiTime } };
+  'Player.OnPropertyChanged': {
+    player: { playerid: number };
+    property: { shuffled?: boolean; repeat?: KodiRepeat };
+  };
+  'Application.OnVolumeChanged': { volume: number; muted: boolean };
+  'AudioLibrary.OnScanStarted': null;
+  'AudioLibrary.OnScanFinished': null;
+  'AudioLibrary.OnCleanStarted': null;
+  'AudioLibrary.OnCleanFinished': null;
+};
+
+export type KodiNotificationName = keyof KodiNotifications;
