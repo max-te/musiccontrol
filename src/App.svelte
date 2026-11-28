@@ -1,1 +1,104 @@
-<h1>MusicControl</h1>
+<script lang="ts">
+  import './ui/tokens.css';
+  import { Disc3, Settings as SettingsIcon } from '@lucide/svelte';
+  import { onDestroy } from 'svelte';
+  import { setServices } from './app/context';
+  import { createServices } from './app/services';
+  import { placeholderFor } from './lib/artwork/artwork';
+  import { m } from './lib/i18n';
+  import { hrefFor } from './lib/router/router.svelte';
+  import Album from './routes/Album.svelte';
+  import Albums from './routes/Albums.svelte';
+  import NowPlaying from './routes/NowPlaying.svelte';
+  import Settings from './routes/Settings.svelte';
+  import ConnectionBanner from './ui/ConnectionBanner.svelte';
+  import MiniPlayer from './ui/MiniPlayer.svelte';
+  import OfflineCard from './ui/OfflineCard.svelte';
+  import TabBar from './ui/TabBar.svelte';
+  import ToastHost from './ui/ToastHost.svelte';
+  import { withErrorToast } from './ui/toasts.svelte';
+
+  const services = createServices();
+  setServices(services);
+  onDestroy(services.stop);
+
+  const { connection, player, playback, router, artwork } = services;
+  let nowPlayingOpen = $state(false);
+  const route = $derived(router.route);
+  const showOffline = $derived(connection.status === 'offline' && route.name !== 'settings');
+
+  const tabs = $derived([
+    {
+      href: hrefFor({ name: 'albums' }),
+      label: m.nav_albums(),
+      icon: Disc3,
+      active: route.name === 'albums' || route.name === 'album',
+    },
+    {
+      href: hrefFor({ name: 'settings' }),
+      label: m.nav_settings(),
+      icon: SettingsIcon,
+      active: route.name === 'settings',
+    },
+  ]);
+</script>
+
+<ConnectionBanner status={connection.status} />
+
+<main class:with-player={player.item !== null}>
+  {#if showOffline}
+    <OfflineCard
+      onretry={() => connection.retryNow()}
+      settingsHref={hrefFor({ name: 'settings' })}
+    />
+  {:else if route.name === 'album'}
+    {#key route.id}
+      <Album id={route.id} />
+    {/key}
+  {:else if route.name === 'settings'}
+    <Settings />
+  {:else}
+    <Albums />
+  {/if}
+</main>
+
+<div class="bottom">
+  {#if player.item}
+    <MiniPlayer
+      title={player.item.title}
+      artist={player.item.artist}
+      coverSrc={artwork(player.item.artwork)}
+      placeholder={placeholderFor(player.item.album || player.item.title)}
+      playing={player.playing}
+      disabled={connection.status !== 'connected'}
+      ontoggle={() => void withErrorToast(() => playback.togglePause(), m.toast_action_failed())}
+      onopen={() => (nowPlayingOpen = true)}
+    />
+  {/if}
+  <TabBar {tabs} />
+</div>
+
+<NowPlaying open={nowPlayingOpen} onclose={() => (nowPlayingOpen = false)} />
+<ToastHost />
+
+<style>
+  main {
+    min-height: 100dvh;
+    padding: calc(var(--safe-top) + var(--space-4)) calc(var(--safe-right) + var(--space-4))
+      calc(var(--tabbar-height) + var(--safe-bottom) + var(--space-5))
+      calc(var(--safe-left) + var(--space-4));
+  }
+  main.with-player {
+    padding-bottom: calc(
+      var(--tabbar-height) + var(--miniplayer-height) + var(--safe-bottom) + var(--space-6)
+    );
+  }
+  .bottom {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 10;
+    display: grid;
+    gap: var(--space-2);
+  }
+</style>
