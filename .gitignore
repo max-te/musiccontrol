@@ -1,0 +1,8 @@
+node_modules/
+dist/
+src/paraglide/
+tools/sample-library/out/
+*.zip
+playwright-report/
+test-results/
+.env

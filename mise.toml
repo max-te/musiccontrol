@@ -1,0 +1,23 @@
+[tools]
+node = "26"
+uv = "latest"
+
+[tasks.dev]
+description = "Vite dev server; proxies Kodi at KODI_URL (default http://localhost:8080)"
+run = "npm run dev"
+
+[tasks.test]
+description = "Unit + component tests"
+run = "npm test"
+
+[tasks.check]
+description = "svelte-check + TypeScript"
+run = "npm run check"
+
+[tasks.lint]
+description = "ESLint + Prettier"
+run = "npm run lint"
+
+[tasks.build]
+description = "Production build into dist/"
+run = "npm run build"
