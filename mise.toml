@@ -42,3 +42,7 @@ run = "node scripts/kodi-scan.mjs"
 [tasks."kodi:logs"]
 description = "Follow Kodi container logs"
 run = "docker compose --profile sample --profile personal logs -f"
+
+[tasks."fixtures:record"]
+description = "Record Kodi JSON-RPC responses from the sample library into tests/fixtures/kodi"
+run = "node scripts/record-fixtures.mjs"

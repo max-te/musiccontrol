@@ -11,6 +11,7 @@
     "skipLibCheck": true,
     "allowJs": true,
     "checkJs": false,
+    "resolveJsonModule": true,
     "types": ["vite/client"]
   },
   "include": [

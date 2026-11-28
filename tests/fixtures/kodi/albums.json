@@ -1,0 +1,90 @@
+{
+  "albums": [
+    {
+      "albumid": 1,
+      "compilation": true,
+      "displayartist": "Various Artists",
+      "label": "20 Jahre Bravo Hits",
+      "thumbnail": "image://music@%2fmusic%2f20%20Jahre%20Bravo%20Hits%2f01%20Daddy%20Cool.mp3/",
+      "title": "20 Jahre Bravo Hits",
+      "year": 2016
+    },
+    {
+      "albumid": 2,
+      "compilation": false,
+      "displayartist": "The Beatles",
+      "label": "Abbey Road",
+      "thumbnail": "image://music@%2fmusic%2fAbbey%20Road%2f01%20Come%20Together.mp3/",
+      "title": "Abbey Road",
+      "year": 1969
+    },
+    {
+      "albumid": 3,
+      "compilation": false,
+      "displayartist": "ABBA",
+      "label": "Arrival",
+      "thumbnail": "image://music@%2fmusic%2fArrival%2f01%20Dancing%20Queen.mp3/",
+      "title": "Arrival",
+      "year": 1976
+    },
+    {
+      "albumid": 4,
+      "compilation": false,
+      "displayartist": "Die Ärzte",
+      "label": "Die Bestie in Menschengestalt",
+      "thumbnail": "image://music@%2fmusic%2fDie%20Bestie%20in%20Menschengestalt%2f01%20Schrei%20nach%20Liebe.mp3/",
+      "title": "Die Bestie in Menschengestalt",
+      "year": 1993
+    },
+    {
+      "albumid": 5,
+      "compilation": true,
+      "displayartist": "Various artists",
+      "label": "Hits der 70er Vol. 2",
+      "thumbnail": "image://music@%2fmusic%2fHits%20der%2070er%20Vol.%202%2f01%20Waterloo.mp3/",
+      "title": "Hits der 70er Vol. 2",
+      "year": 1998
+    },
+    {
+      "albumid": 6,
+      "compilation": true,
+      "displayartist": "Various Artists",
+      "label": "Kuschelrock 5",
+      "thumbnail": "image://music@%2fmusic%2fKuschelrock%205%2f01%20Hotel%20California.mp3/",
+      "title": "Kuschelrock 5",
+      "year": 1991
+    },
+    {
+      "albumid": 7,
+      "compilation": false,
+      "displayartist": "Namenlos",
+      "label": "Ohne Cover",
+      "thumbnail": "",
+      "title": "Ohne Cover",
+      "year": 0
+    },
+    {
+      "albumid": 8,
+      "compilation": false,
+      "displayartist": "Reinhard Mey",
+      "label": "Über den Wolken",
+      "thumbnail": "image://music@%2fmusic%2f%c3%9cber%20den%20Wolken%2f01%20%c3%9cber%20den%20Wolken.mp3/",
+      "title": "Über den Wolken",
+      "year": 1974
+    },
+    {
+      "albumid": 9,
+      "compilation": false,
+      "displayartist": "Testband",
+      "label": "Zwei Seiten",
+      "thumbnail": "image://music@%2fmusic%2fZwei%20Seiten%2f1-01%20Erster%20Titel.mp3/",
+      "title": "Zwei Seiten",
+      "year": 2001
+    }
+  ],
+  "limits": {
+    "end": 9,
+    "start": 0,
+    "total": 9
+  }
+}
