@@ -21,3 +21,7 @@ run = "npm run lint"
 [tasks.build]
 description = "Production build into dist/"
 run = "npm run build"
+
+[tasks."sample:generate"]
+description = "Generate the messy sample MP3 library into tools/sample-library/out"
+run = "uv run tools/sample-library/generate.py tools/sample-library/library.yaml tools/sample-library/out"
