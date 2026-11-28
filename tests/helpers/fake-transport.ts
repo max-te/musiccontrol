@@ -10,6 +10,9 @@ export class FakeTransport implements Transport {
   readonly sent: SentMessage[] = [];
   connectResult: 'ok' | Error = 'ok';
   failSend = false;
+  /** When set, connect() waits for this gate before applying connectResult. */
+  gate: { promise: Promise<void>; resolve: () => void; reject: (error: Error) => void } | null =
+    null;
   closed = false;
   /** Return a result to auto-reply to a request, or undefined to leave it unanswered. */
   autoRespond: ((message: SentMessage) => unknown) | null = null;
@@ -18,7 +21,20 @@ export class FakeTransport implements Transport {
     this.kind = kind;
   }
 
+  /** Make connect() pending until the returned handle resolves or rejects it. */
+  holdConnect() {
+    let resolve!: () => void;
+    let reject!: (error: Error) => void;
+    const promise = new Promise<void>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    this.gate = { promise, resolve, reject };
+    return this.gate;
+  }
+
   async connect(): Promise<void> {
+    if (this.gate) await this.gate.promise;
     if (this.connectResult !== 'ok') throw this.connectResult;
   }
 

@@ -64,4 +64,73 @@ describe('HttpTransport', () => {
     transport.close();
     await expect(transport.send('{}')).rejects.toBeInstanceOf(TransportError);
   });
+
+  describe('request timeout', () => {
+    // Never resolves, but rejects when the request is aborted (like a real fetch).
+    const hangingFetch = () =>
+      vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+          }),
+      ) as unknown as typeof fetch;
+
+    it('rejects connect() with a TransportError when the host never answers', async () => {
+      vi.useFakeTimers();
+      try {
+        const transport = new HttpTransport('/jsonrpc', {
+          fetchImpl: hangingFetch(),
+          requestTimeoutMs: 1000,
+        });
+        const result = expect(transport.connect()).rejects.toBeInstanceOf(TransportError);
+        await vi.advanceTimersByTimeAsync(1000);
+        await result;
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('uses a 4 s default timeout', async () => {
+      vi.useFakeTimers();
+      try {
+        const transport = new HttpTransport('/jsonrpc', { fetchImpl: hangingFetch() });
+        let settled = false;
+        const result = transport.connect().catch((e: unknown) => {
+          settled = true;
+          return e;
+        });
+        await vi.advanceTimersByTimeAsync(3999);
+        expect(settled).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(await result).toBeInstanceOf(TransportError);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('signals onClose when a request times out after connecting', async () => {
+      vi.useFakeTimers();
+      try {
+        const real = vi.fn().mockResolvedValueOnce(okResponse('{"result":"pong"}'));
+        const hanging = hangingFetch();
+        const fetchImpl = ((url: string, init?: RequestInit) =>
+          real.getMockImplementation() && real.mock.calls.length === 0
+            ? real(url, init)
+            : (hanging as unknown as (u: string, i?: RequestInit) => Promise<Response>)(
+                url,
+                init,
+              )) as typeof fetch;
+        const transport = new HttpTransport('/jsonrpc', { fetchImpl, requestTimeoutMs: 1000 });
+        const onClose = vi.fn();
+        transport.onClose = onClose;
+        await transport.connect();
+        const result = expect(transport.send('{}')).rejects.toBeInstanceOf(TransportError);
+        await vi.advanceTimersByTimeAsync(1000);
+        await result;
+        expect(onClose).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });

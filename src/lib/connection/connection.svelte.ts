@@ -32,6 +32,7 @@ export class Connection {
   #lostAt: number | null = null;
   #retryTimer: ReturnType<typeof setTimeout> | undefined;
   #upgradeTimer: ReturnType<typeof setTimeout> | undefined;
+  #candidate: Transport | null = null;
   #connecting = false;
   #stopped = false;
 
@@ -47,6 +48,7 @@ export class Connection {
 
   start(): void {
     this.#stopped = false;
+    if (this.#transport || this.#connecting || this.#retryTimer !== undefined) return;
     void this.#connect();
   }
 
@@ -54,6 +56,12 @@ export class Connection {
     this.#stopped = true;
     clearTimeout(this.#retryTimer);
     clearTimeout(this.#upgradeTimer);
+    this.#retryTimer = undefined;
+    this.#attempt = 0;
+    this.#lostAt = null;
+    const candidate = this.#candidate;
+    this.#candidate = null;
+    candidate?.close();
     const transport = this.#transport;
     this.#transport = null;
     if (transport) {
@@ -74,6 +82,7 @@ export class Connection {
   retryNow(): void {
     if (this.#stopped || this.#transport) return;
     clearTimeout(this.#retryTimer);
+    this.#retryTimer = undefined;
     void this.#connect();
   }
 
@@ -134,12 +143,20 @@ export class Connection {
       () => this.#factory.http(this.#endpoints.httpRpcUrl),
     ];
     for (const create of candidates) {
+      if (this.#stopped) return null;
       const transport = create();
+      this.#candidate = transport;
       try {
         await transport.connect();
+        if (this.#candidate !== transport) {
+          transport.close();
+          return null;
+        }
+        this.#candidate = null;
         return transport;
       } catch {
         transport.close();
+        if (this.#candidate === transport) this.#candidate = null;
       }
     }
     return null;
@@ -174,7 +191,10 @@ export class Connection {
     const delay = backoffDelay(this.#attempt);
     this.#attempt += 1;
     clearTimeout(this.#retryTimer);
-    this.#retryTimer = setTimeout(() => void this.#connect(), delay);
+    this.#retryTimer = setTimeout(() => {
+      this.#retryTimer = undefined;
+      void this.#connect();
+    }, delay);
   }
 
   #scheduleUpgrade(): void {

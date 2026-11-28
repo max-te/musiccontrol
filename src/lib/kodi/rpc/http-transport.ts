@@ -10,10 +10,12 @@ export class HttpTransport implements Transport {
 
   readonly #url: string;
   readonly #fetch: typeof fetch;
+  readonly #timeoutMs: number;
   #open = false;
 
-  constructor(url: string, options: { fetchImpl?: typeof fetch } = {}) {
+  constructor(url: string, options: { fetchImpl?: typeof fetch; requestTimeoutMs?: number } = {}) {
     this.#url = url;
+    this.#timeoutMs = options.requestTimeoutMs ?? 4000;
     this.#fetch = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
   }
 
@@ -33,14 +35,21 @@ export class HttpTransport implements Transport {
   }
 
   async #post(body: string): Promise<string> {
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => controller.abort(new Error(`HTTP request timed out after ${this.#timeoutMs} ms`)),
+      this.#timeoutMs,
+    );
     let response: Response;
     try {
       response = await this.#fetch(this.#url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body,
+        signal: controller.signal,
       });
     } catch (cause) {
+      clearTimeout(timer);
       const error = new TransportError(`HTTP request failed: ${this.#url}`, { cause });
       if (this.#open) {
         this.#open = false;
@@ -48,7 +57,11 @@ export class HttpTransport implements Transport {
       }
       throw error;
     }
-    if (!response.ok) throw new TransportError(`HTTP ${response.status} from ${this.#url}`);
-    return response.text();
+    try {
+      if (!response.ok) throw new TransportError(`HTTP ${response.status} from ${this.#url}`);
+      return await response.text();
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
