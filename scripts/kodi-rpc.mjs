@@ -29,7 +29,10 @@ export async function waitForKodi(timeoutMs = 120_000) {
       return;
     } catch (error) {
       if (Date.now() > deadline) {
-        throw new Error(`Kodi not reachable at ${HTTP_URL}: ${/** @type {Error} */ (error).message}`);
+        throw new Error(
+          `Kodi not reachable at ${HTTP_URL}: ${/** @type {Error} */ (error).message}`,
+          { cause: error },
+        );
       }
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
