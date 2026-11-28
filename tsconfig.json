@@ -20,5 +20,6 @@
     "tests/helpers/**/*",
     "tests/unit/**/*",
     "tests/component/**/*"
-  ]
+  ],
+  "exclude": ["src/paraglide"]
 }

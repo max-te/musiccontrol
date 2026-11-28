@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import { readFileSync } from 'node:fs';
+import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig, loadEnv } from 'vite';
@@ -27,7 +28,16 @@ export default defineConfig(({ mode }) => {
   return {
     base: './',
     define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-    plugins: [svelte(), svelteTesting()],
+    plugins: [
+      paraglideVitePlugin({
+        project: './project.inlang',
+        outdir: './src/paraglide',
+        strategy: ['localStorage', 'preferredLanguage', 'baseLocale'],
+        localStorageKey: 'mc.locale',
+      }),
+      svelte(),
+      svelteTesting(),
+    ],
     server: { host: true, proxy },
     preview: { host: true, proxy },
     test: {
