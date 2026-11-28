@@ -1,0 +1,10 @@
+<settings version="2">
+    <setting id="services.webserver">true</setting>
+    <setting id="services.webserverport">8080</setting>
+    <setting id="services.webserverauthentication">false</setting>
+    <setting id="services.esenabled">true</setting>
+    <setting id="services.esallinterfaces">true</setting>
+    <setting id="services.zeroconf">false</setting>
+    <setting id="services.upnp">false</setting>
+    <setting id="general.addonupdates">2</setting>
+</settings>

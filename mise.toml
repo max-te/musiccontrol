@@ -25,3 +25,20 @@ run = "npm run build"
 [tasks."sample:generate"]
 description = "Generate the messy sample MP3 library into tools/sample-library/out"
 run = "uv run tools/sample-library/generate.py tools/sample-library/library.yaml tools/sample-library/out"
+
+[tasks."kodi:up"]
+description = "Start dockerized Kodi 21 with the given library profile (sample | personal)"
+usage = 'arg "[profile]" default="sample" help="sample or personal"'
+run = "mkdir -p dist tools/sample-library/out && docker compose --profile ${usage_profile} up -d --build --wait"
+
+[tasks."kodi:down"]
+description = "Stop dockerized Kodi (both profiles)"
+run = "docker compose --profile sample --profile personal down"
+
+[tasks."kodi:scan"]
+description = "Enable the addon and scan the music library, waiting for completion"
+run = "node scripts/kodi-scan.mjs"
+
+[tasks."kodi:logs"]
+description = "Follow Kodi container logs"
+run = "docker compose --profile sample --profile personal logs -f"
