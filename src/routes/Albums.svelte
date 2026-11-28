@@ -116,7 +116,7 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(150px, 42vw), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(130px, calc(50% - var(--space-4))), 1fr));
     gap: var(--space-5) var(--space-4);
     margin: 0;
     /* clear the 48px A–Z scrubber hit strip */
