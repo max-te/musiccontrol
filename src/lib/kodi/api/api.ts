@@ -12,6 +12,7 @@ import {
   type KodiPage,
   type KodiPlayerItem,
   type KodiPlayerProperties,
+  type KodiPlaylistItem,
   type KodiRepeat,
   type KodiSong,
 } from './types';
@@ -58,6 +59,7 @@ const PLAYER_PROPERTIES = [
   'shuffled',
   'repeat',
   'playlistid',
+  'partymode',
 ];
 
 export class KodiApi {
@@ -272,6 +274,19 @@ export class KodiApi {
     return this.#rpc.call('Player.SetRepeat', { playerid, repeat });
   }
 
+  goToIndex(playerid: number, index: number): Promise<unknown> {
+    return this.#rpc.call('Player.GoTo', { playerid, to: index });
+  }
+
+  /** Kodi picks random songs from the whole library and keeps refilling the music playlist. */
+  startPartyMode(): Promise<unknown> {
+    return this.#rpc.call('Player.Open', { item: { partymode: 'music' } });
+  }
+
+  setPartyMode(playerid: number, on: boolean): Promise<unknown> {
+    return this.#rpc.call('Player.SetPartymode', { playerid, partymode: on });
+  }
+
   // --- playlist ---
   playlistClear(): Promise<unknown> {
     return this.#rpc.call('Playlist.Clear', { playlistid: AUDIO_PLAYLIST_ID });
@@ -281,6 +296,34 @@ export class KodiApi {
     return this.#rpc.call('Playlist.Add', {
       playlistid: AUDIO_PLAYLIST_ID,
       item: songids.map((songid) => ({ songid })),
+    });
+  }
+
+  async playlistGetItems(): Promise<KodiPlaylistItem[]> {
+    const result = await this.#rpc.call<{ items?: KodiPlaylistItem[] }>('Playlist.GetItems', {
+      playlistid: AUDIO_PLAYLIST_ID,
+      properties: PLAYER_ITEM_PROPERTIES,
+    });
+    return result.items ?? [];
+  }
+
+  playlistInsert(position: number, songids: readonly number[]): Promise<unknown> {
+    return this.#rpc.call('Playlist.Insert', {
+      playlistid: AUDIO_PLAYLIST_ID,
+      position,
+      item: songids.map((songid) => ({ songid })),
+    });
+  }
+
+  playlistRemove(position: number): Promise<unknown> {
+    return this.#rpc.call('Playlist.Remove', { playlistid: AUDIO_PLAYLIST_ID, position });
+  }
+
+  playlistSwap(a: number, b: number): Promise<unknown> {
+    return this.#rpc.call('Playlist.Swap', {
+      playlistid: AUDIO_PLAYLIST_ID,
+      position1: a,
+      position2: b,
     });
   }
 

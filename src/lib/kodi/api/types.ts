@@ -78,6 +78,9 @@ export type KodiPlayerItem = {
   thumbnail?: string;
 };
 
+/** Playlist.GetItems returns the same item shape as Player.GetItem. */
+export type KodiPlaylistItem = KodiPlayerItem;
+
 export type KodiPlayerProperties = {
   speed: number;
   time: KodiTime;
@@ -86,6 +89,7 @@ export type KodiPlayerProperties = {
   shuffled: boolean;
   repeat: KodiRepeat;
   playlistid: number;
+  partymode: boolean;
 };
 
 export type KodiApplicationProperties = { volume: number; muted: boolean };
@@ -102,8 +106,11 @@ export type KodiNotifications = {
   'Player.OnSeek': { item: ItemRef; player: PlayerRef & { time: KodiTime; seekoffset: KodiTime } };
   'Player.OnPropertyChanged': {
     player: { playerid: number };
-    property: { shuffled?: boolean; repeat?: KodiRepeat };
+    property: { shuffled?: boolean; repeat?: KodiRepeat; partymode?: boolean };
   };
+  'Playlist.OnAdd': { item: ItemRef; playlistid: number; position: number };
+  'Playlist.OnRemove': { playlistid: number; position: number };
+  'Playlist.OnClear': { playlistid: number };
   'Application.OnVolumeChanged': { volume: number; muted: boolean };
   'AudioLibrary.OnScanStarted': null;
   'AudioLibrary.OnScanFinished': null;

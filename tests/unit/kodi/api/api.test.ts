@@ -60,6 +60,32 @@ describe('KodiApi requests', () => {
       'Input.ExecuteAction',
       { action: 'volumeup' },
     ],
+    [
+      'playlistInsert',
+      (a) => a.playlistInsert(3, [7, 8]),
+      'Playlist.Insert',
+      { playlistid: 0, position: 3, item: [{ songid: 7 }, { songid: 8 }] },
+    ],
+    [
+      'playlistRemove',
+      (a) => a.playlistRemove(4),
+      'Playlist.Remove',
+      { playlistid: 0, position: 4 },
+    ],
+    [
+      'playlistSwap',
+      (a) => a.playlistSwap(2, 3),
+      'Playlist.Swap',
+      { playlistid: 0, position1: 2, position2: 3 },
+    ],
+    ['goToIndex', (a) => a.goToIndex(0, 5), 'Player.GoTo', { playerid: 0, to: 5 }],
+    ['startPartyMode', (a) => a.startPartyMode(), 'Player.Open', { item: { partymode: 'music' } }],
+    [
+      'setPartyMode',
+      (a) => a.setPartyMode(0, false),
+      'Player.SetPartymode',
+      { playerid: 0, partymode: false },
+    ],
     ['clean', (a) => a.cleanAudioLibrary(), 'AudioLibrary.Clean', { showdialogs: false }],
   ];
 
@@ -105,6 +131,54 @@ describe('KodiApi.scanAudioLibrary', () => {
 });
 
 describe('KodiApi responses', () => {
+  it('playlistGetItems requests the music playlist with item properties and unwraps items', async () => {
+    const rpc = new FakeRpc().respond('Playlist.GetItems', {
+      items: [{ id: 1, type: 'song', label: 'A' }],
+      limits: { total: 1 },
+    });
+    await expect(new KodiApi(rpc).playlistGetItems()).resolves.toEqual([
+      { id: 1, type: 'song', label: 'A' },
+    ]);
+    expect(rpc.calls[0]).toEqual({
+      method: 'Playlist.GetItems',
+      params: {
+        playlistid: 0,
+        properties: [
+          'title',
+          'displayartist',
+          'artist',
+          'album',
+          'albumid',
+          'duration',
+          'thumbnail',
+        ],
+      },
+    });
+  });
+
+  it('playlistGetItems returns [] for an empty playlist (Kodi omits the key)', async () => {
+    const rpc = new FakeRpc().respond('Playlist.GetItems', { limits: { total: 0 } });
+    await expect(new KodiApi(rpc).playlistGetItems()).resolves.toEqual([]);
+  });
+
+  it('getPlayerProperties asks for party mode', async () => {
+    const rpc = new FakeRpc().respond('Player.GetProperties', {});
+    await new KodiApi(rpc).getPlayerProperties(0);
+    expect(rpc.calls[0]!.params).toEqual({
+      playerid: 0,
+      properties: [
+        'speed',
+        'time',
+        'totaltime',
+        'position',
+        'shuffled',
+        'repeat',
+        'playlistid',
+        'partymode',
+      ],
+    });
+  });
+
   it('getAlbums requests grid properties sorted by title and unwraps the list', async () => {
     const rpc = new FakeRpc().respond('AudioLibrary.GetAlbums', { albums: [{ albumid: 1 }] });
     await expect(new KodiApi(rpc).getAlbums()).resolves.toEqual([{ albumid: 1 }]);
