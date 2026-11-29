@@ -66,7 +66,7 @@ current one, and have no "just play something" button.
 ### 3.3 Song and collection actions
 
 - `TrackRow` (album page) and the song rows in `MediaRow` (artist "Appears on", search results) get a ⋯
-  button (48 × 48 px hit area, label "More actions for <title>"). It opens an action sheet with
+  button (48 × 48 px hit area, label "Weitere Aktionen", described by the song title via `aria-describedby` so the title still names only the play button). It opens an action sheet with
   **Play next** and **Add to queue**.
 - The album page header and the artist page header get a ⋯ button next to Play/Shuffle with the same two
   actions, applied to the whole album (`album.tracks`) or all of the artist's songs (`ArtistDetail.tracks`).
