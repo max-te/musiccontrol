@@ -220,7 +220,7 @@ unusable). All texts via paraglide (de, en).
 | Failure | Behaviour |
 |---|---|
 | IndexedDB cannot open | mirror unavailable for this session; live fallback; warning logged |
-| Quota exceeded / write fails | no further syncs this session; a snapshot already in use stays (else live); Settings shows failure |
+| Quota exceeded / write fails | no further syncs this session; a snapshot already in use stays and answers as of its last sync until the app is reopened (else live); Settings shows failure |
 | Stored schema version differs | stored data ignored; full sync; live meanwhile |
 | Stored data fails to load (corrupt, inconsistent) | as schema mismatch |
 | RPC error / disconnect mid-sync | partial data discarded; old snapshot kept; retried on next connect; Settings shows failure |

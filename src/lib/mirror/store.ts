@@ -59,8 +59,8 @@ export class IndexedDbMirrorStore implements MirrorStore {
       db.createObjectStore(META_STORE);
     };
     const db = await request(req);
-    // A newer app version in another tab must be able to upgrade the database; a store whose
-    // connection is closed here fails its next call, and the page reload picks up the new version.
+    // A newer app version in another tab must be able to upgrade the database. This tab's store then
+    // fails its next write (shown as a storage failure) until the page is reloaded.
     db.onversionchange = () => db.close();
     return new IndexedDbMirrorStore(db);
   }
