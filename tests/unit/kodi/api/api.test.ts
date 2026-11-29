@@ -387,14 +387,18 @@ describe('KodiApi mirror downloads', () => {
     const rpc = new FakeRpc().respond('AudioLibrary.GetProperties', {
       librarylastupdated: '2026-11-29 15:24:34',
       artistlinksupdated: '',
-      songsmodified: '2026-11-29 16:54:18',
+      albumsmodified: '2026-11-29 16:54:18',
     });
     const stamps = await new KodiApi(rpc).getLibraryStamps();
     expect(rpc.calls[0]!.params).toEqual({ properties: [...LIBRARY_STAMPS] });
     expect(Object.keys(stamps).sort()).toEqual([...LIBRARY_STAMPS].sort());
     expect(stamps.librarylastupdated).toBe('2026-11-29 15:24:34');
-    expect(stamps.songsmodified).toBe('2026-11-29 16:54:18');
+    expect(stamps.albumsmodified).toBe('2026-11-29 16:54:18');
     expect(stamps.librarylastcleaned).toBe('');
+  });
+
+  it('does not use songsmodified, which playback moves', () => {
+    expect(LIBRARY_STAMPS).not.toContain('songsmodified');
   });
 
   it('counts songs, albums and artists with one-item pages', async () => {

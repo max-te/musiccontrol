@@ -32,7 +32,12 @@ const SONG_PROPERTIES = [
 ];
 const ARTIST_PROPERTIES = ['thumbnail'];
 const ARTIST_SORT = { method: 'artist', ignorearticle: true };
-/** AudioLibrary.GetProperties fields that change when the music library changes (Kodi 21). */
+/**
+ * AudioLibrary.GetProperties fields that change when the music library changes (Kodi 21).
+ * `songsmodified` is deliberately absent: playback moves it (play count, last played), which the
+ * mirror does not store. Real changes also move `librarylastupdated`, `albumsmodified` and
+ * `artistsmodified`.
+ */
 export const LIBRARY_STAMPS: readonly string[] = [
   'librarylastupdated',
   'librarylastcleaned',
@@ -41,7 +46,6 @@ export const LIBRARY_STAMPS: readonly string[] = [
   'albumslastadded',
   'artistslastadded',
   'genreslastadded',
-  'songsmodified',
   'albumsmodified',
   'artistsmodified',
 ];
