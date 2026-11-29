@@ -26,6 +26,16 @@ describe('Sheet', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('does not start a close-drag on [data-no-sheet-drag] elements', async () => {
+    const withHandle = createRawSnippet(() => ({
+      render: () => '<div><span data-no-sheet-drag>Griff</span></div>',
+    }));
+    const onclose = vi.fn();
+    render(Sheet, { open: true, label: 'Läuft gerade', onclose, children: withHandle });
+    await drag(screen.getByText('Griff'), 300);
+    expect(onclose).not.toHaveBeenCalled();
+  });
+
   it('closes on Escape', async () => {
     const onclose = vi.fn();
     render(Sheet, { open: true, label: 'Läuft gerade', onclose, children });

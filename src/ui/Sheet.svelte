@@ -9,8 +9,8 @@
   }: { open: boolean; label: string; onclose: () => void; children: Snippet } = $props();
 
   const CLOSE_THRESHOLD_PX = 120;
-  /** Drags starting on these stay with the control (sliders, buttons, fields). */
-  const CONTROLS = 'button, a, input, select, textarea, [role="slider"]';
+  /** Drags starting on these stay with the control (sliders, buttons, fields, drag handles). */
+  const CONTROLS = 'button, a, input, select, textarea, [role="slider"], [data-no-sheet-drag]';
   let dialog: HTMLElement | undefined = $state();
   let startY = $state<number | null>(null);
   let dragY = $state(0);
