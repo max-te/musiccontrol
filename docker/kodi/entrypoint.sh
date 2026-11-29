@@ -10,6 +10,8 @@ for f in guisettings.xml sources.xml; do
 done
 
 export DISPLAY=:99
+# A stop/start keeps the container filesystem: drop X and Pulse state left by the previous run.
+rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
 Xvfb "$DISPLAY" -screen 0 1280x720x24 -nolisten tcp &
 for _ in $(seq 1 50); do
   [ -e /tmp/.X11-unix/X99 ] && break
@@ -21,6 +23,7 @@ done
 # (Kodi without any sink never progresses; an ALSA null device would not be paced.)
 export XDG_RUNTIME_DIR=/tmp/runtime-kodi
 mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+rm -f "$XDG_RUNTIME_DIR/pulse/pid" "$XDG_RUNTIME_DIR/pulse/native"
 pulseaudio --daemonize=yes --exit-idle-time=-1 --disallow-exit --log-target=stderr \
   -n -L module-native-protocol-unix -L module-always-sink \
   -L "module-null-sink sink_name=silent"
