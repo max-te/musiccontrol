@@ -14,7 +14,8 @@
 
   let { query }: { query: string } = $props();
 
-  const { search, genres, library, playback, player, artwork, connection, router } = getServices();
+  const { search, genres, library, playback, player, artwork, connection, router, mirror } =
+    getServices();
 
   const canControl = $derived(connection.status === 'connected');
   const view = $derived(searchView(search));
@@ -67,6 +68,9 @@
     autocapitalize="off"
     spellcheck="false"
   />
+  {#if library.source === 'live' && mirror.status === 'syncing'}
+    <p class="hint">{m.search_preparing()}</p>
+  {/if}
 </form>
 
 {#snippet more(group: { items: unknown[]; total: number })}
@@ -176,6 +180,11 @@
 <QueueMenu target={menu} onclose={() => (menu = null)} />
 
 <style>
+  .hint {
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-s);
+  }
   h1 {
     margin: 0 0 var(--space-4);
     font-size: var(--text-xl);
