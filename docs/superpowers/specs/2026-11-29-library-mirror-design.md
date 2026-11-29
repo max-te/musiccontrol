@@ -76,8 +76,8 @@ mirror records.
 ### 4.2 Fingerprint
 
 `AudioLibrary.GetProperties` stamps `librarylastupdated`, `librarylastcleaned`, `artistlinksupdated`,
-`songslastadded`, `albumslastadded`, `artistslastadded`, `genreslastadded`, `songsmodified`,
-`albumsmodified`, `artistsmodified` (verified on Kodi 21) **plus** total song, album and artist counts from
+`songslastadded`, `albumslastadded`, `artistslastadded`, `genreslastadded`,
+`albumsmodified`, `artistsmodified` (verified on Kodi 21; `songsmodified` is left out because playback moves it) **plus** total song, album and artist counts from
 `limits: { start: 0, end: 1 }` calls (`end: 0` means "no limit" to Kodi). The counts guard against a stamp that does not move.
 
 ### 4.3 Triggers and rules
@@ -99,6 +99,9 @@ mirror records.
 - `SCHEMA_VERSION` constant in code. Stored data with another version is ignored (treated as no mirror) and
   replaced by the next sync.
 - `navigator.storage.persist()` is requested once (best effort against Safari eviction).
+  The addon is served over plain HTTP, which is not a secure context, so `persist()` is unavailable on the
+  real deployment. Safari may then evict the library copy after 7 days without use unless the app is opened
+  from the Home Screen. The only cost is a re-download.
 
 ## 5. Repositories
 
@@ -256,8 +259,11 @@ Kodi's order is not meaningful).
 
 ## 10. Kodi behaviour (verified on the sample library, Kodi 21, 2026-11-29)
 
-- `AudioLibrary.GetProperties` returns the ten stamps in §4.2 as `"YYYY-MM-DD HH:MM:SS"` strings
-  (`artistlinksupdated` may be `""`); `songsmodified` etc. move when files are rescanned.
+- `AudioLibrary.GetProperties` returns the stamps in §4.2 (and `songsmodified`) as `"YYYY-MM-DD HH:MM:SS"` strings
+  (`artistlinksupdated` may be `""`).
+- Playing a song to the end moves only `songsmodified` (play count, last played). Changing a file and
+  rescanning moves `librarylastupdated`, `albumsmodified` and `artistsmodified` (and `songsmodified`).
+  A rescan without changes moves nothing.
 - `limits: { start: 0, end: 1 }` returns `limits.total`; `end: 0` returns everything.
 - `GetSongs` paging with `sort: { method: 'none' }` is in song-id order without gaps or duplicates.
 - `GetAlbums` rejects `genreid` as a property. `GetAlbums` with a `genreid` filter returns exactly the

@@ -18,6 +18,9 @@ mise run package    # → webinterface.musiccontrol-<version>.zip
    - "Allow remote control from applications on this system": on
    - "Allow remote control from applications on other systems": on (this enables WebSocket on port 9090)
 4. On the iPhone/iPad, open `http://<pi>:8080/` in Safari → Share → "Add to Home Screen".
+   Always open the app from that Home Screen icon: the add-on is served over plain HTTP, so Safari cannot
+   mark the on-device library copy as persistent and may delete it after 7 days without use. Opened from
+   the Home Screen, the copy is kept. If it is deleted anyway, the app only downloads the library again.
 
 ## Update
 
