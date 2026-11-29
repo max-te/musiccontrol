@@ -68,8 +68,11 @@ export function createServices(win: Window = window): Services {
     maintenance.onJobFinished(() => void albums.refresh()),
     connection.onConnected(() => {
       player.setPolling(connection.mode === 'http');
+      maintenance.setPolling(connection.mode === 'http');
       void player.resync().catch(logBackground('Player resync'));
-      void maintenance.resync().catch(logBackground('Maintenance resync'));
+      void maintenance
+        .resync({ missedNotifications: true })
+        .catch(logBackground('Maintenance resync'));
     }),
   ];
 

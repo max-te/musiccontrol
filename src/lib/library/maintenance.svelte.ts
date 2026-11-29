@@ -7,6 +7,10 @@ type MaintenanceApi = Pick<
   'on' | 'isScanningMusic' | 'scanAudioLibrary' | 'cleanAudioLibrary'
 >;
 
+/** Kodi needs a moment before IsScanningMusic reports a job we just started. */
+const START_GRACE_MS = 5_000;
+const POLL_INTERVAL_MS = 2_000;
+
 /**
  * Tracks Kodi's music library scan/clean jobs, including ones started from the TV or another device.
  * Kodi exposes Library.IsScanningMusic but nothing for clean, so a clean that started before we
@@ -18,6 +22,9 @@ export class LibraryMaintenanceStore {
   readonly #api: MaintenanceApi;
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- not rendered state
   readonly #listeners = new Set<() => void>();
+  #graceUntil = 0;
+  #pollTimer: ReturnType<typeof setInterval> | undefined;
+  #polling = false;
 
   constructor(api: MaintenanceApi) {
     this.#api = api;
@@ -36,7 +43,23 @@ export class LibraryMaintenanceStore {
     ];
     return () => {
       for (const off of unsubscribe) off();
+      this.setPolling(false);
     };
+  }
+
+  /** HTTP mode has no notifications, so poll Kodi instead (mirrors PlayerStore.setPolling). */
+  setPolling(enabled: boolean): void {
+    clearInterval(this.#pollTimer);
+    this.#pollTimer = undefined;
+    if (!enabled) return;
+    this.#pollTimer = setInterval(() => {
+      if (this.#polling) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      this.#polling = true;
+      this.resync({ missedNotifications: true })
+        .catch((error: unknown) => console.warn('Maintenance poll failed', error))
+        .finally(() => (this.#polling = false));
+    }, POLL_INTERVAL_MS);
   }
 
   onJobFinished(listener: () => void): () => void {
@@ -46,10 +69,15 @@ export class LibraryMaintenanceStore {
     };
   }
 
-  async resync(): Promise<void> {
+  async resync(options: { missedNotifications?: boolean } = {}): Promise<void> {
     const scanning = await this.#api.isScanningMusic();
-    if (scanning) this.status = 'scanning';
-    else if (this.status === 'scanning') this.#finished();
+    if (scanning) {
+      if (this.status !== 'cleaning') this.status = 'scanning';
+      return;
+    }
+    if (Date.now() < this.#graceUntil) return;
+    if (this.status === 'scanning') this.#finished();
+    else if (this.status === 'cleaning' && options.missedNotifications) this.#finished();
   }
 
   startScan(): Promise<void> {
@@ -63,6 +91,7 @@ export class LibraryMaintenanceStore {
   async #run(status: MaintenanceStatus, request: () => Promise<unknown>): Promise<void> {
     if (this.busy) return;
     this.status = status;
+    this.#graceUntil = Date.now() + START_GRACE_MS;
     try {
       await request();
     } catch (error) {
