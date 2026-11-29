@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { KodiLinkedSong } from '../../../src/lib/kodi/api/types';
 import { readFingerprint } from '../../../src/lib/mirror/download';
-import { MirrorSync } from '../../../src/lib/mirror/mirror-sync.svelte';
+import { MIRROR_OPEN_TIMEOUT_MS, MirrorSync } from '../../../src/lib/mirror/mirror-sync.svelte';
 import { SCHEMA_VERSION, type MirrorData } from '../../../src/lib/mirror/types';
 import { MemoryMirrorStore } from '../../helpers/memory-mirror-store';
 import { kodiLinkedSong, sampleRecords } from '../../helpers/mirror-records';
@@ -102,6 +102,54 @@ describe('MirrorSync.load', () => {
     await sync.check();
     expect(onData).toHaveBeenCalledTimes(2);
     expect(sync.songCount).toBe(3);
+  });
+});
+
+describe('MirrorSync.load with a hung IndexedDB', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('gives up when the store never opens, and a late store is not used', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { api } = kodi();
+    const store = new MemoryMirrorStore(await storedFor(api));
+    api.getLibraryStamps.mockClear();
+    let open!: (store: MemoryMirrorStore) => void;
+    const onData = vi.fn();
+    const sync = new MirrorSync(api, {
+      openStore: () => new Promise((resolve) => (open = resolve)),
+      isBusy: () => false,
+      onData,
+    });
+    const checked = sync.check();
+    await vi.advanceTimersByTimeAsync(MIRROR_OPEN_TIMEOUT_MS);
+    await checked;
+    expect(sync.available).toBe(false);
+    expect(api.getLibraryStamps).not.toHaveBeenCalled();
+    open(store);
+    await vi.advanceTimersByTimeAsync(0);
+    await sync.check();
+    expect(onData).not.toHaveBeenCalled();
+    expect(api.getLibraryStamps).not.toHaveBeenCalled();
+  });
+
+  it('gives up when the stored data never loads', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { api } = kodi();
+    const store = new MemoryMirrorStore();
+    store.load = () => new Promise(() => {});
+    const sync = new MirrorSync(api, {
+      openStore: () => Promise.resolve(store),
+      isBusy: () => false,
+      onData: vi.fn(),
+      loadTimeoutMs: 500,
+    });
+    const checked = sync.check();
+    await vi.advanceTimersByTimeAsync(500);
+    await checked;
+    expect(sync.available).toBe(false);
+    expect(api.getLibraryStamps).not.toHaveBeenCalled();
   });
 });
 
@@ -212,6 +260,48 @@ describe('MirrorSync.check', () => {
     api.getLibraryStamps.mockClear();
     await sync.check({ force: true });
     expect(api.getLibraryStamps).not.toHaveBeenCalled();
+  });
+
+  it('keeps the snapshot and does not hand over again when a later write fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { sync, store, onData } = setup();
+    await sync.check();
+    store.failWrites = true;
+    await sync.check({ force: true });
+    expect(sync.status).toBe('failed');
+    expect(sync.available).toBe(false);
+    expect(sync.songCount).toBe(3);
+    expect(sync.lastSyncedAt).toBe(5000);
+    expect(onData).toHaveBeenCalledOnce();
+  });
+
+  it('fails when the app cannot use a fresh mirror, and downloads again next time', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { sync, store, onData } = setup();
+    onData.mockImplementationOnce(() => {
+      throw new Error('cannot use');
+    });
+    await sync.check();
+    expect(sync.status).toBe('failed');
+    expect(sync.error?.message).toBe('cannot use');
+    await sync.check();
+    expect(sync.status).toBe('idle');
+    expect(store.writes).toBe(2);
+    expect(onData).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry the download while Kodi scans', async () => {
+    const { sync, api, state, store, setBusy } = setup();
+    const original = api.getSongsPage.getMockImplementation()!;
+    api.getSongsPage.mockImplementation(async (start, end) => {
+      state.stamps.songsmodified = 'changed';
+      setBusy(true);
+      return original(start, end);
+    });
+    await sync.check();
+    expect(api.getSongsPage).toHaveBeenCalledTimes(2);
+    expect(store.writes).toBe(0);
+    expect(sync.status).toBe('idle');
   });
 
   it('waits while Kodi scans or cleans the library', async () => {

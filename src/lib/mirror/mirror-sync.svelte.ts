@@ -25,7 +25,12 @@ type Options = {
   onData: (data: MirrorData) => void;
   now?: () => number;
   pageSize?: number;
+  /** How long opening and reading the stored mirror may take before the device counts as unavailable. */
+  loadTimeoutMs?: number;
 };
+
+/** A hung IndexedDB (seen on iOS) must not stop the mirror silently; after this it is given up on. */
+export const MIRROR_OPEN_TIMEOUT_MS = 10_000;
 
 /** A library change during a download is retried this many times before waiting for the next trigger. */
 const DOWNLOAD_ATTEMPTS = 2;
@@ -77,18 +82,41 @@ export class MirrorSync {
   }
 
   async #load(): Promise<void> {
+    const timeoutMs = this.#options.loadTimeoutMs ?? MIRROR_OPEN_TIMEOUT_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error('Opening the library mirror timed out')),
+        timeoutMs,
+      );
+    });
+    let opened: { store: MirrorStore; data: MirrorData | null };
     try {
-      this.#store = await this.#options.openStore();
+      // One step: a store that opens or loads after the timeout is never assigned, so never used.
+      opened = await Promise.race([this.#openAndRead(), timeout]);
     } catch (error) {
       this.available = false;
       console.warn('Library mirror unavailable', error);
       return;
+    } finally {
+      clearTimeout(timer);
     }
+    this.#store = opened.store;
+    if (!opened.data) return;
     try {
-      const data = await this.#store.load();
-      if (data) this.#accept(data);
+      this.#accept(opened.data);
     } catch (error) {
       console.warn('Stored library mirror unusable; it will be downloaded again', error);
+    }
+  }
+
+  async #openAndRead(): Promise<{ store: MirrorStore; data: MirrorData | null }> {
+    const store = await this.#options.openStore();
+    try {
+      return { store, data: await store.load() };
+    } catch (error) {
+      console.warn('Stored library mirror unusable; it will be downloaded again', error);
+      return { store, data: null };
     }
   }
 
@@ -121,6 +149,8 @@ export class MirrorSync {
         return;
       }
       for (let attempt = 0; attempt < DOWNLOAD_ATTEMPTS; attempt++) {
+        // A scan started meanwhile; its finished event triggers the next check.
+        if (attempt > 0 && this.#options.isBusy()) break;
         this.status = 'syncing';
         this.progress = { done: 0, total: before.songs };
         const records = await downloadLibrary(this.#api, {
