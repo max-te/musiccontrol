@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { KodiLinkedSong } from '../../../src/lib/kodi/api/types';
 import { readFingerprint } from '../../../src/lib/mirror/download';
 import { MirrorSync } from '../../../src/lib/mirror/mirror-sync.svelte';
@@ -71,6 +71,8 @@ function setup(options: { store?: MemoryMirrorStore; busy?: boolean; openFails?:
   return { sync, api, state, store, onData, setBusy: (value: boolean) => (busy = value) };
 }
 
+afterEach(() => vi.restoreAllMocks());
+
 describe('MirrorSync.load', () => {
   it('hands a stored mirror to the app', async () => {
     const { api } = kodi();
@@ -82,17 +84,16 @@ describe('MirrorSync.load', () => {
   });
 
   it('marks the mirror unavailable when IndexedDB cannot be opened', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { sync, api } = setup({ openFails: true });
     await sync.load();
     expect(sync.available).toBe(false);
     await sync.check();
     expect(api.getLibraryStamps).not.toHaveBeenCalled();
-    warn.mockRestore();
   });
 
   it('resyncs when the stored mirror cannot be used', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { api } = kodi();
     const { sync, onData } = setup({ store: new MemoryMirrorStore(await storedFor(api)) });
     onData.mockImplementationOnce(() => {
@@ -101,7 +102,6 @@ describe('MirrorSync.load', () => {
     await sync.check();
     expect(onData).toHaveBeenCalledTimes(2);
     expect(sync.songCount).toBe(3);
-    warn.mockRestore();
   });
 });
 
@@ -186,7 +186,7 @@ describe('MirrorSync.check', () => {
   });
 
   it('keeps the previous mirror and reports a failed download', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { sync, api, store, onData } = setup();
     await sync.check();
     api.getSongsPage.mockRejectedValueOnce(new Error('connection lost'));
@@ -198,11 +198,10 @@ describe('MirrorSync.check', () => {
     await sync.check({ force: true });
     expect(sync.status).toBe('idle');
     expect(sync.error).toBeNull();
-    warn.mockRestore();
   });
 
   it('stops syncing for the session when the store cannot be written', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const store = new MemoryMirrorStore();
     store.failWrites = true;
     const { sync, api, onData } = setup({ store });
@@ -213,7 +212,6 @@ describe('MirrorSync.check', () => {
     api.getLibraryStamps.mockClear();
     await sync.check({ force: true });
     expect(api.getLibraryStamps).not.toHaveBeenCalled();
-    warn.mockRestore();
   });
 
   it('waits while Kodi scans or cleans the library', async () => {
@@ -241,5 +239,51 @@ describe('MirrorSync.check', () => {
     release();
     await Promise.all([first, second, third]);
     expect(store.writes).toBe(2);
+  });
+
+  it('keeps a forced check requested while the stored mirror is loading', async () => {
+    const { api } = kodi();
+    const store = new MemoryMirrorStore(await storedFor(api));
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const onData = vi.fn();
+    const sync = new MirrorSync(api, {
+      openStore: async () => {
+        await gate;
+        return store;
+      },
+      isBusy: () => false,
+      onData,
+      now: () => 5000,
+      pageSize: 2,
+    });
+    const first = sync.check();
+    const second = sync.check({ force: true });
+    open();
+    await Promise.all([first, second]);
+    expect(store.writes).toBe(1);
+  });
+
+  it('runs a check started right after a sync finished', async () => {
+    const { sync, store } = setup();
+    await sync.check();
+    const again = sync.check({ force: true });
+    await again;
+    expect(store.writes).toBe(2);
+  });
+
+  it('reports a throwing isBusy as a failed check instead of rejecting', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { api } = kodi();
+    const sync = new MirrorSync(api, {
+      openStore: () => Promise.resolve(new MemoryMirrorStore()),
+      isBusy: () => {
+        throw new Error('busy broke');
+      },
+      onData: vi.fn(),
+    });
+    await expect(sync.check()).resolves.toBeUndefined();
+    expect(sync.status).toBe('failed');
+    expect(sync.error?.message).toBe('busy broke');
   });
 });

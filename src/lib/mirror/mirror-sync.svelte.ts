@@ -72,7 +72,7 @@ export class MirrorSync {
       this.#pending = { force: force || (this.#pending?.force ?? false) };
       return this.#running;
     }
-    this.#running = this.#drain(force).finally(() => (this.#running = null));
+    this.#running = this.#drain(force);
     return this.#running;
   }
 
@@ -93,21 +93,28 @@ export class MirrorSync {
   }
 
   async #drain(force: boolean): Promise<void> {
-    await this.load();
-    let next: { force: boolean } | null = { force };
-    while (next) {
-      this.#pending = null;
-      await this.#syncOnce(next.force);
-      next = this.#pending;
+    try {
+      await this.load();
+      // Requests that arrived while loading are merged in, so a forced check is not downgraded.
+      let next: { force: boolean } | null = { force: force || (this.#pending?.force ?? false) };
+      while (next) {
+        this.#pending = null;
+        await this.#syncOnce(next.force);
+        next = this.#pending;
+      }
+    } finally {
+      // Cleared synchronously with the loop's exit so no trigger falls into a gap.
+      this.#running = null;
     }
   }
 
   async #syncOnce(force: boolean): Promise<void> {
     const store = this.#store;
-    if (!this.available || !store || this.#options.isBusy()) return;
-    this.status = 'checking';
-    this.error = null;
+    if (!this.available || !store) return;
     try {
+      if (this.#options.isBusy()) return;
+      this.status = 'checking';
+      this.error = null;
       let before = await readFingerprint(this.#api);
       if (!force && this.#fingerprint && sameFingerprint(before, this.#fingerprint)) {
         this.status = 'idle';
