@@ -90,4 +90,76 @@ describe('QueueList', () => {
     await fireEvent.pointerUp(handle, { clientY: 100, pointerId: 3 });
     expect(onmove).not.toHaveBeenCalled();
   });
+
+  describe('rows changing underneath', () => {
+    const mock56 = () =>
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        height: 56,
+      } as DOMRect);
+    // Another client moved "Zwei" one position later; playlist indexes follow.
+    const swapped: QueueRow[] = [rows[0]!, rows[2]!, rows[1]!, rows[3]!].map((r, i) => ({
+      ...r,
+      index: 5 + i,
+    }));
+    const handleOf = (container: HTMLElement) =>
+      container.querySelectorAll<HTMLElement>('[data-no-sheet-drag]')[0]!;
+
+    it('(a) drag follows the dragged song when rows change mid-drag', async () => {
+      mock56();
+      const { container, onmove, rerender } = setup();
+      await fireEvent.pointerDown(handleOf(container), { clientY: 100, pointerId: 3 });
+      await rerender({ rows: swapped });
+      await fireEvent.pointerMove(window, { clientY: 160, pointerId: 3 });
+      await fireEvent.pointerUp(window, { clientY: 160, pointerId: 3 });
+      // "Zwei" is now at list position 2 (index 7); one row down is "Vier" (index 8).
+      expect(onmove).toHaveBeenCalledWith(7, 8);
+    });
+
+    it('(b) no move when the dragged song disappears mid-drag', async () => {
+      mock56();
+      const { container, onmove, rerender } = setup();
+      await fireEvent.pointerDown(handleOf(container), { clientY: 100, pointerId: 3 });
+      await fireEvent.pointerMove(window, { clientY: 160, pointerId: 3 });
+      await rerender({ rows: [rows[0]!, rows[2]!, rows[3]!] });
+      await fireEvent.pointerUp(window, { clientY: 160, pointerId: 3 });
+      expect(onmove).not.toHaveBeenCalled();
+    });
+
+    it('(c) pointerup on window commits', async () => {
+      mock56();
+      const { container, onmove } = setup();
+      await fireEvent.pointerDown(handleOf(container), { clientY: 100, pointerId: 3 });
+      await fireEvent.pointerMove(window, { clientY: 212, pointerId: 3 });
+      await fireEvent.pointerUp(window, { clientY: 212, pointerId: 3 });
+      expect(onmove).toHaveBeenCalledWith(6, 8);
+    });
+
+    it('(d) pointercancel cancels without commit and ends the drag', async () => {
+      mock56();
+      const { container, onmove } = setup();
+      await fireEvent.pointerDown(handleOf(container), { clientY: 100, pointerId: 3 });
+      await fireEvent.pointerMove(window, { clientY: 160, pointerId: 3 });
+      await fireEvent.pointerCancel(window, { pointerId: 3 });
+      await fireEvent.pointerMove(window, { clientY: 212, pointerId: 3 });
+      await fireEvent.pointerUp(window, { clientY: 212, pointerId: 3 });
+      expect(onmove).not.toHaveBeenCalled();
+    });
+
+    it('(e) row menu follows the row when rows change', async () => {
+      const { onremove, rerender } = setup();
+      await fireEvent.click(screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!);
+      await rerender({ rows: swapped });
+      const menu = screen.getByRole('dialog', { name: 'Zwei' });
+      await fireEvent.click(within(menu).getByRole('button', { name: 'Entfernen' }));
+      expect(onremove).toHaveBeenCalledWith(7);
+    });
+
+    it('(e) row menu closes when its row vanishes', async () => {
+      const { onremove, rerender } = setup();
+      await fireEvent.click(screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!);
+      await rerender({ rows: [rows[0]!, rows[2]!, rows[3]!] });
+      expect(screen.queryByRole('dialog', { name: 'Zwei' })).toBeNull();
+      expect(onremove).not.toHaveBeenCalled();
+    });
+  });
 });

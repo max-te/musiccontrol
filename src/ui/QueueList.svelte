@@ -22,19 +22,48 @@
   } = $props();
 
   type Drag = {
-    from: number;
-    to: number;
+    /** Key of the dragged row: identity, not list position. */
+    key: string;
     startY: number;
     dy: number;
     rowHeight: number;
     pointerId: number;
   };
   let drag = $state<Drag | null>(null);
-  /** List position whose row menu is open. */
-  let menuFor = $state<number | null>(null);
+  /** Key of the row whose menu is open. */
+  let menuFor = $state<string | null>(null);
 
-  const shown = $derived(drag ? moved(rows, drag.from, drag.to) : rows);
-  const dragged = $derived(drag ? rows[drag.from] : undefined);
+  const positionOf = (key: string) => rows.findIndex((row) => row.key === key);
+  const dragActive = $derived(drag !== null);
+  const dragFrom = $derived(drag ? positionOf(drag.key) : -1);
+  const dragTo = $derived(
+    drag && dragFrom > 0
+      ? dropIndex(dragFrom, drag.dy, drag.rowHeight, 1, rows.length - 1)
+      : dragFrom,
+  );
+  const shown = $derived(drag && dragFrom > 0 ? moved(rows, dragFrom, dragTo) : rows);
+  const menuPosition = $derived(menuFor === null ? -1 : positionOf(menuFor));
+
+  // The dragged row vanished or became the playing song, or the list got disabled.
+  $effect(() => {
+    if (drag && (dragFrom < 1 || disabled)) drag = null;
+  });
+  $effect(() => {
+    if (menuFor !== null && menuPosition < 1) menuFor = null;
+  });
+
+  // Window listeners carry the drag even if the handle loses (or never gets) pointer capture.
+  $effect(() => {
+    if (!dragActive) return;
+    window.addEventListener('pointermove', moveDrag);
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', cancelDrag);
+    return () => {
+      window.removeEventListener('pointermove', moveDrag);
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', cancelDrag);
+    };
+  });
 
   function commitMove(from: number, to: number) {
     const source = rows[from];
@@ -42,58 +71,69 @@
     if (source && target && from !== to) onmove(source.index, target.index);
   }
 
-  function startDrag(event: PointerEvent, position: number) {
+  function startDrag(event: PointerEvent, row: QueueRow) {
     if (disabled || event.button > 0) return;
     const handle = event.currentTarget as HTMLElement;
-    const row = handle.closest('li');
-    if (!row) return;
+    const item = handle.closest('li');
+    if (!item) return;
     event.preventDefault();
     handle.setPointerCapture?.(event.pointerId);
     drag = {
-      from: position,
-      to: position,
+      key: row.key,
       startY: event.clientY,
       dy: 0,
-      rowHeight: row.getBoundingClientRect().height,
+      rowHeight: item.getBoundingClientRect().height,
       pointerId: event.pointerId,
     };
   }
 
   function moveDrag(event: PointerEvent) {
     if (!drag || event.pointerId !== drag.pointerId) return;
-    const dy = event.clientY - drag.startY;
-    drag = { ...drag, dy, to: dropIndex(drag.from, dy, drag.rowHeight, 1, rows.length - 1) };
+    drag = { ...drag, dy: event.clientY - drag.startY };
   }
 
   function endDrag(event: PointerEvent) {
     if (!drag || event.pointerId !== drag.pointerId) return;
-    const { from, to } = drag;
+    const from = dragFrom;
+    const to = dragTo;
     drag = null;
-    commitMove(from, to);
+    if (from > 0) commitMove(from, to);
+  }
+
+  function cancelDrag(event: PointerEvent) {
+    if (drag && event.pointerId === drag.pointerId) drag = null;
+  }
+
+  /** Runs a menu action against the row's position at selection time (the sheet closes first). */
+  function withRow(key: string, action: (position: number) => void) {
+    const position = positionOf(key);
+    if (position >= 1) action(position);
   }
 
   const menuActions = $derived.by((): SheetAction[] => {
-    const position = menuFor;
-    if (position === null) return [];
+    const position = menuPosition;
+    const key = menuFor;
+    if (key === null || position < 1) return [];
     const actions: SheetAction[] = [];
     if (position > 1) {
       actions.push({
         label: m.queue_move_up(),
-        onselect: () => commitMove(position, position - 1),
+        onselect: () => withRow(key, (p) => commitMove(p, p - 1)),
       });
     }
     if (position < rows.length - 1) {
       actions.push({
         label: m.queue_move_down(),
-        onselect: () => commitMove(position, position + 1),
+        onselect: () => withRow(key, (p) => commitMove(p, p + 1)),
       });
     }
     actions.push({
       label: m.queue_remove(),
-      onselect: () => {
-        const row = rows[position];
-        if (row) onremove(row.index);
-      },
+      onselect: () =>
+        withRow(key, (p) => {
+          const row = rows[p];
+          if (row) onremove(row.index);
+        }),
     });
     return actions;
   });
@@ -109,12 +149,12 @@
 
 <ol class="queue">
   {#each shown as row, position (row.key)}
-    {@const isDragged = row === dragged}
+    {@const isDragged = drag !== null && row.key === drag.key}
     <li
       class:current={position === 0}
       class:dragging={isDragged}
       style:transform={isDragged && drag
-        ? `translateY(${drag.dy - (drag.to - drag.from) * drag.rowHeight}px)`
+        ? `translateY(${drag.dy - (dragTo - dragFrom) * drag.rowHeight}px)`
         : undefined}
     >
       {#if position === 0}
@@ -123,7 +163,7 @@
         <button type="button" class="jump" {disabled} onclick={() => onjump(row.index)}>
           {@render content(row)}
         </button>
-        <IconButton label={m.more_actions()} {disabled} onclick={() => (menuFor = position)}>
+        <IconButton label={m.more_actions()} {disabled} onclick={() => (menuFor = row.key)}>
           <Ellipsis />
         </IconButton>
         <span
@@ -131,10 +171,7 @@
           aria-hidden="true"
           title={m.queue_reorder()}
           data-no-sheet-drag
-          onpointerdown={(event) => startDrag(event, position)}
-          onpointermove={moveDrag}
-          onpointerup={endDrag}
-          onpointercancel={() => (drag = null)}
+          onpointerdown={(event) => startDrag(event, row)}
         >
           <GripVertical />
         </span>
@@ -144,8 +181,8 @@
 </ol>
 
 <ActionSheet
-  open={menuFor !== null}
-  title={menuFor !== null ? (rows[menuFor]?.title ?? '') : ''}
+  open={menuFor !== null && menuPosition > 0}
+  title={menuPosition > 0 ? (rows[menuPosition]?.title ?? '') : ''}
   actions={menuActions}
   onclose={() => (menuFor = null)}
 />
@@ -216,6 +253,9 @@
     cursor: grab;
     /* The handle owns vertical pans; the rest of the list scrolls normally. */
     touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   .dragging .handle {
     cursor: grabbing;
