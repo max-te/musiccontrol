@@ -89,6 +89,11 @@ export class QueueStore {
     if (!moved) return;
     next.splice(to, 0, moved);
     this.items = next.map((item, index) => (item.index === index ? item : { ...item, index }));
+    // Loads under way or scheduled read Kodi before this move and would undo it; the move
+    // command's onChanged reload brings the real state.
+    this.#generation++;
+    clearTimeout(this.#debounce);
+    this.#debounce = undefined;
   }
 
   #start(): void {

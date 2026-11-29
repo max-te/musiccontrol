@@ -177,4 +177,36 @@ describe('QueueStore', () => {
       ['S3', 3],
     ]);
   });
+
+  it('applyMove drops a reload that read Kodi before the move', async () => {
+    kodiQueue(rpc, [1, 2, 3, 4], 0);
+    store.activate();
+    await store.reload();
+    let release!: () => void;
+    rpc.respond(
+      'Playlist.GetItems',
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ items: songs(1, 2, 3, 4) });
+        }),
+    );
+    const stale = store.reload();
+    await vi.advanceTimersByTimeAsync(0);
+    store.applyMove(3, 1);
+    release();
+    await stale;
+    expect(store.items.map((item) => item.title)).toEqual(['S1', 'S4', 'S2', 'S3']);
+  });
+
+  it('applyMove cancels a reload scheduled before the move', async () => {
+    kodiQueue(rpc, [1, 2, 3, 4], 0);
+    store.activate();
+    await store.reload();
+    rpc.reset();
+    store.scheduleReload();
+    store.applyMove(3, 1);
+    await vi.advanceTimersByTimeAsync(QUEUE_RELOAD_DEBOUNCE_MS);
+    expect(loads(rpc)).toBe(0);
+    expect(store.items.map((item) => item.title)).toEqual(['S1', 'S4', 'S2', 'S3']);
+  });
 });
