@@ -98,7 +98,7 @@
     </button>
   </div>
 {:else if nothingFound}
-  <p class="message">{m.search_empty({ query: search.query.trim() })}</p>
+  <p class="message">{m.search_empty({ query: search.resultsQuery })}</p>
 {:else if results}
   {#if results.artists.items.length > 0}
     <section>

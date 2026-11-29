@@ -91,4 +91,28 @@ describe('SearchStore', () => {
     await store.run();
     expect(search).toHaveBeenCalledWith('abba');
   });
+
+  it('clears a previous error when a new run starts', async () => {
+    search.mockRejectedValueOnce(new Error('boom'));
+    store.setQuery('abba', { immediate: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.error).not.toBeNull();
+    let resolvePending!: (value: SearchResults) => void;
+    search.mockImplementationOnce(() => new Promise((resolve) => (resolvePending = resolve)));
+    const pending = store.run();
+    expect(store.error).toBeNull();
+    expect(store.loading).toBe(true);
+    resolvePending(results(3));
+    await pending;
+    expect(store.results).toEqual(results(3));
+    expect(store.loading).toBe(false);
+  });
+
+  it('remembers which query the results belong to', async () => {
+    store.setQuery('abba', { immediate: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.resultsQuery).toBe('abba');
+    store.setQuery('a');
+    expect(store.resultsQuery).toBe('');
+  });
 });

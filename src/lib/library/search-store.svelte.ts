@@ -9,6 +9,8 @@ export class SearchStore {
   /** Exactly what the user typed (the field's value); searches use it trimmed. */
   query = $state('');
   results = $state.raw<SearchResults | null>(null);
+  /** The trimmed query `results` answers; may lag behind `query` while typing. */
+  resultsQuery = $state('');
   error = $state<Error | null>(null);
   loading = $state(false);
 
@@ -28,6 +30,7 @@ export class SearchStore {
     if (value.trim().length < SEARCH_MIN_LENGTH) {
       this.#sequence++;
       this.results = null;
+      this.resultsQuery = '';
       this.error = null;
       this.loading = false;
       return;
@@ -42,11 +45,13 @@ export class SearchStore {
     const query = this.query.trim();
     if (query.length < SEARCH_MIN_LENGTH || !this.#isConnected()) return;
     const sequence = ++this.#sequence;
+    this.error = null;
     this.loading = true;
     try {
       const results = await this.#repo.search(query);
       if (sequence !== this.#sequence) return;
       this.results = results;
+      this.resultsQuery = query;
       this.error = null;
     } catch (cause) {
       if (sequence !== this.#sequence) return;
