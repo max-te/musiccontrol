@@ -18,6 +18,7 @@
   "album_track_count_one": "1 track",
   "album_track_count_other": "{count} tracks",
   "album_disc": "Disc {number}",
+  "loading": "Loading …",
   "album_load_error": "The album could not be loaded.",
   "now_playing": "Now playing",
   "nothing_playing": "Nothing is playing.",

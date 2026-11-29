@@ -57,6 +57,8 @@
       {m.retry()}
     </button>
   </div>
+{:else if albums.loading && !albums.items}
+  <p class="loading">{m.loading()}</p>
 {:else if albums.items && albums.items.length === 0}
   <div class="message">
     <h2>{m.albums_empty_title()}</h2>
@@ -125,6 +127,11 @@
   }
   li {
     scroll-margin-top: calc(var(--safe-top) + var(--space-4));
+  }
+  .loading {
+    margin-top: 20vh;
+    color: var(--color-text-muted);
+    text-align: center;
   }
   .message {
     display: grid;

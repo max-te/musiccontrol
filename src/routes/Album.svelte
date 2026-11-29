@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { ChevronLeft, Play, Shuffle } from '@lucide/svelte';
   import { getServices } from '../app/context';
   import { placeholderFor } from '../lib/artwork/artwork';
@@ -34,6 +35,11 @@
   }
 
   $effect(() => {
+    // A reconnect gives a failed load another chance.
+    if (connection.status === 'connected') untrack(() => (error = null));
+  });
+
+  $effect(() => {
     if (connection.status === 'connected' && !album && !loading && !error) void load();
   });
 
@@ -61,6 +67,8 @@
     <p>{m.album_load_error()}</p>
     <button type="button" class="button primary" onclick={() => void load()}>{m.retry()}</button>
   </div>
+{:else if loading && !album}
+  <p class="loading">{m.loading()}</p>
 {:else if album}
   <header>
     <Cover
@@ -156,6 +164,11 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .loading {
+    margin-top: 20vh;
+    color: var(--color-text-muted);
+    text-align: center;
   }
   .message {
     display: grid;

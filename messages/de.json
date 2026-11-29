@@ -18,6 +18,7 @@
   "album_track_count_one": "1 Titel",
   "album_track_count_other": "{count} Titel",
   "album_disc": "CD {number}",
+  "loading": "Wird geladen …",
   "album_load_error": "Das Album konnte nicht geladen werden.",
   "now_playing": "Läuft gerade",
   "nothing_playing": "Gerade läuft nichts.",
