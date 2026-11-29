@@ -1,10 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { getServices } from '../app/context';
-  import { placeholderFor } from '../lib/artwork/artwork';
   import { m } from '../lib/i18n';
-  import { hrefFor } from '../lib/router/router.svelte';
-  import AlbumTile from '../ui/AlbumTile.svelte';
   import AlphabetScrubber from '../ui/AlphabetScrubber.svelte';
   import {
     letterAnchors,
@@ -14,8 +11,9 @@
     tileDomId,
     type AlbumSort,
   } from './albums-grid';
+  import AlbumGrid from './AlbumGrid.svelte';
 
-  const { albums, artwork, connection } = getServices();
+  const { albums, connection } = getServices();
 
   let sort = $state<AlbumSort>(loadSort(localStorage));
   const sorted = $derived(albums.items ? sortAlbums(albums.items, sort) : []);
@@ -65,19 +63,11 @@
     <p>{m.albums_empty_body()}</p>
   </div>
 {:else}
-  <ul class="grid">
-    {#each sorted as album (album.id)}
-      <li id={anchorIds.has(album.id) ? tileDomId(album.id) : undefined}>
-        <AlbumTile
-          href={hrefFor({ name: 'album', id: album.id })}
-          title={album.title}
-          artist={album.displayArtist}
-          coverSrc={artwork(album.artwork)}
-          placeholder={placeholderFor(album.title)}
-        />
-      </li>
-    {/each}
-  </ul>
+  <AlbumGrid
+    albums={sorted}
+    anchorIdFor={(id) => (anchorIds.has(id) ? tileDomId(id) : undefined)}
+    scrubberGap
+  />
   {#if anchors.size > 1}
     <AlphabetScrubber letters={[...anchors.keys()]} onselect={jump} />
   {/if}
@@ -115,18 +105,6 @@
     background: var(--color-surface-2);
     color: var(--color-text);
     font-weight: 600;
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(130px, calc(50% - var(--space-4))), 1fr));
-    gap: var(--space-5) var(--space-4);
-    margin: 0;
-    /* clear the 48px A–Z scrubber hit strip */
-    padding: 0 48px 0 0;
-    list-style: none;
-  }
-  li {
-    scroll-margin-top: calc(var(--safe-top) + var(--space-4));
   }
   .loading {
     margin-top: 20vh;
