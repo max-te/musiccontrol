@@ -24,3 +24,17 @@ export function indexLetter(key: string): string {
 export function compareKeys(a: string, b: string): number {
   return a.localeCompare(b, 'de');
 }
+
+/** For an A–Z scrubber: each index letter mapped to the id of the first item under it. */
+export function firstByLetter<T, K>(
+  sorted: readonly T[],
+  key: (item: T) => string,
+  id: (item: T) => K,
+): Map<string, K> {
+  const anchors = new Map<string, K>();
+  for (const item of sorted) {
+    const letter = indexLetter(key(item));
+    if (!anchors.has(letter)) anchors.set(letter, id(item));
+  }
+  return anchors;
+}

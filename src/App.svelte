@@ -1,6 +1,6 @@
 <script lang="ts">
   import './ui/tokens.css';
-  import { Disc3, Settings as SettingsIcon } from '@lucide/svelte';
+  import { Disc3, MicVocal, Settings as SettingsIcon } from '@lucide/svelte';
   import { onDestroy } from 'svelte';
   import { setServices } from './app/context';
   import { createServices } from './app/services';
@@ -9,6 +9,7 @@
   import { hrefFor } from './lib/router/router.svelte';
   import Album from './routes/Album.svelte';
   import Albums from './routes/Albums.svelte';
+  import Artists from './routes/Artists.svelte';
   import NowPlaying from './routes/NowPlaying.svelte';
   import Settings from './routes/Settings.svelte';
   import ConnectionBanner from './ui/ConnectionBanner.svelte';
@@ -35,6 +36,12 @@
       active: route.name === 'albums' || route.name === 'album',
     },
     {
+      href: hrefFor({ name: 'artists' }),
+      label: m.nav_artists(),
+      icon: MicVocal,
+      active: route.name === 'artists' || route.name === 'artist',
+    },
+    {
       href: hrefFor({ name: 'settings' }),
       label: m.nav_settings(),
       icon: SettingsIcon,
@@ -55,6 +62,8 @@
     {#key route.id}
       <Album id={route.id} />
     {/key}
+  {:else if route.name === 'artists'}
+    <Artists />
   {:else if route.name === 'settings'}
     <Settings />
   {:else}
