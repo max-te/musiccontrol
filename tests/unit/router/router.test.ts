@@ -77,4 +77,18 @@ describe('Router', () => {
     expect(router.route).toEqual({ name: 'search', query: 'ab' });
     expect(window.history.length).toBe(before);
   });
+
+  it('replace() survives history.replaceState throwing (WebKit rate limit)', () => {
+    router = new Router(window);
+    const original = window.history.replaceState;
+    window.history.replaceState = () => {
+      throw new DOMException('rate limited', 'SecurityError');
+    };
+    try {
+      expect(() => router!.replace({ name: 'search', query: 'abc' })).not.toThrow();
+      expect(router.route).toEqual({ name: 'search', query: 'abc' });
+    } finally {
+      window.history.replaceState = original;
+    }
+  });
 });

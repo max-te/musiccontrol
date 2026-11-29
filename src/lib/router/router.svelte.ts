@@ -94,7 +94,11 @@ export class Router {
 
   /** Like navigate(), without a new history entry (used while typing a search query). */
   replace(route: Route): void {
-    this.#window.history.replaceState(this.#window.history.state, '', hrefFor(route));
+    try {
+      this.#window.history.replaceState(this.#window.history.state, '', hrefFor(route));
+    } catch {
+      // WebKit throws SecurityError after ~100 replaceState calls in a short window; the URL just lags.
+    }
     this.route = route;
   }
 
