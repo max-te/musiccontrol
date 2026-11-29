@@ -55,4 +55,12 @@ test('the four tabs fit an iPhone SE without horizontal overflow', async ({ page
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     width,
   );
+  // The tab bar is position: fixed and so does not count in scrollWidth; check each tab's box.
+  const tabs = page.getByRole('navigation').getByRole('link');
+  await expect(tabs).toHaveCount(4);
+  for (const tab of await tabs.all()) {
+    const box = (await tab.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+  }
 });
