@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { KodiApi } from '../../../../src/lib/kodi/api/api';
+import { KodiApi, LIBRARY_STAMPS } from '../../../../src/lib/kodi/api/api';
 import { fromKodiTime, toKodiTime } from '../../../../src/lib/kodi/api/types';
 import { FakeRpc } from '../../../helpers/fake-rpc';
 
@@ -378,6 +378,69 @@ describe('KodiApi search', () => {
     await expect(new KodiApi(rpc).searchSongs('abba', 50)).resolves.toEqual({
       items: [{ songid: 9 }],
       total: 1,
+    });
+  });
+});
+
+describe('KodiApi mirror downloads', () => {
+  it('reads every library change stamp, missing ones as empty strings', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetProperties', {
+      librarylastupdated: '2026-11-29 15:24:34',
+      artistlinksupdated: '',
+      songsmodified: '2026-11-29 16:54:18',
+    });
+    const stamps = await new KodiApi(rpc).getLibraryStamps();
+    expect(rpc.calls[0]!.params).toEqual({ properties: [...LIBRARY_STAMPS] });
+    expect(Object.keys(stamps).sort()).toEqual([...LIBRARY_STAMPS].sort());
+    expect(stamps.librarylastupdated).toBe('2026-11-29 15:24:34');
+    expect(stamps.songsmodified).toBe('2026-11-29 16:54:18');
+    expect(stamps.librarylastcleaned).toBe('');
+  });
+
+  it('counts songs, albums and artists with one-item pages', async () => {
+    const rpc = new FakeRpc()
+      .respond('AudioLibrary.GetSongs', { limits: { start: 0, end: 1, total: 28 }, songs: [] })
+      .respond('AudioLibrary.GetAlbums', { limits: { start: 0, end: 1, total: 9 }, albums: [] })
+      .respond('AudioLibrary.GetArtists', { limits: { start: 0, end: 1, total: 11 }, artists: [] });
+    expect(await new KodiApi(rpc).countLibrary()).toEqual({ songs: 28, albums: 9, artists: 11 });
+    expect(rpc.calls.map((call) => call.params)).toEqual([
+      { limits: { start: 0, end: 1 } },
+      { limits: { start: 0, end: 1 } },
+      { albumartistsonly: false, limits: { start: 0, end: 1 } },
+    ]);
+  });
+
+  it('counts an empty library as zero', async () => {
+    const rpc = new FakeRpc()
+      .respond('AudioLibrary.GetSongs', {})
+      .respond('AudioLibrary.GetAlbums', {})
+      .respond('AudioLibrary.GetArtists', {});
+    expect(await new KodiApi(rpc).countLibrary()).toEqual({ songs: 0, albums: 0, artists: 0 });
+  });
+
+  it('fetches one page of songs with artist and genre links in id order', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetSongs', {
+      limits: { start: 2000, end: 4000, total: 4500 },
+      songs: [{ songid: 2001 }],
+    });
+    const result = await new KodiApi(rpc).getSongsPage(2000, 4000);
+    expect(result.total).toBe(4500);
+    expect(result.items).toHaveLength(1);
+    expect(rpc.calls[0]!.params).toEqual({
+      properties: [
+        'title',
+        'displayartist',
+        'albumid',
+        'album',
+        'track',
+        'disc',
+        'duration',
+        'thumbnail',
+        'artistid',
+        'genreid',
+      ],
+      sort: { method: 'none' },
+      limits: { start: 2000, end: 4000 },
     });
   });
 });
