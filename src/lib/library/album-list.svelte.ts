@@ -3,7 +3,7 @@ import type { AlbumSummary } from './types';
 
 /** Session cache of all albums for the grid. Never rejects; failures land in `error`. */
 export class AlbumList {
-  items = $state<AlbumSummary[] | null>(null);
+  items = $state.raw<AlbumSummary[] | null>(null);
   error = $state<Error | null>(null);
   loading = $state(false);
 

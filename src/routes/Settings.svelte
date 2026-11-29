@@ -24,7 +24,7 @@
     if (connection.status === 'connected') {
       services.describeKodi().then(
         (version) => (kodiVersion = version),
-        () => {},
+        (error: unknown) => console.warn('Kodi version lookup failed', error),
       );
     }
   });
