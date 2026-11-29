@@ -32,7 +32,7 @@ album artist is "Various Artists".
 
 | Topic | Decision |
 |---|---|
-| Who is in the artist list | **Every artist with at least one song** (album artists and song artists). The artist page separates "Albums" from "Appears on". Kodi's "Various Artists" entry stays and acts as a natural "Samplers" entry. |
+| Who is in the artist list | **Every artist with at least one song** (album artists and song artists). The artist page separates "Albums" from "Appears on". Kodi's "Various Artists" entry stays and acts as a natural "Samplers" entry. **Deviation (Kodi 21):** `AudioLibrary.GetArtists` with `albumartistsonly: false` does not list "Various Artists", so there is no "Samplers" entry. Sampler songs stay reachable via search and each performer's "Appears on"; sampler albums stay in the Albums grid. A dedicated "Samplers" entry (e.g. backed by compilation albums) is backlog for a later sub-project. |
 | Navigation | **Four tabs: Albums · Artists · Search · Settings.** Genres live on the search page as tiles shown before anything is typed. |
 | Tapping a song in search results | **Play it in its album context**: the album is queued and playback starts at that song (identical to tapping it on the album page). |
 | Search implementation | **Kodi filters for everything** (thin client). No client-side search for now. |
@@ -135,7 +135,7 @@ Verified against Kodi 21 with the personal library (all queries 3–60 ms):
 
 | Repository method | Kodi calls |
 |---|---|
-| `getArtists` | `AudioLibrary.GetArtists` `{ albumartistsonly: false, properties: ['thumbnail'], sort: { method: 'artist', ignorearticle: true } }` |
+| `getArtists` | `AudioLibrary.GetArtists` `{ albumartistsonly: false, properties: ['thumbnail'], sort: { method: 'artist', ignorearticle: true } }` Kodi 21 does not return "Various Artists" here (see the deviation note in section 2). |
 | `getArtist` | `AudioLibrary.GetArtistDetails` (name/thumbnail; `-32602` invalid params → `ArtistNotFoundError`) in parallel with `AudioLibrary.GetAlbums { filter: { artistid } }` (includes album property `artistid` = album artist ids) and `AudioLibrary.GetSongs { filter: { artistid } }`. `GetAlbums` with an `artistid` filter returns albums where the artist is album artist **or** song artist; the album-artist ids decide which go into `albums`. |
 | `getGenres` | `AudioLibrary.GetGenres` sorted by title |
 | `getGenreAlbums` | `AudioLibrary.GetGenres` (find name; missing → `GenreNotFoundError`) and `AudioLibrary.GetAlbums { filter: { genreid } }` |
