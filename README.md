@@ -24,6 +24,18 @@ mise run kodi:up personal    # MUSIC_DIR defaults to ~/Music
 mise run kodi:scan
 ```
 
+End-to-end tests (Playwright, WebKit, iPhone + iPad viewports) run against the dockerized Kodi
+with the sample library (`mise run kodi:up sample && mise run kodi:scan` first):
+
+```sh
+mise run test:e2e          # native WebKit (needs WebKit's system libraries)
+mise run test:e2e:docker   # WebKit in the official Playwright container
+```
+
+On Arch Linux native WebKit does not launch (its build needs ICU 74), so use
+`mise run test:e2e:docker` there. It mounts the host docker CLI, compose plugin and socket
+(rootless Docker is detected) so the connection test can stop/start Kodi.
+
 Other tasks: `mise run test`, `mise run test:e2e`, `mise run check`, `mise run lint`,
 `mise run build`, `mise run package`, `mise run kodi:logs`, `mise run kodi:down`.
 

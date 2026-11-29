@@ -1,0 +1,26 @@
+import { defineConfig, devices } from '@playwright/test';
+
+export default defineConfig({
+  testDir: 'tests/e2e',
+  // One shared Kodi instance → strictly sequential.
+  fullyParallel: false,
+  workers: 1,
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  globalSetup: './tests/e2e/global-setup.ts',
+  use: {
+    baseURL: 'http://localhost:4173',
+    locale: 'de-DE',
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    { name: 'iphone', use: { ...devices['iPhone 13'], locale: 'de-DE' } },
+    { name: 'ipad', use: { ...devices['iPad (gen 7)'], locale: 'de-DE' } },
+  ],
+  webServer: {
+    command: 'npm run build && npx vite preview --port 4173 --strictPort',
+    url: 'http://localhost:4173',
+    reuseExistingServer: true,
+    timeout: 120_000,
+  },
+});
