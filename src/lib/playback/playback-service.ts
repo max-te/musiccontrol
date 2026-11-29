@@ -1,6 +1,7 @@
 import type { KodiApi } from '../kodi/api/api';
-import { kodiNumericId } from '../library/ids';
 import type { Track } from '../library/types';
+import { CommandQueue } from './command-queue';
+import { startTracks } from './start-tracks';
 import { DEFAULT_VOLUME_MODE, type VolumeMode } from './volume-mode';
 
 export type RepeatMode = 'off' | 'all' | 'one';
@@ -15,15 +16,20 @@ export class PlaybackService {
   readonly #api: KodiApi;
   readonly #activePlayerId: () => number | null;
   readonly #volumeMode: VolumeMode;
-  #queue: Promise<unknown> = Promise.resolve();
+  readonly #commands: CommandQueue;
 
   constructor(
     api: KodiApi,
-    options: { activePlayerId: () => number | null; volumeMode?: VolumeMode },
+    options: {
+      activePlayerId: () => number | null;
+      volumeMode?: VolumeMode;
+      commands?: CommandQueue;
+    },
   ) {
     this.#api = api;
     this.#activePlayerId = options.activePlayerId;
     this.#volumeMode = options.volumeMode ?? DEFAULT_VOLUME_MODE;
+    this.#commands = options.commands ?? new CommandQueue();
   }
 
   /** Overlapping calls (a double tap) run one after another, so the last call's tracks win. */
@@ -32,26 +38,9 @@ export class PlaybackService {
     startIndex = 0,
     options: { shuffled?: boolean } = {},
   ): Promise<void> {
-    const run = this.#queue.then(() => this.#playTracks(tracks, startIndex, options));
-    this.#queue = run.catch(() => {});
-    return run;
-  }
-
-  async #playTracks(
-    tracks: readonly Track[],
-    startIndex = 0,
-    options: { shuffled?: boolean } = {},
-  ): Promise<void> {
-    if (tracks.length === 0) return;
-    const songids = tracks.map((track) => {
-      const songid = kodiNumericId(track.id);
-      if (songid === null) throw new Error(`Track ${track.id} is not playable via Kodi`);
-      return songid;
-    });
-    const position = Math.min(Math.max(0, startIndex), tracks.length - 1);
-    await this.#api.playlistClear();
-    await this.#api.playlistAddSongs(songids);
-    await this.#api.openPlaylist(position, options.shuffled ?? false);
+    return this.#commands.run(() =>
+      startTracks(this.#api, tracks, startIndex, options.shuffled ?? false),
+    );
   }
 
   togglePause(): Promise<void> {

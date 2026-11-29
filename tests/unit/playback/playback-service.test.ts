@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { KodiApi } from '../../../src/lib/kodi/api/api';
 import { kodiAlbumId, kodiTrackId, type TrackId } from '../../../src/lib/library/ids';
 import type { Track } from '../../../src/lib/library/types';
+import { CommandQueue } from '../../../src/lib/playback/command-queue';
 import { nextRepeat, PlaybackService } from '../../../src/lib/playback/playback-service';
 import { FakeRpc } from '../../helpers/fake-rpc';
 
@@ -199,5 +200,23 @@ describe('PlaybackService.playTracks concurrency', () => {
     await expect(first).rejects.toThrow('boom');
     await expect(second).resolves.toBeUndefined();
     expect(rpc.methods().slice(-3)).toEqual(['Playlist.Clear', 'Playlist.Add', 'Player.Open']);
+  });
+});
+
+describe('PlaybackService with a shared CommandQueue', () => {
+  it('waits for commands queued earlier by others', async () => {
+    const rpc = new FakeRpc();
+    for (const method of ['Playlist.Clear', 'Playlist.Add', 'Player.Open'])
+      rpc.respond(method, 'OK');
+    const commands = new CommandQueue();
+    const service = new PlaybackService(new KodiApi(rpc), { activePlayerId: () => 0, commands });
+    let release!: () => void;
+    const other = commands.run(() => new Promise<void>((resolve) => (release = resolve)));
+    const play = service.playTracks([track(1)]);
+    await Promise.resolve();
+    expect(rpc.calls).toEqual([]);
+    release();
+    await Promise.all([other, play]);
+    expect(rpc.methods()).toEqual(['Playlist.Clear', 'Playlist.Add', 'Player.Open']);
   });
 });
