@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MirrorDownloadError } from '../../../src/lib/mirror/download';
 import { mirrorStatusView, type MirrorStatusState } from '../../../src/routes/mirror-status';
 
 const base: MirrorStatusState = {
@@ -41,12 +42,50 @@ describe('mirrorStatusView', () => {
     expect(view).toEqual({ kind: 'syncing', done: '8,000', total: '19,234' });
   });
 
-  it('shows a failure with its reason', () => {
+  it('blames the connection for an ordinary failure', () => {
     const view = mirrorStatusView(
-      { ...base, status: 'failed', error: new Error('connection lost') },
+      { ...base, status: 'failed', error: new Error('AudioLibrary.GetSongs: not connected') },
       'de',
     );
-    expect(view).toEqual({ kind: 'failed', reason: 'connection lost' });
+    expect(view).toEqual({ kind: 'failed', reason: 'connection' });
+  });
+
+  it('blames Kodi for inconsistent data', () => {
+    const view = mirrorStatusView(
+      { ...base, status: 'failed', error: new MirrorDownloadError('Song k:1 listed twice') },
+      'de',
+    );
+    expect(view).toEqual({ kind: 'failed', reason: 'kodi' });
+  });
+
+  it('blames storage when the copy could not be written, ahead of the error type', () => {
+    const view = mirrorStatusView(
+      { ...base, status: 'failed', available: false, error: new Error('Quota exceeded') },
+      'de',
+    );
+    expect(view).toEqual({ kind: 'failed', reason: 'storage' });
+  });
+
+  it('keeps showing the snapshot in use next to a failure', () => {
+    const syncedAt = Date.UTC(2026, 10, 29, 9, 42);
+    const view = mirrorStatusView(
+      {
+        ...base,
+        status: 'failed',
+        error: new Error('x'),
+        songCount: 19234,
+        lastSyncedAt: syncedAt,
+      },
+      'de',
+    );
+    expect(view).toEqual({
+      kind: 'failed',
+      reason: 'connection',
+      count: '19.234',
+      when: new Intl.DateTimeFormat('de', { dateStyle: 'medium', timeStyle: 'short' }).format(
+        syncedAt,
+      ),
+    });
   });
 
   it('shows that the device cannot keep a copy', () => {

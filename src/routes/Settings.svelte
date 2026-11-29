@@ -106,7 +106,18 @@
       <span class="spinner" aria-hidden="true"></span>
       {m.settings_mirror_syncing({ done: mirrorView.done, total: mirrorView.total })}
     {:else if mirrorView.kind === 'failed'}
-      <span class="error">{m.settings_mirror_failed({ reason: mirrorView.reason })}</span>
+      {#if mirrorView.count !== undefined && mirrorView.when !== undefined}
+        {m.settings_mirror_ready({ count: mirrorView.count, when: mirrorView.when })}<br />
+      {/if}
+      <span class="error">
+        {#if mirrorView.reason === 'storage'}
+          {m.settings_mirror_failed_storage()}
+        {:else if mirrorView.reason === 'kodi'}
+          {m.settings_mirror_failed_kodi()}
+        {:else}
+          {m.settings_mirror_failed_connection()}
+        {/if}
+      </span>
     {:else if mirrorView.kind === 'unavailable'}
       {m.settings_mirror_unavailable()}
     {:else if mirrorView.kind === 'ready'}

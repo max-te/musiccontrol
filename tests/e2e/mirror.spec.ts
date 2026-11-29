@@ -44,6 +44,7 @@ test('after a reload the album grid comes from the device', async ({ page }) => 
   await page.reload();
   await expect(page.getByRole('link', { name: /Arrival/ })).toBeVisible();
   // Counting albums for the change check is fine; loading the album list is not.
+  await expect.poll(() => sent.some((r) => r.method === 'AudioLibrary.GetProperties')).toBe(true);
   const listed = sent.filter((r) => r.method === 'AudioLibrary.GetAlbums' && r.params?.properties);
   expect(listed).toEqual([]);
 });
