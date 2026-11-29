@@ -13,3 +13,17 @@ export class AlbumNotFoundError extends Error {
     this.name = 'AlbumNotFoundError';
   }
 }
+
+export class ArtistNotFoundError extends Error {
+  constructor(id: string) {
+    super(`Artist not found: ${id}`);
+    this.name = 'ArtistNotFoundError';
+  }
+}
+
+export class GenreNotFoundError extends Error {
+  constructor(id: string) {
+    super(`Genre not found: ${id}`);
+    this.name = 'GenreNotFoundError';
+  }
+}

@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   kodiAlbumId,
+  kodiArtistId,
+  kodiGenreId,
   kodiNumericId,
   kodiTrackId,
   parseAlbumId,
+  parseArtistId,
+  parseGenreId,
 } from '../../../src/lib/library/ids';
 
 describe('ids', () => {
@@ -22,5 +26,18 @@ describe('ids', () => {
     expect(parseAlbumId('k:')).toBeNull();
     expect(parseAlbumId('5')).toBeNull();
     expect(parseAlbumId('k:5x')).toBeNull();
+  });
+});
+
+describe('artist and genre ids', () => {
+  it('encodes and parses Kodi artist and genre ids', () => {
+    expect(kodiArtistId(5)).toBe('k:5');
+    expect(kodiGenreId(2)).toBe('k:2');
+    expect(parseArtistId('k:5')).toBe('k:5');
+    expect(parseGenreId('k:2')).toBe('k:2');
+    expect(parseArtistId('x')).toBeNull();
+    expect(parseGenreId('k:')).toBeNull();
+    expect(kodiNumericId(kodiArtistId(5))).toBe(5);
+    expect(kodiNumericId(kodiGenreId(2))).toBe(2);
   });
 });

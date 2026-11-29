@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { KodiAlbum, KodiSong } from '../../../src/lib/kodi/api/types';
-import { mapAlbumDetail, mapAlbumSummary, mapTrack } from '../../../src/lib/library/mappers';
+import type { KodiAlbum, KodiArtist, KodiSong } from '../../../src/lib/kodi/api/types';
+import {
+  mapAlbumDetail,
+  mapAlbumSummary,
+  mapArtistDetail,
+  mapArtistSummary,
+  mapGenre,
+  mapTrack,
+} from '../../../src/lib/library/mappers';
 
 const album: KodiAlbum = {
   albumid: 8,
@@ -66,6 +73,7 @@ describe('mappers', () => {
       title: 'Dritter Titel',
       displayArtist: 'Testband',
       albumId: 'k:8',
+      albumTitle: 'Zwei Seiten',
       disc: 1,
       trackNumber: 3,
       duration: 60,
@@ -91,5 +99,76 @@ describe('mappers', () => {
 
   it('reports discCount 1 for an album without songs', () => {
     expect(mapAlbumDetail(album, []).discCount).toBe(1);
+  });
+
+  describe('artist and genre mappers', () => {
+    const kodiArtist: KodiArtist = {
+      artistid: 5,
+      artist: 'Die Ärzte',
+      label: 'Die Ärzte',
+      thumbnail: '',
+    };
+    const artistAlbum = (albumid: number, title: string, artistid: number[]): KodiAlbum => ({
+      albumid,
+      label: title,
+      title,
+      displayartist: '',
+      year: 0,
+      thumbnail: '',
+      compilation: false,
+      artistid,
+    });
+    const artistSong = (
+      songid: number,
+      albumid: number,
+      album: string,
+      track: number,
+    ): KodiSong => ({
+      songid,
+      label: `Song ${songid}`,
+      title: `Song ${songid}`,
+      displayartist: 'Die Ärzte',
+      albumid,
+      album,
+      track,
+      disc: 1,
+      duration: 100,
+      thumbnail: '',
+    });
+
+    it('maps an artist with an article-free sort name and no empty artwork', () => {
+      expect(mapArtistSummary(kodiArtist)).toEqual({
+        id: 'k:5',
+        name: 'Die Ärzte',
+        sortName: 'arzte',
+        artwork: undefined,
+      });
+    });
+
+    it('falls back to the label when the artist name is empty', () => {
+      expect(mapArtistSummary({ ...kodiArtist, artist: '' }).name).toBe('Die Ärzte');
+    });
+
+    it('maps a genre', () => {
+      expect(mapGenre({ genreid: 2, label: 'Rock', title: 'Rock' })).toEqual({
+        id: 'k:2',
+        name: 'Rock',
+      });
+    });
+
+    it('keeps only albums the artist is album artist of, tracks in play order', () => {
+      const detail = mapArtistDetail(
+        kodiArtist,
+        [artistAlbum(3, 'Zwei', [5]), artistAlbum(4, 'Sampler', [9])],
+        [
+          artistSong(11, 4, 'Sampler', 1),
+          artistSong(10, 3, 'Zwei', 2),
+          artistSong(12, 3, 'Zwei', 1),
+        ],
+      );
+      expect(detail.artist.id).toBe('k:5');
+      expect(detail.albums.map((a) => a.id)).toEqual(['k:3']);
+      expect(detail.tracks.map((t) => t.id)).toEqual(['k:11', 'k:12', 'k:10']);
+    });
   });
 });
