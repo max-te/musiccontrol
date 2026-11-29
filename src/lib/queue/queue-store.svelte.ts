@@ -160,7 +160,8 @@ export class QueueStore {
           : null;
       this.status = 'ready';
     } catch (error) {
-      if (current()) this.status = 'error';
+      if (!current()) return;
+      this.status = 'error';
       throw error;
     }
   }

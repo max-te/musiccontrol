@@ -113,6 +113,34 @@ describe('QueueStore', () => {
     expect(loads(rpc)).toBe(2);
   });
 
+  it('reruns under the new generation when a stale pass rejects', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let fail: (error: Error) => void = () => {};
+    rpc.respond(
+      'Player.GetActivePlayers',
+      () =>
+        new Promise((_, reject) => {
+          fail = reject;
+        }),
+    );
+    rpc.respond('Player.GetProperties', { position: 0 });
+    rpc.respond('Playlist.GetItems', { items: songs(1, 2) });
+    const stop = store.activate();
+    stop();
+    store.activate();
+    rpc.respond('Player.GetActivePlayers', [
+      { playerid: 0, playertype: 'internal', type: 'audio' },
+    ]);
+    const reloading = store.reload();
+    fail(new Error('offline'));
+    await reloading;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.status).toBe('ready');
+    expect(store.items.map((item) => item.title)).toEqual(['S1', 'S2']);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('polls while active when polling is enabled', async () => {
     kodiQueue(rpc, [1], 0);
     store.setPolling(true);
