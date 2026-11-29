@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:parity": "KODI_PARITY_URL=${KODI_URL:-http://localhost:8080} vitest run tests/integration",
     "test:e2e": "playwright test",
     "check": "svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json",
     "lint": "eslint . && prettier --check ."
