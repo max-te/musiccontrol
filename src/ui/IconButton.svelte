@@ -8,6 +8,7 @@
     size = 'm',
     variant = 'plain',
     pressed,
+    describedby,
     children,
   }: {
     label: string;
@@ -16,6 +17,7 @@
     size?: 'm' | 'l' | 'xl';
     variant?: 'plain' | 'filled';
     pressed?: boolean;
+    describedby?: string;
     children: Snippet;
   } = $props();
 </script>
@@ -26,6 +28,7 @@
   aria-label={label}
   title={label}
   aria-pressed={pressed}
+  aria-describedby={describedby}
   {disabled}
   {onclick}
 >

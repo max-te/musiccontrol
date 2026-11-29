@@ -1,5 +1,8 @@
 <script lang="ts">
+  import { Ellipsis } from '@lucide/svelte';
+  import { m } from '../lib/i18n';
   import Cover from './Cover.svelte';
+  import IconButton from './IconButton.svelte';
 
   let {
     title,
@@ -9,6 +12,7 @@
     round = false,
     href,
     onclick,
+    onmore,
     playing = false,
     disabled = false,
   }: {
@@ -20,41 +24,55 @@
     round?: boolean;
     href?: string;
     onclick?: () => void;
+    onmore?: () => void;
     playing?: boolean;
     disabled?: boolean;
   } = $props();
+  const uid = $props.id();
 </script>
 
 {#snippet content()}
   <Cover src={coverSrc} {placeholder} size="thumb" />
   <span class="text">
-    <span class="title">{title}</span>
+    <span class="title" id="{uid}-title">{title}</span>
     {#if subtitle}<span class="subtitle">{subtitle}</span>{/if}
   </span>
 {/snippet}
 
-{#if href}
-  <a class="row" class:round {href}>{@render content()}</a>
-{:else}
-  <button
-    type="button"
-    class="row"
-    class:round
-    class:playing
-    aria-current={playing ? 'true' : undefined}
-    {disabled}
-    {onclick}
-  >
-    {@render content()}
-  </button>
-{/if}
+<div class="media-row">
+  {#if href}
+    <a class="row" class:round {href}>{@render content()}</a>
+  {:else}
+    <button
+      type="button"
+      class="row"
+      class:round
+      class:playing
+      aria-current={playing ? 'true' : undefined}
+      {disabled}
+      {onclick}
+    >
+      {@render content()}
+    </button>
+  {/if}
+  {#if onmore}
+    <IconButton label={m.more_actions()} describedby="{uid}-title" {disabled} onclick={onmore}>
+      <Ellipsis />
+    </IconButton>
+  {/if}
+</div>
 
 <style>
+  .media-row {
+    display: flex;
+    align-items: center;
+  }
   .row {
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     min-height: 64px;
     padding: var(--space-2);
     border: none;

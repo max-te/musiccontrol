@@ -28,4 +28,22 @@ describe('TrackRow', () => {
     render(TrackRow, { number: 1, title: 'X', duration: 1, playing: true, onplay: vi.fn() });
     expect(screen.getByRole('button')).toHaveAttribute('aria-current', 'true');
   });
+
+  it('offers a more-actions button described by the title, separate from play', async () => {
+    const onplay = vi.fn();
+    const onmore = vi.fn();
+    render(TrackRow, { number: 1, title: 'Fernando', duration: 1, onplay, onmore });
+    const more = screen.getByRole('button', { name: 'Weitere Aktionen' });
+    expect(more).toHaveAccessibleDescription('Fernando');
+    await fireEvent.click(more);
+    expect(onmore).toHaveBeenCalledOnce();
+    expect(onplay).not.toHaveBeenCalled();
+    // The song title still names exactly one button: the play row.
+    expect(screen.getAllByRole('button', { name: /Fernando/ })).toHaveLength(1);
+  });
+
+  it('has no more-actions button without onmore', () => {
+    render(TrackRow, { number: 1, title: 'X', duration: 1, onplay: vi.fn() });
+    expect(screen.queryByRole('button', { name: 'Weitere Aktionen' })).toBeNull();
+  });
 });

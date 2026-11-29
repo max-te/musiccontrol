@@ -25,4 +25,26 @@ describe('MediaRow', () => {
     expect(button).toHaveAttribute('aria-current', 'true');
     expect(button).toBeDisabled();
   });
+
+  it('offers a more-actions button next to the row', async () => {
+    const onclick = vi.fn();
+    const onmore = vi.fn();
+    render(MediaRow, { title: 'Fernando', placeholder, onclick, onmore, disabled: false });
+    const more = screen.getByRole('button', { name: 'Weitere Aktionen' });
+    expect(more).toHaveAccessibleDescription('Fernando');
+    await fireEvent.click(more);
+    expect(onmore).toHaveBeenCalledOnce();
+    expect(onclick).not.toHaveBeenCalled();
+  });
+
+  it('disables the more-actions button with the row', () => {
+    render(MediaRow, {
+      title: 'X',
+      placeholder,
+      onclick: vi.fn(),
+      onmore: vi.fn(),
+      disabled: true,
+    });
+    expect(screen.getByRole('button', { name: 'Weitere Aktionen' })).toBeDisabled();
+  });
 });

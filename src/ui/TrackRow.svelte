@@ -1,5 +1,8 @@
 <script lang="ts">
+  import { Ellipsis } from '@lucide/svelte';
+  import { m } from '../lib/i18n';
   import { formatDuration } from './format';
+  import IconButton from './IconButton.svelte';
 
   let {
     number,
@@ -9,6 +12,7 @@
     playing = false,
     disabled = false,
     onplay,
+    onmore,
   }: {
     number: number;
     title: string;
@@ -17,32 +21,46 @@
     playing?: boolean;
     disabled?: boolean;
     onplay: () => void;
+    onmore?: () => void;
   } = $props();
+  const uid = $props.id();
 </script>
 
-<button
-  type="button"
-  class="row"
-  class:playing
-  aria-current={playing ? 'true' : undefined}
-  {disabled}
-  onclick={onplay}
->
-  <span class="number">{number}</span>
-  <span class="text">
-    <span class="title">{title}</span>
-    {#if artist}<span class="artist">{artist}</span>{/if}
-  </span>
-  <span class="duration">{formatDuration(duration)}</span>
-</button>
+<div class="track-row">
+  <button
+    type="button"
+    class="row"
+    class:playing
+    aria-current={playing ? 'true' : undefined}
+    {disabled}
+    onclick={onplay}
+  >
+    <span class="number">{number}</span>
+    <span class="text">
+      <span class="title" id="{uid}-title">{title}</span>
+      {#if artist}<span class="artist">{artist}</span>{/if}
+    </span>
+    <span class="duration">{formatDuration(duration)}</span>
+  </button>
+  {#if onmore}
+    <IconButton label={m.more_actions()} describedby="{uid}-title" {disabled} onclick={onmore}>
+      <Ellipsis />
+    </IconButton>
+  {/if}
+</div>
 
 <style>
+  .track-row {
+    display: flex;
+    align-items: center;
+  }
   .row {
     display: grid;
     grid-template-columns: 2rem 1fr auto;
     align-items: center;
     gap: var(--space-3);
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     min-height: 56px;
     padding: var(--space-2) var(--space-2);
     border: none;
