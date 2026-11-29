@@ -18,6 +18,8 @@ describe('parseHash', () => {
     ['#/search', { name: 'search', query: '' }],
     ['#/search?q=abba', { name: 'search', query: 'abba' }],
     ['#/search?q=sin%C3%A9ad%20o', { name: 'search', query: 'sinéad o' }],
+    ['#/search?q=', { name: 'search', query: '' }],
+    ['#/artists/x', { name: 'albums' }],
     ['#/genre/k%3A2', { name: 'genre', id: 'k:2' }],
     ['#/genre/nope', { name: 'search', query: '' }],
     ['#/nope', { name: 'albums' }],

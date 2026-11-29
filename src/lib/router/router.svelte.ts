@@ -6,7 +6,6 @@ import {
   type ArtistId,
   type GenreId,
 } from '../library/ids';
-import { SvelteURL, SvelteURLSearchParams } from 'svelte/reactivity';
 
 export type Route =
   | { name: 'albums' }
@@ -29,7 +28,8 @@ export function parseHash(hash: string): Route {
   const raw = hash.replace(/^#/, '');
   const queryStart = raw.indexOf('?');
   const path = queryStart >= 0 ? raw.slice(0, queryStart) : raw;
-  const params = new SvelteURLSearchParams(queryStart >= 0 ? raw.slice(queryStart + 1) : '');
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- one-shot parse, not reactive state
+  const params = new URLSearchParams(queryStart >= 0 ? raw.slice(queryStart + 1) : '');
   const [name, rawId, ...rest] = path.split('/').filter(Boolean);
 
   if (rawId === undefined) {
@@ -94,9 +94,7 @@ export class Router {
 
   /** Like navigate(), without a new history entry (used while typing a search query). */
   replace(route: Route): void {
-    const url = new SvelteURL(this.#window.location.href);
-    url.hash = hrefFor(route);
-    this.#window.history.replaceState(this.#window.history.state, '', url);
+    this.#window.history.replaceState(this.#window.history.state, '', hrefFor(route));
     this.route = route;
   }
 
