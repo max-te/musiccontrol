@@ -55,6 +55,11 @@ run = "uv run tools/icons/generate.py"
 description = "Build and zip the Kodi addon"
 run = "npm run build && node scripts/package.mjs"
 
+[tasks.deploy]
+description = "Build and copy dist/ onto the CoreELEC/LibreELEC box over ssh (target: arg or KODI_SSH in .env)"
+usage = 'arg "[target]" help="user@host, defaults to KODI_SSH"'
+run = 'npm run build && scripts/deploy.sh ${usage_target:-}'
+
 [tasks."test:e2e"]
 description = "Playwright E2E (WebKit iPhone + iPad) against dockerized Kodi (sample profile)"
 run = "npx playwright test"

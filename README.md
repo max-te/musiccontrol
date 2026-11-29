@@ -42,4 +42,11 @@ Other tasks: `mise run test`, `mise run test:e2e`, `mise run check`, `mise run l
 The built app is also served by the dockerized Kodi at
 http://localhost:8080/addons/webinterface.musiccontrol/ after `mise run build && mise run kodi:scan`.
 
+### Testing on a real box
+
+Install the zip from `mise run package` once. After that, `mise run deploy` builds and copies
+`dist/` over the installed addon via ssh (LibreELEC/CoreELEC, `/storage/.kodi/addons/`); reload
+the page to see the new build. The target is `KODI_SSH=root@<host>` in `.env`, or pass it:
+`mise run deploy root@<host>`. Changes to `addon.xml` only take effect after a Kodi restart.
+
 Deployment to the real Pi: see `docs/deploy.md`.
