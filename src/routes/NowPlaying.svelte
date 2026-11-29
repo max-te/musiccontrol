@@ -86,7 +86,8 @@
   let showQueue = $state(false);
 
   $effect(() => {
-    if (!open || !player.item) showQueue = false;
+    // Not on !player.item: jumping within the queue makes Kodi stop and restart, briefly clearing it.
+    if (!open) showQueue = false;
   });
 
   // Mirror Kodi's playlist only while the queue is on screen.
