@@ -19,6 +19,8 @@
   const view = $derived(searchView(search));
   const results = $derived(search.results);
 
+  let input: HTMLInputElement | undefined = $state();
+
   onMount(() => {
     // A shared or restored #/search?q=… link: search right away. Coming back from a result keeps
     // the store's query and results, so nothing is sent again.
@@ -36,6 +38,13 @@
     router.replace({ name: 'search', query: value });
   }
 
+  function onsubmit(event: SubmitEvent) {
+    event.preventDefault();
+    // The iOS "Search" key: search now and drop the keyboard so it stops covering the results.
+    search.setQuery(search.query, { immediate: true });
+    input?.blur();
+  }
+
   function playTrack(track: Track) {
     void withErrorToast(() => playInAlbum(library, playback, track), m.toast_playback_failed());
   }
@@ -43,8 +52,9 @@
 
 <h1>{m.search_title()}</h1>
 
-<form role="search" onsubmit={(event) => event.preventDefault()}>
+<form role="search" {onsubmit}>
   <input
+    bind:this={input}
     type="search"
     value={search.query}
     {oninput}
