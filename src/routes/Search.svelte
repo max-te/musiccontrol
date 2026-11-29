@@ -3,24 +3,21 @@
   import { getServices } from '../app/context';
   import { placeholderFor } from '../lib/artwork/artwork';
   import { m } from '../lib/i18n';
-  import { SEARCH_MIN_LENGTH } from '../lib/library/search-store.svelte';
   import type { Track } from '../lib/library/types';
   import { playInAlbum } from '../lib/playback/play-in-album';
   import { hrefFor } from '../lib/router/router.svelte';
   import GenreTile from '../ui/GenreTile.svelte';
   import MediaRow from '../ui/MediaRow.svelte';
   import { withErrorToast } from '../ui/toasts.svelte';
+  import { moreCount, searchView } from './search-view';
 
   let { query }: { query: string } = $props();
 
   const { search, genres, library, playback, player, artwork, connection, router } = getServices();
 
   const canControl = $derived(connection.status === 'connected');
-  const showGenres = $derived(search.query.trim().length < SEARCH_MIN_LENGTH);
+  const view = $derived(searchView(search));
   const results = $derived(search.results);
-  const nothingFound = $derived(
-    results !== null && results.artists.total + results.albums.total + results.tracks.total === 0,
-  );
 
   onMount(() => {
     // A shared or restored #/search?q=… link: search right away. Coming back from a result keeps
@@ -60,13 +57,13 @@
   />
 </form>
 
-{#snippet more(total: number, shown: number)}
-  {#if total > shown}
-    <p class="more">{m.search_more({ count: total - shown })}</p>
+{#snippet more(group: { items: unknown[]; total: number })}
+  {#if moreCount(group) > 0}
+    <p class="more">{m.search_more({ count: moreCount(group) })}</p>
   {/if}
 {/snippet}
 
-{#if showGenres}
+{#if view.kind === 'genres'}
   <h2>{m.search_genres()}</h2>
   {#if genres.error && !genres.items}
     <div class="message">
@@ -90,16 +87,16 @@
   {:else}
     <p class="message">{m.loading()}</p>
   {/if}
-{:else if search.error}
+{:else if view.kind === 'error'}
   <div class="message">
     <p>{m.search_error()}</p>
     <button type="button" class="button primary" onclick={() => void search.run()}>
       {m.retry()}
     </button>
   </div>
-{:else if nothingFound}
-  <p class="message">{m.search_empty({ query: search.resultsQuery })}</p>
-{:else if results}
+{:else if view.kind === 'empty'}
+  <p class="message">{m.search_empty({ query: view.query })}</p>
+{:else if view.kind === 'results' && results}
   {#if results.artists.items.length > 0}
     <section>
       <h2>{m.search_artists()}</h2>
@@ -116,7 +113,7 @@
           </li>
         {/each}
       </ul>
-      {@render more(results.artists.total, results.artists.items.length)}
+      {@render more(results.artists)}
     </section>
   {/if}
   {#if results.albums.items.length > 0}
@@ -135,7 +132,7 @@
           </li>
         {/each}
       </ul>
-      {@render more(results.albums.total, results.albums.items.length)}
+      {@render more(results.albums)}
     </section>
   {/if}
   {#if results.tracks.items.length > 0}
@@ -156,10 +153,10 @@
           </li>
         {/each}
       </ul>
-      {@render more(results.tracks.total, results.tracks.items.length)}
+      {@render more(results.tracks)}
     </section>
   {/if}
-{:else if search.loading}
+{:else if view.kind === 'loading'}
   <p class="message">{m.loading()}</p>
 {/if}
 
