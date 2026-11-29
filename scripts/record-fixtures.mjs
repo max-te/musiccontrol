@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { rpc, waitForKodi } from './kodi-rpc.mjs';
 
 const OUT = 'tests/fixtures/kodi';
-const ALBUM_PROPERTIES = ['title', 'displayartist', 'year', 'thumbnail', 'compilation'];
+const ALBUM_PROPERTIES = ['title', 'displayartist', 'year', 'thumbnail', 'compilation', 'artistid'];
 const SONG_PROPERTIES = [
   'title',
   'displayartist',

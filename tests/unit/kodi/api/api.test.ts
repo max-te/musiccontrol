@@ -109,7 +109,7 @@ describe('KodiApi responses', () => {
     const rpc = new FakeRpc().respond('AudioLibrary.GetAlbums', { albums: [{ albumid: 1 }] });
     await expect(new KodiApi(rpc).getAlbums()).resolves.toEqual([{ albumid: 1 }]);
     expect(rpc.calls[0]!.params).toEqual({
-      properties: ['title', 'displayartist', 'year', 'thumbnail', 'compilation'],
+      properties: ['title', 'displayartist', 'year', 'thumbnail', 'compilation', 'artistid'],
       sort: { method: 'title', ignorearticle: true },
     });
   });
@@ -172,5 +172,137 @@ describe('KodiApi responses', () => {
     new KodiApi(rpc).on('Application.OnVolumeChanged', handler);
     rpc.emit('Application.OnVolumeChanged', { volume: 50, muted: false });
     expect(handler).toHaveBeenCalledWith({ volume: 50, muted: false });
+  });
+});
+
+const ALBUM_PROPS = ['title', 'displayartist', 'year', 'thumbnail', 'compilation', 'artistid'];
+const SONG_PROPS = [
+  'title',
+  'displayartist',
+  'albumid',
+  'album',
+  'track',
+  'disc',
+  'duration',
+  'thumbnail',
+];
+const ARTIST_SORT = { method: 'artist', ignorearticle: true };
+
+describe('KodiApi artists and genres', () => {
+  it('getArtists lists song artists too, sorted ignoring articles', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetArtists', { artists: [{ artistid: 1 }] });
+    await expect(new KodiApi(rpc).getArtists()).resolves.toEqual([{ artistid: 1 }]);
+    expect(rpc.calls[0]).toEqual({
+      method: 'AudioLibrary.GetArtists',
+      params: { albumartistsonly: false, properties: ['thumbnail'], sort: ARTIST_SORT },
+    });
+  });
+
+  it('getArtists returns [] when Kodi omits the key', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetArtists', { limits: { total: 0 } });
+    await expect(new KodiApi(rpc).getArtists()).resolves.toEqual([]);
+  });
+
+  it('getArtistDetails unwraps artistdetails', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetArtistDetails', {
+      artistdetails: { artistid: 5, artist: 'ABBA' },
+    });
+    await expect(new KodiApi(rpc).getArtistDetails(5)).resolves.toEqual({
+      artistid: 5,
+      artist: 'ABBA',
+    });
+    expect(rpc.calls[0]!.params).toEqual({ artistid: 5, properties: ['thumbnail'] });
+  });
+
+  it('getAlbumsByArtist and getSongsByArtist filter by artistid', async () => {
+    const rpc = new FakeRpc()
+      .respond('AudioLibrary.GetAlbums', { albums: [{ albumid: 3 }] })
+      .respond('AudioLibrary.GetSongs', {});
+    const api = new KodiApi(rpc);
+    await expect(api.getAlbumsByArtist(5)).resolves.toEqual([{ albumid: 3 }]);
+    await expect(api.getSongsByArtist(5)).resolves.toEqual([]);
+    expect(rpc.calls.map((c) => c.params)).toEqual([
+      { filter: { artistid: 5 }, properties: ALBUM_PROPS },
+      { filter: { artistid: 5 }, properties: SONG_PROPS },
+    ]);
+  });
+
+  it('getGenres sorts by title; getAlbumsByGenre filters by genreid', async () => {
+    const rpc = new FakeRpc()
+      .respond('AudioLibrary.GetGenres', { genres: [{ genreid: 2 }] })
+      .respond('AudioLibrary.GetAlbums', {});
+    const api = new KodiApi(rpc);
+    await expect(api.getGenres()).resolves.toEqual([{ genreid: 2 }]);
+    await expect(api.getAlbumsByGenre(2)).resolves.toEqual([]);
+    expect(rpc.calls.map((c) => c.params)).toEqual([
+      { properties: ['title'], sort: { method: 'title' } },
+      {
+        filter: { genreid: 2 },
+        properties: ALBUM_PROPS,
+        sort: { method: 'title', ignorearticle: true },
+      },
+    ]);
+  });
+});
+
+describe('KodiApi search', () => {
+  const contains = (field: string) => ({ field, operator: 'contains', value: 'abba' });
+  const limits = { start: 0, end: 50 };
+
+  it('searchArtists filters by name and reports the total', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetArtists', {
+      artists: [{ artistid: 1 }],
+      limits: { start: 0, end: 1, total: 7 },
+    });
+    await expect(new KodiApi(rpc).searchArtists('abba', 50)).resolves.toEqual({
+      items: [{ artistid: 1 }],
+      total: 7,
+    });
+    expect(rpc.calls[0]!.params).toEqual({
+      albumartistsonly: false,
+      properties: ['thumbnail'],
+      sort: ARTIST_SORT,
+      filter: contains('artist'),
+      limits,
+    });
+  });
+
+  it('searchAlbums matches the album title only', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetAlbums', { limits: { total: 0 } });
+    await expect(new KodiApi(rpc).searchAlbums('abba', 50)).resolves.toEqual({
+      items: [],
+      total: 0,
+    });
+    expect(rpc.calls[0]!.params).toEqual({
+      properties: ALBUM_PROPS,
+      sort: { method: 'title', ignorearticle: true },
+      filter: contains('album'),
+      limits,
+    });
+  });
+
+  it('searchSongs matches the song title', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetSongs', {
+      songs: [{ songid: 9 }],
+      limits: { total: 1 },
+    });
+    await expect(new KodiApi(rpc).searchSongs('abba', 50)).resolves.toEqual({
+      items: [{ songid: 9 }],
+      total: 1,
+    });
+    expect(rpc.calls[0]!.params).toEqual({
+      properties: SONG_PROPS,
+      sort: { method: 'title', ignorearticle: true },
+      filter: contains('title'),
+      limits,
+    });
+  });
+
+  it('falls back to the item count when Kodi omits limits', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetSongs', { songs: [{ songid: 9 }] });
+    await expect(new KodiApi(rpc).searchSongs('abba', 50)).resolves.toEqual({
+      items: [{ songid: 9 }],
+      total: 1,
+    });
   });
 });
