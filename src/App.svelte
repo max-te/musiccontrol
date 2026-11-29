@@ -9,6 +9,7 @@
   import { hrefFor } from './lib/router/router.svelte';
   import Album from './routes/Album.svelte';
   import Albums from './routes/Albums.svelte';
+  import Artist from './routes/Artist.svelte';
   import Artists from './routes/Artists.svelte';
   import NowPlaying from './routes/NowPlaying.svelte';
   import Settings from './routes/Settings.svelte';
@@ -64,6 +65,10 @@
     {/key}
   {:else if route.name === 'artists'}
     <Artists />
+  {:else if route.name === 'artist'}
+    {#key route.id}
+      <Artist id={route.id} />
+    {/key}
   {:else if route.name === 'settings'}
     <Settings />
   {:else}
