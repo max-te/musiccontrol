@@ -32,6 +32,7 @@
 <dialog
   bind:this={dialog}
   class="action-sheet"
+  data-no-sheet-drag
   aria-label={title}
   {onkeydown}
   oncancel={(event) => {

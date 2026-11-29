@@ -25,6 +25,11 @@ describe('ActionSheet', () => {
     expect(screen.getByRole('button', { name: 'Gesperrt' })).toBeDisabled();
   });
 
+  it('is marked so an enclosing Sheet does not start a close-drag from it', () => {
+    const { container } = setup();
+    expect(container.querySelector('dialog')).toHaveAttribute('data-no-sheet-drag');
+  });
+
   it('closes first, then runs the chosen action', async () => {
     const { onclose, onselect } = setup();
     await fireEvent.click(screen.getByRole('button', { name: 'Als Nächstes spielen' }));

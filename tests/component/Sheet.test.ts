@@ -8,7 +8,7 @@ const children = createRawSnippet(() => ({
 }));
 
 async function drag(from: Element, dy: number) {
-  const sheet = screen.getByRole('dialog');
+  const sheet = screen.getByRole('dialog', { name: 'Läuft gerade' });
   await fireEvent.pointerDown(from, { clientY: 100, pointerId: 1 });
   await fireEvent.pointerMove(sheet, { clientY: 100 + dy / 2, pointerId: 1 });
   await fireEvent.pointerMove(sheet, { clientY: 100 + dy, pointerId: 1 });
@@ -33,6 +33,16 @@ describe('Sheet', () => {
     const onclose = vi.fn();
     render(Sheet, { open: true, label: 'Läuft gerade', onclose, children: withHandle });
     await drag(screen.getByText('Griff'), 300);
+    expect(onclose).not.toHaveBeenCalled();
+  });
+
+  it('ignores pointer events bubbling from a nested [data-no-sheet-drag] dialog', async () => {
+    const nested = createRawSnippet(() => ({
+      render: () => '<div><dialog data-no-sheet-drag open><p>Titel</p></dialog></div>',
+    }));
+    const onclose = vi.fn();
+    render(Sheet, { open: true, label: 'Läuft gerade', onclose, children: nested });
+    await drag(screen.getByText('Titel'), 300);
     expect(onclose).not.toHaveBeenCalled();
   });
 

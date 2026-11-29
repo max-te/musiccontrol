@@ -26,6 +26,7 @@ export class QueueStore {
   #polling = false;
   #reloading: Promise<void> | null = null;
   #again = false;
+  #warned = false;
 
   constructor(api: KodiApi) {
     this.#api = api;
@@ -83,7 +84,7 @@ export class QueueStore {
   }
 
   applyMove(from: number, to: number): void {
-    if (from === to) return;
+    if (from === to || from < 0 || to < 0) return;
     const next = [...this.items];
     const [moved] = next.splice(from, 1);
     if (!moved) return;
@@ -92,6 +93,7 @@ export class QueueStore {
     // Loads under way or scheduled read Kodi before this move and would undo it; the move
     // command's onChanged reload brings the real state.
     this.#generation++;
+    this.#again = false;
     clearTimeout(this.#debounce);
     this.#debounce = undefined;
   }
@@ -136,7 +138,15 @@ export class QueueStore {
   }
 
   #background(): void {
-    void this.reload().catch((error: unknown) => console.warn('Queue reload failed', error));
+    this.reload().then(
+      () => (this.#warned = false),
+      (error: unknown) => {
+        // Polling while offline would otherwise warn every few seconds.
+        if (this.#warned) return;
+        this.#warned = true;
+        console.warn('Queue reload failed', error);
+      },
+    );
   }
 
   async #load(): Promise<void> {

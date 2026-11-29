@@ -18,6 +18,7 @@
   import { placeholderFor } from '../lib/artwork/artwork';
   import { m } from '../lib/i18n';
   import { positionAt } from '../lib/player/position';
+  import { queueView } from './queue-view';
   import Cover from '../ui/Cover.svelte';
   import { formatDuration } from '../ui/format';
   import IconButton from '../ui/IconButton.svelte';
@@ -85,7 +86,7 @@
   let showQueue = $state(false);
 
   $effect(() => {
-    if (!open) showQueue = false;
+    if (!open || !player.item) showQueue = false;
   });
 
   // Mirror Kodi's playlist only while the queue is on screen.
@@ -103,6 +104,8 @@
       placeholder: placeholderFor(item.album || item.title),
     })),
   );
+
+  const view = $derived(queueView(queue.status, queueRows.length));
 
   function moveInQueue(from: number, to: number) {
     const trackId = queue.items[from]?.trackId ?? null;
@@ -136,7 +139,7 @@
     {#if player.item}
       {#if showQueue}
         <div class="queue">
-          {#if queue.status === 'error'}
+          {#if view === 'error'}
             <div class="queue-message">
               <p>{m.queue_load_error()}</p>
               <button
@@ -147,7 +150,7 @@
                 {m.retry()}
               </button>
             </div>
-          {:else if queue.status === 'loading' && queueRows.length === 0}
+          {:else if view === 'loading'}
             <p class="queue-message">{m.loading()}</p>
           {:else}
             <QueueList

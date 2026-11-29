@@ -111,9 +111,10 @@ extracted into a small `CommandQueue` (`src/lib/playback/command-queue.ts`, `run
 
 ### 4.3 `PlayerStore` changes
 
-- New state `partyMode: boolean` and `position: number | null`, filled from `getPlayerProperties` in
-  resync and reset on stop. `Player.OnPropertyChanged` updates `partyMode` when present. These do not
-  depend on the queue view being open (Albums bar, idle bar and Now Playing need them).
+- New state `partyMode: boolean` only, filled from `getPlayerProperties` in resync and reset on stop.
+  `Player.OnPropertyChanged` updates it when present. It does not depend on the queue view being open
+  (Albums bar, idle bar and Now Playing need it). `QueueService` does not use a `PlayerStore.position`;
+  it reads a fresh `position` from Kodi for each command.
 
 ### 4.4 `QueueStore` (`src/lib/queue/queue-store.svelte.ts`)
 
@@ -151,8 +152,10 @@ Track ids are converted with `kodiNumericId` as in `PlaybackService`; non-Kodi i
 
 ### 4.6 UI
 
-- `src/ui/ActionSheet.svelte` — built on `Sheet`: title plus a list of 56 px action buttons; closes on
-  action.
+- `src/ui/ActionSheet.svelte` — a native `<dialog>` (top layer) with a title and a list of 56 px action
+  buttons; closes on action. Escape is stopped from reaching the Now Playing window listener, and the
+  dialog is marked `data-no-sheet-drag` so pointer events inside it never start the Now Playing
+  close-drag.
 - `TrackRow.svelte`, `MediaRow.svelte` — optional `onmore` prop renders the ⋯ button.
 - `src/ui/QueueList.svelte` — queue rows, drag handling, row action sheet.
 - `src/ui/IdleBar.svelte` — idle mini player slot with the party button.

@@ -209,4 +209,61 @@ describe('QueueStore', () => {
     expect(loads(rpc)).toBe(0);
     expect(store.items.map((item) => item.title)).toEqual(['S1', 'S4', 'S2', 'S3']);
   });
+
+  it('applyMove drops the rerun a notification queued during an in-flight load', async () => {
+    kodiQueue(rpc, [1, 2, 3, 4], 0);
+    store.activate();
+    await store.reload();
+    rpc.reset();
+    let release!: () => void;
+    let first = true;
+    rpc.respond('Playlist.GetItems', () => {
+      if (!first) return Promise.resolve({ items: songs(1, 2, 3, 4) });
+      first = false;
+      return new Promise((resolve) => {
+        release = () => resolve({ items: songs(1, 2, 3, 4) });
+      });
+    });
+    const inFlight = store.reload();
+    await vi.advanceTimersByTimeAsync(0);
+    void store.reload();
+    store.applyMove(3, 1);
+    release();
+    await inFlight;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(loads(rpc)).toBe(1);
+    expect(store.items.map((item) => item.title)).toEqual(['S1', 'S4', 'S2', 'S3']);
+  });
+
+  it('applyMove ignores negative indexes', async () => {
+    kodiQueue(rpc, [1, 2, 3], 0);
+    store.activate();
+    await store.reload();
+    store.applyMove(-1, 1);
+    store.applyMove(1, -1);
+    expect(store.items.map((item) => item.title)).toEqual(['S1', 'S2', 'S3']);
+  });
+
+  it('warns once per failure streak while polling', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let offline = true;
+    rpc.respond('Player.GetActivePlayers', () =>
+      offline
+        ? Promise.reject(new Error('offline'))
+        : Promise.resolve([{ playerid: 0, playertype: 'internal', type: 'audio' }]),
+    );
+    rpc.respond('Player.GetProperties', { position: 0 });
+    rpc.respond('Playlist.GetItems', { items: songs(1) });
+    store.setPolling(true);
+    store.activate();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(QUEUE_POLL_INTERVAL_MS);
+    expect(warn).toHaveBeenCalledTimes(1);
+    offline = false;
+    await vi.advanceTimersByTimeAsync(QUEUE_POLL_INTERVAL_MS);
+    offline = true;
+    await vi.advanceTimersByTimeAsync(QUEUE_POLL_INTERVAL_MS);
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
 });
