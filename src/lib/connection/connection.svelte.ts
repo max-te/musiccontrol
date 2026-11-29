@@ -1,0 +1,239 @@
+import { JsonRpcClient } from '../kodi/rpc/client';
+import type { Transport, TransportKind } from '../kodi/rpc/types';
+import type { Endpoints } from './endpoints';
+
+export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'offline';
+
+export interface TransportFactory {
+  websocket(url: string): Transport;
+  http(url: string): Transport;
+}
+
+/** `fresh`: a newly adopted transport (connect, reconnect, upgrade), so notifications may have been missed. */
+export interface ConnectedInfo {
+  fresh: boolean;
+}
+
+export const OFFLINE_AFTER_MS = 30_000;
+export const WS_UPGRADE_INTERVAL_MS = 30_000;
+export const ALIVE_CHECK_TIMEOUT_MS = 2_000;
+
+export function backoffDelay(attempt: number): number {
+  return Math.min(500 * 2 ** attempt, 10_000);
+}
+
+export class Connection {
+  status = $state<ConnectionStatus>('connecting');
+  mode = $state<TransportKind | null>(null);
+  readonly client: JsonRpcClient;
+
+  readonly #endpoints: Endpoints;
+  readonly #factory: TransportFactory;
+  // Plain Set on purpose: listeners are not rendered state.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly #listeners = new Set<(info: ConnectedInfo) => void>();
+  #transport: Transport | null = null;
+  #attempt = 0;
+  #lostAt: number | null = null;
+  #retryTimer: ReturnType<typeof setTimeout> | undefined;
+  #upgradeTimer: ReturnType<typeof setTimeout> | undefined;
+  #candidate: Transport | null = null;
+  #connecting = false;
+  #stopped = false;
+
+  constructor(options: {
+    endpoints: Endpoints;
+    transports: TransportFactory;
+    client?: JsonRpcClient;
+  }) {
+    this.#endpoints = options.endpoints;
+    this.#factory = options.transports;
+    this.client = options.client ?? new JsonRpcClient();
+  }
+
+  start(): void {
+    this.#stopped = false;
+    if (this.#transport || this.#connecting || this.#retryTimer !== undefined) return;
+    void this.#connect();
+  }
+
+  stop(): void {
+    this.#stopped = true;
+    clearTimeout(this.#retryTimer);
+    clearTimeout(this.#upgradeTimer);
+    this.#retryTimer = undefined;
+    this.#attempt = 0;
+    this.#lostAt = null;
+    const candidate = this.#candidate;
+    this.#candidate = null;
+    candidate?.close();
+    const transport = this.#transport;
+    this.#transport = null;
+    if (transport) {
+      transport.onClose = null;
+      transport.close();
+    }
+    this.client.detach();
+    this.mode = null;
+  }
+
+  onConnected(listener: (info: ConnectedInfo) => void): () => void {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  }
+
+  retryNow(): void {
+    if (this.#stopped || this.#transport) return;
+    clearTimeout(this.#retryTimer);
+    this.#retryTimer = undefined;
+    void this.#connect();
+  }
+
+  /** Verify a possibly stale connection (e.g. after iOS resumed the page) and resync listeners. */
+  async checkAlive(): Promise<void> {
+    const transport = this.#transport;
+    if (!transport) {
+      this.retryNow();
+      return;
+    }
+    const alive = await this.#ping();
+    if (this.#transport !== transport) return;
+    if (alive) {
+      this.#notify({ fresh: false });
+      return;
+    }
+    transport.onClose = null;
+    transport.close();
+    this.#lost(transport);
+    this.retryNow();
+  }
+
+  async #ping(): Promise<boolean> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), ALIVE_CHECK_TIMEOUT_MS);
+    });
+    const ping = this.client.call('JSONRPC.Ping').then(
+      () => true,
+      () => false,
+    );
+    try {
+      return await Promise.race([ping, timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async #connect(): Promise<void> {
+    if (this.#connecting || this.#stopped) return;
+    this.#connecting = true;
+    try {
+      const transport = await this.#open();
+      if (this.#stopped) {
+        transport?.close();
+        return;
+      }
+      if (transport) this.#adopt(transport);
+      else this.#failed();
+    } finally {
+      this.#connecting = false;
+    }
+  }
+
+  async #open(): Promise<Transport | null> {
+    const candidates = [
+      () => this.#factory.websocket(this.#endpoints.wsRpcUrl),
+      () => this.#factory.http(this.#endpoints.httpRpcUrl),
+    ];
+    for (const create of candidates) {
+      if (this.#stopped) return null;
+      const transport = create();
+      this.#candidate = transport;
+      try {
+        await transport.connect();
+        if (this.#candidate !== transport) {
+          transport.close();
+          return null;
+        }
+        this.#candidate = null;
+        return transport;
+      } catch {
+        transport.close();
+        if (this.#candidate === transport) this.#candidate = null;
+      }
+    }
+    return null;
+  }
+
+  #adopt(transport: Transport): void {
+    this.#transport = transport;
+    this.client.attach(transport);
+    transport.onClose = () => this.#lost(transport);
+    this.#attempt = 0;
+    this.#lostAt = null;
+    this.mode = transport.kind;
+    this.status = 'connected';
+    if (transport.kind === 'http') this.#scheduleUpgrade();
+    this.#notify({ fresh: true });
+  }
+
+  #lost(transport: Transport): void {
+    if (this.#transport !== transport) return;
+    this.#transport = null;
+    this.client.detach();
+    this.mode = null;
+    clearTimeout(this.#upgradeTimer);
+    this.#lostAt = Date.now();
+    this.#attempt = 0;
+    this.#failed();
+  }
+
+  #failed(): void {
+    this.#lostAt ??= Date.now();
+    this.status = Date.now() - this.#lostAt >= OFFLINE_AFTER_MS ? 'offline' : 'reconnecting';
+    const delay = backoffDelay(this.#attempt);
+    this.#attempt += 1;
+    clearTimeout(this.#retryTimer);
+    this.#retryTimer = setTimeout(() => {
+      this.#retryTimer = undefined;
+      void this.#connect();
+    }, delay);
+  }
+
+  #scheduleUpgrade(): void {
+    clearTimeout(this.#upgradeTimer);
+    this.#upgradeTimer = setTimeout(() => void this.#tryUpgrade(), WS_UPGRADE_INTERVAL_MS);
+  }
+
+  async #tryUpgrade(): Promise<void> {
+    const current = this.#transport;
+    if (!current || current.kind !== 'http' || this.#stopped) return;
+    const socket = this.#factory.websocket(this.#endpoints.wsRpcUrl);
+    try {
+      await socket.connect();
+    } catch {
+      socket.close();
+      this.#scheduleUpgrade();
+      return;
+    }
+    if (this.#transport !== current || this.#stopped) {
+      socket.close();
+      return;
+    }
+    current.onClose = null;
+    current.close();
+    this.#adopt(socket);
+  }
+
+  #notify(info: ConnectedInfo): void {
+    for (const listener of this.#listeners) {
+      try {
+        listener(info);
+      } catch (error) {
+        console.error('Connection listener failed', error);
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "extends": "@tsconfig/svelte/tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "allowJs": true,
+    "checkJs": false,
+    "resolveJsonModule": true,
+    "types": ["vite/client", "node"]
+  },
+  "include": [
+    "src/**/*",
+    "tests/setup.ts",
+    "tests/helpers/**/*",
+    "tests/unit/**/*",
+    "tests/component/**/*",
+    "scripts/**/*.d.mts"
+  ],
+  "exclude": ["src/paraglide"]
+}

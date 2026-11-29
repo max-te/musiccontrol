@@ -1,0 +1,97 @@
+# Deliberately messy sample library mirroring real-world tagging problems.
+# Keys per album: title, albumartist?, compilation?, year?, genre?, cover? (default true),
+# and either tracks: [...] or discs: [{tracks: [...]}, ...].
+# Track keys: title, artist? (defaults to the album artist).
+albums:
+  # Properly tagged regular album
+  - title: Arrival
+    albumartist: ABBA
+    year: 1976
+    genre: Pop
+    tracks:
+      - title: Dancing Queen
+      - title: Money, Money, Money
+      - title: Knowing Me, Knowing You
+
+  # Properly tagged compilation (album artist + compilation flag)
+  - title: Kuschelrock 5
+    albumartist: Various Artists
+    compilation: true
+    year: 1991
+    genre: Pop
+    tracks:
+      - { title: Hotel California, artist: Eagles }
+      - { title: Fernando, artist: ABBA }
+      - { title: Wind of Change, artist: Scorpions }
+      - { title: Nothing Compares 2 U, artist: "Sinéad O'Connor" }
+
+  # Sampler WITHOUT album artist and WITHOUT compilation flag: Kodi splits it per artist.
+  # Also uses the spelling variant "Abba".
+  - title: Hits der 70er Vol. 2
+    year: 1998
+    genre: Pop
+    tracks:
+      - { title: Waterloo, artist: Abba }
+      - { title: Hotel California, artist: Eagles }
+      - { title: Daddy Cool, artist: Boney M. }
+      - { title: Rivers of Babylon, artist: Boney M. }
+
+  # Compilation whose title starts with a digit (sorts under '#')
+  - title: 20 Jahre Bravo Hits
+    albumartist: Various Artists
+    compilation: true
+    year: 2016
+    tracks:
+      - { title: Daddy Cool, artist: Boney M. }
+      - { title: Dancing Queen, artist: ABBA }
+
+  # Leading German article + umlaut in artist
+  - title: Die Bestie in Menschengestalt
+    albumartist: Die Ärzte
+    year: 1993
+    genre: Punk
+    tracks:
+      - title: Schrei nach Liebe
+      - title: Friedenspanzer
+      - title: Mach die Augen zu
+
+  # Leading English article in artist
+  - title: Abbey Road
+    albumartist: The Beatles
+    year: 1969
+    genre: Rock
+    tracks:
+      - title: Come Together
+      - title: Something
+      - title: Here Comes the Sun
+
+  # Title starting with an umlaut (sorts under 'U')
+  - title: Über den Wolken
+    albumartist: Reinhard Mey
+    year: 1974
+    genre: Liedermacher
+    tracks:
+      - title: Über den Wolken
+      - title: Gute Nacht, Freunde
+
+  # Multi-disc album (used by E2E tests)
+  - title: Zwei Seiten
+    albumartist: Testband
+    year: 2001
+    genre: Rock
+    discs:
+      - tracks:
+          - title: Erster Titel
+          - title: Zweiter Titel
+          - title: Dritter Titel
+      - tracks:
+          - title: Vierter Titel
+          - title: Fünfter Titel
+
+  # Album without any artwork
+  - title: Ohne Cover
+    albumartist: Namenlos
+    cover: false
+    tracks:
+      - title: Lied ohne Bild
+      - title: Noch ein Lied

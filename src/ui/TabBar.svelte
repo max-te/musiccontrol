@@ -1,0 +1,47 @@
+<script lang="ts">
+  import type { Component } from 'svelte';
+
+  type Tab = {
+    href: string;
+    label: string;
+    icon: Component<{ size?: number | string; 'aria-hidden'?: 'true' | 'false' | boolean }>;
+    active: boolean;
+  };
+
+  let { tabs }: { tabs: Tab[] } = $props();
+</script>
+
+<nav class="tabbar">
+  {#each tabs as tab (tab.href)}
+    <a href={tab.href} class:active={tab.active} aria-current={tab.active ? 'page' : undefined}>
+      <tab.icon size={24} aria-hidden="true" />
+      <span>{tab.label}</span>
+    </a>
+  {/each}
+</nav>
+
+<style>
+  .tabbar {
+    display: flex;
+    height: calc(var(--tabbar-height) + var(--safe-bottom));
+    padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+    border-top: 1px solid var(--color-border);
+    background: rgb(15 15 18 / 0.85);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+  a {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    color: var(--color-text-muted);
+    font-size: 0.6875rem;
+    text-decoration: none;
+  }
+  a.active {
+    color: var(--color-accent);
+  }
+</style>

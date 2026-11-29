@@ -1,0 +1,30 @@
+# Two library profiles; run only one at a time (both bind 8080/9090).
+#   sample:   generated messy library (deterministic, used by E2E tests)
+#   personal: your own music, read-only (MUSIC_DIR, default ~/Music)
+x-kodi: &kodi
+  build: ./docker/kodi
+  ports:
+    - '8080:8080'
+    - '9090:9090'
+  shm_size: 256m
+
+services:
+  kodi-sample:
+    <<: *kodi
+    profiles: [sample]
+    volumes:
+      - kodi-sample-data:/home/kodi/.kodi
+      - ./tools/sample-library/out:/music:ro
+      - ./dist:/home/kodi/.kodi/addons/webinterface.musiccontrol:ro
+
+  kodi-personal:
+    <<: *kodi
+    profiles: [personal]
+    volumes:
+      - kodi-personal-data:/home/kodi/.kodi
+      - ${MUSIC_DIR:-${HOME}/Music}:/music:ro
+      - ./dist:/home/kodi/.kodi/addons/webinterface.musiccontrol:ro
+
+volumes:
+  kodi-sample-data: {}
+  kodi-personal-data: {}

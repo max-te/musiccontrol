@@ -1,0 +1,64 @@
+[tools]
+node = "26"
+uv = "latest"
+
+[tasks.dev]
+description = "Vite dev server; proxies Kodi at KODI_URL (default http://localhost:8080)"
+run = "npm run dev"
+
+[tasks.test]
+description = "Unit + component tests"
+run = "npm test"
+
+[tasks.check]
+description = "svelte-check + TypeScript"
+run = "npm run check"
+
+[tasks.lint]
+description = "ESLint + Prettier"
+run = "npm run lint"
+
+[tasks.build]
+description = "Production build into dist/"
+run = "npm run build"
+
+[tasks."sample:generate"]
+description = "Generate the messy sample MP3 library into tools/sample-library/out"
+run = "uv run tools/sample-library/generate.py tools/sample-library/library.yaml tools/sample-library/out"
+
+[tasks."kodi:up"]
+description = "Start dockerized Kodi 21 with the given library profile (sample | personal)"
+usage = 'arg "[profile]" default="sample" help="sample or personal"'
+run = "mkdir -p dist tools/sample-library/out && docker compose --profile ${usage_profile} up -d --build --wait"
+
+[tasks."kodi:down"]
+description = "Stop dockerized Kodi (both profiles)"
+run = "docker compose --profile sample --profile personal down"
+
+[tasks."kodi:scan"]
+description = "Enable the addon and scan the music library, waiting for completion"
+run = "node scripts/kodi-scan.mjs"
+
+[tasks."kodi:logs"]
+description = "Follow Kodi container logs"
+run = "docker compose --profile sample --profile personal logs -f"
+
+[tasks."fixtures:record"]
+description = "Record Kodi JSON-RPC responses from the sample library into tests/fixtures/kodi"
+run = "node scripts/record-fixtures.mjs"
+
+[tasks."icons:generate"]
+description = "Render app/addon icons"
+run = "uv run tools/icons/generate.py"
+
+[tasks.package]
+description = "Build and zip the Kodi addon"
+run = "npm run build && node scripts/package.mjs"
+
+[tasks."test:e2e"]
+description = "Playwright E2E (WebKit iPhone + iPad) against dockerized Kodi (sample profile)"
+run = "npx playwright test"
+
+[tasks."test:e2e:docker"]
+description = "Same as test:e2e, but WebKit runs in the official Playwright container (for hosts without WebKit deps)"
+run = "scripts/e2e-docker.sh"

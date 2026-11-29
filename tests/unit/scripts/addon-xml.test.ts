@@ -1,0 +1,19 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { renderAddonXml } from '../../../scripts/addon-xml.mjs';
+
+const template = readFileSync('addon/addon.xml.template', 'utf8');
+
+describe('renderAddonXml', () => {
+  it('fills in the version', () => {
+    const xml = renderAddonXml(template, '1.2.3');
+    expect(xml).toContain('id="webinterface.musiccontrol"');
+    expect(xml).toContain('version="1.2.3"');
+    expect(xml).not.toContain('@VERSION@');
+    expect(xml).toContain('point="xbmc.webinterface"');
+  });
+
+  it('rejects non-semver versions (Kodi requires x.y.z)', () => {
+    expect(() => renderAddonXml(template, '1.2')).toThrow(/version/);
+  });
+});
