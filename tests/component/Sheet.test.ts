@@ -78,5 +78,38 @@ describe('Sheet', () => {
       await drag(screen.getByRole('button', { name: 'Taste' }), 200);
       expect(onclose).not.toHaveBeenCalled();
     });
+
+    // Content taller than the screen keeps touch-action: auto so it can scroll; the browser
+    // would claim a downward pan (pointercancel) unless the sheet cancels the touchmove.
+    describe('touch on scrollable content', () => {
+      function touchMove(clientY: number) {
+        const sheet = screen.getByRole('dialog');
+        const event = new Event('touchmove', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'touches', { value: [{ clientY }] });
+        sheet.dispatchEvent(event);
+        return event;
+      }
+
+      it('keeps a downward drag from the top for itself', async () => {
+        render(Sheet, { open: true, label: 'Läuft gerade', onclose: vi.fn(), children });
+        await fireEvent.pointerDown(screen.getByText('Inhalt'), { clientY: 100, pointerId: 1 });
+        expect(touchMove(130).defaultPrevented).toBe(true);
+      });
+
+      it('leaves an upward drag to the browser so the content scrolls', async () => {
+        render(Sheet, { open: true, label: 'Läuft gerade', onclose: vi.fn(), children });
+        await fireEvent.pointerDown(screen.getByText('Inhalt'), { clientY: 100, pointerId: 1 });
+        expect(touchMove(70).defaultPrevented).toBe(false);
+      });
+
+      it('leaves touches that started on a control alone', async () => {
+        render(Sheet, { open: true, label: 'Läuft gerade', onclose: vi.fn(), children });
+        await fireEvent.pointerDown(screen.getByRole('button', { name: 'Taste' }), {
+          clientY: 100,
+          pointerId: 1,
+        });
+        expect(touchMove(130).defaultPrevented).toBe(false);
+      });
+    });
   });
 });

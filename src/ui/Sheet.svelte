@@ -14,17 +14,22 @@
   let dialog: HTMLElement | undefined = $state();
   let startY = $state<number | null>(null);
   let dragY = $state(0);
-  /** Content fits without scrolling, so a vertical touch drag can't mean "scroll". */
-  let fits = $state(true);
 
+  /* Touch browsers claim a vertical pan on scrollable content and cancel our pointer.
+     Cancelling the first downward touchmove (from the top) keeps the drag ours; an upward
+     one is left alone so tall content (e.g. near-square screens) still scrolls.
+     Must be non-passive, which Svelte's ontouchmove attribute is not. */
   $effect(() => {
-    if (!open || !dialog || typeof ResizeObserver === 'undefined') return;
     const sheet = dialog;
-    const measure = () => (fits = sheet.scrollHeight <= sheet.clientHeight);
-    const observer = new ResizeObserver(measure);
-    observer.observe(sheet);
-    for (const child of sheet.children) observer.observe(child);
-    return () => observer.disconnect();
+    if (!sheet) return;
+    const ontouchmove = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (startY !== null && touch && event.cancelable && touch.clientY > startY) {
+        event.preventDefault();
+      }
+    };
+    sheet.addEventListener('touchmove', ontouchmove, { passive: false });
+    return () => sheet.removeEventListener('touchmove', ontouchmove);
   });
 
   $effect(() => {
@@ -66,7 +71,6 @@
   bind:this={dialog}
   class="sheet"
   class:dragging={startY !== null}
-  class:fits
   role="dialog"
   tabindex="-1"
   aria-modal="true"
@@ -99,11 +103,6 @@
   }
   .sheet.dragging {
     transition: none;
-  }
-  /* Without this, touch browsers claim the vertical drag (overscroll) and cancel our pointer.
-     When the content scrolls, only the grabber drags so scrolling keeps working. */
-  .sheet.fits {
-    touch-action: none;
   }
   .grabber {
     display: grid;
