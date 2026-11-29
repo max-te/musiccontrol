@@ -1,17 +1,14 @@
-import type { LibraryRepository } from './repository';
-import type { AlbumSummary } from './types';
-
-/** Session cache of all albums for the grid. Never rejects; failures land in `error`. */
-export class AlbumList {
-  items = $state.raw<AlbumSummary[] | null>(null);
+/** Session cache of a whole library list (albums, artists, genres). Never rejects; failures land in `error`. */
+export class CachedList<T> {
+  items = $state.raw<T[] | null>(null);
   error = $state<Error | null>(null);
   loading = $state(false);
 
-  readonly #repo: LibraryRepository;
+  readonly #load: () => Promise<T[]>;
   #inflight: Promise<void> | null = null;
 
-  constructor(repo: LibraryRepository) {
-    this.#repo = repo;
+  constructor(load: () => Promise<T[]>) {
+    this.#load = load;
   }
 
   ensureLoaded(): Promise<void> {
@@ -23,11 +20,10 @@ export class AlbumList {
   refresh(): Promise<void> {
     if (this.#inflight) return this.#inflight;
     this.loading = true;
-    this.#inflight = this.#repo
-      .getAlbums()
+    this.#inflight = this.#load()
       .then(
-        (albums) => {
-          this.items = albums;
+        (items) => {
+          this.items = items;
           this.error = null;
         },
         (error: unknown) => {
@@ -39,5 +35,10 @@ export class AlbumList {
         this.#inflight = null;
       });
     return this.#inflight;
+  }
+
+  /** After a library scan/clean: reload what was shown, leave unopened lists for later. */
+  refreshIfLoaded(): Promise<void> {
+    return this.items ? this.refresh() : Promise.resolve();
   }
 }
