@@ -9,6 +9,11 @@ export interface TransportFactory {
   http(url: string): Transport;
 }
 
+/** `fresh`: a newly adopted transport (connect, reconnect, upgrade), so notifications may have been missed. */
+export interface ConnectedInfo {
+  fresh: boolean;
+}
+
 export const OFFLINE_AFTER_MS = 30_000;
 export const WS_UPGRADE_INTERVAL_MS = 30_000;
 export const ALIVE_CHECK_TIMEOUT_MS = 2_000;
@@ -26,7 +31,7 @@ export class Connection {
   readonly #factory: TransportFactory;
   // Plain Set on purpose: listeners are not rendered state.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
-  readonly #listeners = new Set<() => void>();
+  readonly #listeners = new Set<(info: ConnectedInfo) => void>();
   #transport: Transport | null = null;
   #attempt = 0;
   #lostAt: number | null = null;
@@ -72,7 +77,7 @@ export class Connection {
     this.mode = null;
   }
 
-  onConnected(listener: () => void): () => void {
+  onConnected(listener: (info: ConnectedInfo) => void): () => void {
     this.#listeners.add(listener);
     return () => {
       this.#listeners.delete(listener);
@@ -96,7 +101,7 @@ export class Connection {
     const alive = await this.#ping();
     if (this.#transport !== transport) return;
     if (alive) {
-      this.#notify();
+      this.#notify({ fresh: false });
       return;
     }
     transport.onClose = null;
@@ -171,7 +176,7 @@ export class Connection {
     this.mode = transport.kind;
     this.status = 'connected';
     if (transport.kind === 'http') this.#scheduleUpgrade();
-    this.#notify();
+    this.#notify({ fresh: true });
   }
 
   #lost(transport: Transport): void {
@@ -222,10 +227,10 @@ export class Connection {
     this.#adopt(socket);
   }
 
-  #notify(): void {
+  #notify(info: ConnectedInfo): void {
     for (const listener of this.#listeners) {
       try {
-        listener();
+        listener(info);
       } catch (error) {
         console.error('Connection listener failed', error);
       }

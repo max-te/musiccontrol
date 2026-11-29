@@ -57,6 +57,7 @@ describe('Connection', () => {
     expect(connection.mode).toBe('websocket');
     expect(connection.client.transportKind).toBe('websocket');
     expect(connected).toHaveBeenCalledOnce();
+    expect(connected).toHaveBeenLastCalledWith({ fresh: true });
   });
 
   it('falls back to HTTP and upgrades to WebSocket later', async () => {
@@ -106,6 +107,7 @@ describe('Connection', () => {
     await vi.advanceTimersByTimeAsync(500);
     expect(connection.status).toBe('connected');
     expect(connected).toHaveBeenCalledTimes(2);
+    expect(connected).toHaveBeenLastCalledWith({ fresh: true });
   });
 
   it('retryNow() attempts immediately', async () => {
@@ -125,6 +127,7 @@ describe('Connection', () => {
     created[0]!.autoRespond = (message) => (message.method === 'JSONRPC.Ping' ? 'pong' : undefined);
     await connection.checkAlive();
     expect(connected).toHaveBeenCalledTimes(2);
+    expect(connected).toHaveBeenLastCalledWith({ fresh: false });
   });
 
   it('checkAlive() reconnects when the ping times out', async () => {
