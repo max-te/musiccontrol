@@ -35,6 +35,13 @@ Then reload the home-screen app (close and reopen it).
 | Volume −/+/mute in Now Playing     | AVR volume changes via CEC                        |
 | Background the app 5 min, reopen   | reconnects and shows current track without reload |
 | Settings → Update library          | spinner until done; same when started from the TV |
+| Launch from the home-screen icon (iPhone and iPad) | opens standalone, without Safari chrome |
+| Settings → Clean library           | asks for confirmation and finishes, also when started from the TV |
+| Swipe up on the mini-player        | opens Now Playing                                 |
+| A–Z scrubber on an iPhone in landscape | usable, letters reachable and jump correctly   |
+| Tap the album name in Now Playing  | opens that album                                  |
+| Swipe down on the grabber          | closes Now Playing                                |
+| Kodi menu path in the install steps | matches the actual menu on the Pi                 |
 
 **If volume does not reach the AVR:** change `DEFAULT_VOLUME_MODE` in
 `src/lib/playback/volume-mode.ts` to `'action'`, rebuild, reinstall, and check again.
