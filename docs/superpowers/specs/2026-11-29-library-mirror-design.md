@@ -26,6 +26,7 @@ also needs the whole library on the client to rebuild split compilations.
 - Mirroring audio files or cover images (covers still load from Kodi's image cache).
 - Incremental sync; match highlighting; search history; searching genres.
 - "ae/oe/ue" ↔ umlaut folding.
+- Matching non-Latin scripts (uFuzzy treats them as separators).
 - A Web Worker (only if the real-device check shows stutter).
 
 ## 2. Decisions from brainstorming
@@ -35,7 +36,7 @@ also needs the whole library on the client to rebuild split compilations.
 | Mirror scope | **Everything**: all `LibraryRepository` methods are served from the mirror once it exists. |
 | Before the mirror exists | **Live fallback**: `KodiLiveRepository` answers until the first snapshot is ready, then the app switches silently. |
 | Catching up with library changes | **Full re-sync with atomic swap** when Kodi's fingerprint changes. No incremental sync. |
-| Fuzzy matcher | **uFuzzy** (`@leeoniya/ufuzzy`) with `latinize`, `intraMode: 1`, out-of-order terms; one haystack per result group. |
+| Fuzzy matcher | **uFuzzy** (`@leeoniya/ufuzzy`) with accent folding, `intraMode: 1`, out-of-order terms; one haystack per result group. |
 | Runtime data location | **IndexedDB for persistence, memory for queries** (approach A). Not per-call IndexedDB queries, not a worker. |
 
 ## 3. Mirrored data
@@ -45,8 +46,8 @@ Kodi's format.
 
 | Store | Approx. count | Record |
 |---|---|---|
-| `songs` | < 20k | `Track` + `artistIds: ArtistId[]`, `albumArtistIds: ArtistId[]`, `genreIds: GenreId[]` |
-| `albums` | 1–2k | `AlbumSummary` + `isCompilation`, `artistIds: ArtistId[]` (album artists), `genreIds: GenreId[]` |
+| `songs` | < 20k | `Track` + `artistIds: ArtistId[]` (song artists), `genreIds: GenreId[]` |
+| `albums` | 1–2k | `AlbumSummary` + `isCompilation`, `artistIds: ArtistId[]` (album artists), `genreIds: GenreId[]` (derived from its songs, see §10) |
 | `artists` | a few thousand | `ArtistSummary` |
 | `genres` | tens | `GenreSummary` |
 | `meta` | 1 | schema version, Kodi fingerprint, `syncedAt`, song count |
@@ -62,24 +63,27 @@ The same Kodi calls the live repository uses, extended with link fields:
 
 1. `AudioLibrary.GetGenres` (`title`).
 2. `AudioLibrary.GetArtists` with `albumartistsonly: false` (as the Artists tab) and `thumbnail`.
-3. `AudioLibrary.GetAlbums` with today's album properties plus `genreid`. (`artistid` is already fetched
-   and holds the album-artist ids.)
-4. `AudioLibrary.GetSongs` in **pages of 2,000** (`limits`), with today's song properties plus `artistid`,
-   `albumartistid`, `genreid`.
+3. `AudioLibrary.GetAlbums` with today's album properties (`artistid` holds the album-artist ids). Kodi
+   has no album `genreid` property; an album's genres are the union of its songs' genres.
+4. `AudioLibrary.GetSongs` in **pages of 2,000** (`limits`, `sort: { method: 'none' }` = id order), with
+   today's song properties plus `artistid`, `genreid`. A song's album artists are its album's artists, so
+   `albumartistid` is not fetched. The download fails if song ids repeat or their count differs from
+   Kodi's total.
 
 New `KodiApi` methods return complete Kodi records with these properties; new mappers turn them into
 mirror records.
 
 ### 4.2 Fingerprint
 
-`AudioLibrary.GetProperties` stamps (last updated, last cleaned, songs/albums/artists modified and last
-added; exact names verified against Kodi 21 in the first task) **plus** total song, album and artist counts
-from `limits: { start: 0, end: 0 }` calls. The counts guard against a stamp that does not move.
+`AudioLibrary.GetProperties` stamps `librarylastupdated`, `librarylastcleaned`, `artistlinksupdated`,
+`songslastadded`, `albumslastadded`, `artistslastadded`, `genreslastadded`, `songsmodified`,
+`albumsmodified`, `artistsmodified` (verified on Kodi 21) **plus** total song, album and artist counts from
+`limits: { start: 0, end: 1 }` calls (`end: 0` means "no limit" to Kodi). The counts guard against a stamp that does not move.
 
 ### 4.3 Triggers and rules
 
 - Fingerprint check on **every connect**, after a **scan/clean finishes** (`maintenance.onJobFinished`), and
-  from **"Update now"** in Settings (forced: downloads even if the fingerprint is unchanged).
+  from **"Reload from Kodi"** in Settings (forced: downloads even if the fingerprint is unchanged).
 - If the fingerprint matches the stored one, nothing is downloaded.
 - **One sync at a time**; triggers during a sync queue a single re-check afterwards.
 - **No sync while `maintenance.busy`**; the finished-job trigger covers it.
@@ -112,14 +116,13 @@ Implements `LibraryRepository` on a snapshot:
 | `getAlbums` | all albums, sorted by `compareKeys(sortTitle)` |
 | `getAlbum` | album + its songs ordered by disc, track; `AlbumNotFoundError` if missing |
 | `getArtists` | all artists, sorted by `sortName` |
-| `getArtist` | `ArtistNotFoundError` if missing; `albums` = albums listing the artist as album artist; `tracks` = songs the artist performs, in `artistPlayOrder` |
+| `getArtist` | `ArtistNotFoundError` if missing; `albums` = albums listing the artist as album artist; `tracks` = songs where the artist is a song artist **or** an album artist of the song's album (Kodi's `artistid` song filter, verified), in `artistPlayOrder` |
 | `getGenres` | sorted by name |
 | `getGenreAlbums` | albums carrying the genre, sorted by title; `GenreNotFoundError` if missing |
 | `search` | §6 |
 
-Where today's answers come from Kodi filters (e.g. whether `GetSongs` with an `artistid` filter includes
-songs where the artist is only the album artist), the mirror must give the **same set of items**. The
-parity check (§9) pins this down; any intended difference is documented in §10.
+Where today's answers come from Kodi filters, the mirror must give the **same set of items**. The parity
+check (§9) guards this; any intended difference is documented in §10.
 
 ### 5.3 `FallbackRepository`
 
@@ -135,14 +138,18 @@ The repository `services.ts` hands to the UI.
 
 ### 5.4 Startup
 
-Connection start and the IndexedDB load run in parallel. Until the snapshot is ready, pages are answered
-live.
+Connection start and the IndexedDB load run in parallel. Library calls wait for the IndexedDB load, but
+at most **1.5 s** (guards against iOS IndexedDB hangs); this avoids loading the first page live and then
+again from the mirror. Without a stored mirror, pages are answered live until the first sync completes.
 
 ## 6. Search
 
 ### 6.1 Haystacks
 
-One array of strings per result group, built per snapshot and passed through `uFuzzy.latinize()`:
+One array of strings per result group, built lazily on the first search of a snapshot and folded with
+`foldText` (lower case, ß→ss, æ→ae, œ→oe, ø→o, ł→l, đ→d, then NFD with combining marks removed; shared
+with `sortKey`). `uFuzzy.latinize()` is not used: it leaves ß, æ and ø alone. Each haystack is in
+collation order, so unranked matches come out alphabetical.
 
 | Group | Haystack string |
 |---|---|
@@ -155,10 +162,12 @@ their albums in the Albums group.
 
 ### 6.2 Matching and ranking
 
-- uFuzzy with `intraMode: 1` (one insertion, deletion, substitution or transposition per term); the query
-  is latinized the same way. Case-insensitive.
-- Queries of **up to 3 terms** match out of order; longer queries match in order (bounds permutation cost).
-- Ranking: uFuzzy `info` → `sort`, app collation as tie-break. When a group has more matches than uFuzzy's
+- uFuzzy with `intraMode: 1`: for terms of **4+ characters**, one insertion, deletion, substitution or
+  transposition, not at the first character (`intraSlice: [1, Infinity]`). Shorter terms match exactly
+  (as substrings). The query is folded the same way as the haystacks.
+- All terms must match, **in any order** (`uf.search(…, outOfOrder = 3)`). Queries of up to 3 terms are
+  ranked; with more terms uFuzzy only filters, and matches are listed in collation order.
+- Ranking: uFuzzy `info` → `sort`, `compareKeys` as tie-break. When a group has more matches than uFuzzy's
   `infoThresh` (default 1,000), ranking is skipped and matches are listed in collation order.
 - At most `SEARCH_LIMIT` (50) items per group; `total` = number of filter matches, so the "N more — refine
   your search" note is unchanged.
@@ -167,8 +176,9 @@ their albums in the Albums group.
 ### 6.3 `SearchStore`
 
 - Interface unchanged. Delay depends on `source`: **no debounce** on the mirror, **300 ms** on live (as today).
-- On the mirror, when the new query extends the previous one, only the previous matches are filtered
-  (uFuzzy pre-filtered indexes). The mirror search keeps this narrowing state per snapshot.
+- No prefix narrowing (re-filtering only the previous matches): a full search of a generated 20k-song
+  haystack takes about 3 ms on the dev machine, and with typo tolerance a longer term is not guaranteed
+  to match a subset of a shorter one.
 
 ### 6.4 Performance target
 
@@ -180,12 +190,15 @@ Under 50 ms per keystroke for a 20k-song library on an iPhone.
 
 | State | Text |
 |---|---|
-| Ready | "19,234 songs · updated today 10:42" |
-| Syncing | "Updating… 8,000 of 19,234 songs" (song-page progress) |
+| Ready | "19,234 songs · as of 29 Nov 2026, 10:42" (locale number and date/time formats) |
+| Syncing | "Loading … 8,000 of 19,234 songs" (song-page progress) |
+| Never synced | "Not stored on this device yet." |
 | Unavailable | "Not available on this device — searching via Kodi" |
 | Last sync failed | "Last update failed" + short reason (previous snapshot stays in use) |
 
-An **"Update now"** button forces a sync; disabled while a sync or a scan/clean runs.
+A **"Reload from Kodi"** button ("Von Kodi neu laden") forces a sync; disabled while a sync or a
+scan/clean runs, while disconnected, and when the mirror is unavailable. (Not "Update now": the scan
+button is already called "Bibliothek aktualisieren".)
 
 ### 7.2 Search page
 
@@ -203,7 +216,8 @@ unusable). All texts via paraglide (de, en).
 
 | Failure | Behaviour |
 |---|---|
-| IndexedDB cannot open / quota exceeded on write | mirror unavailable for this session; live fallback; warning logged |
+| IndexedDB cannot open | mirror unavailable for this session; live fallback; warning logged |
+| Quota exceeded / write fails | no further syncs this session; a snapshot already in use stays (else live); Settings shows failure |
 | Stored schema version differs | stored data ignored; full sync; live meanwhile |
 | Stored data fails to load (corrupt, inconsistent) | as schema mismatch |
 | RPC error / disconnect mid-sync | partial data discarded; old snapshot kept; retried on next connect; Settings shows failure |
@@ -219,9 +233,9 @@ unusable). All texts via paraglide (de, en).
   coalescing; waits while maintenance busy; forced sync.
 - `MirrorRepository` on a hand-built snapshot: every method, not-found errors, sort orders, album-artist vs
   song-artist, genre albums.
-- Search: typo ("Beatels"), accent ("Hakstok"), cross-field/out-of-order ("waterloo abba"), 4-term
-  in-order, 50 cap with total, narrowing reuse; timing guardrail on a generated 20k-song snapshot
-  (generous threshold).
+- Search: typo ("Beatels"), accent ("Hakstok", "strasse"), cross-field/out-of-order ("waterloo abba"),
+  no typos in short terms, 4-term unranked, 50 cap with total; timing guardrail on a generated 20k-song
+  snapshot (generous threshold).
 - `FallbackRepository`: live before snapshot; switch + `onSnapshotChanged`; stays live when unavailable.
 - `SearchStore`: no debounce on mirror, 300 ms on live.
 
@@ -233,18 +247,26 @@ Kodi's order is not meaningful).
 
 - After the first sync, a typo search finds the right song.
 - After a reload, albums are listed without an `AudioLibrary.GetAlbums` request.
-- Settings shows the song count; "Update now" completes.
+- Settings shows the song count; "Reload from Kodi" completes.
 
 **Manual:**
 
 - Personal `~/Music` profile: first-sync duration, keystroke feel.
 - Add to the pending Task 24 Pi check: first sync of the parents' large library over Wi-Fi from an iPhone.
 
-## 10. To verify on real Kodi during implementation
+## 10. Kodi behaviour (verified on the sample library, Kodi 21, 2026-11-29)
 
-- Exact `AudioLibrary.GetProperties` property names in Kodi 21 and whether they move on scan, clean and
-  retag.
-- `GetSongs` with `limits` paging is stable (no duplicates/gaps) with a fixed sort.
-- `artistid` filter semantics for `GetSongs` and `GetAlbums` (song artist vs album artist), to match in the
-  mirror.
-- Duration of a full sync on the sample library and on `~/Music`.
+- `AudioLibrary.GetProperties` returns the ten stamps in §4.2 as `"YYYY-MM-DD HH:MM:SS"` strings
+  (`artistlinksupdated` may be `""`); `songsmodified` etc. move when files are rescanned.
+- `limits: { start: 0, end: 1 }` returns `limits.total`; `end: 0` returns everything.
+- `GetSongs` paging with `sort: { method: 'none' }` is in song-id order without gaps or duplicates.
+- `GetAlbums` rejects `genreid` as a property. `GetAlbums` with a `genreid` filter returns exactly the
+  albums with at least one song of that genre.
+- `GetSongs` with an `artistid` filter returns songs where the artist is a song artist **or** an album
+  artist (e.g. "Various Artists" → all sampler songs). `GetAlbums` with an `artistid` filter returns albums
+  where the artist is album artist or performs a song; `getArtist` keeps only the album-artist ones (as
+  `mapArtistDetail` does today).
+- `albumartistid` on songs can contain duplicates (`[2, 2]`); not used.
+- `GetArtists` (`albumartistsonly: false`) on the sample library includes "Various Artists".
+
+Still to measure: duration of a full sync on `~/Music` and on the parents' Pi.
