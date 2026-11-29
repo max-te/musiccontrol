@@ -151,9 +151,14 @@
   }
   .actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
     margin-top: var(--space-3);
+  }
+  /* Narrower than the global button so Play, Shuffle and ⋯ share one row on a 375 px phone. */
+  .actions .button {
+    padding-inline: var(--space-4);
   }
   .disc {
     margin: var(--space-5) 0 var(--space-2);
