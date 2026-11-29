@@ -11,6 +11,7 @@
   import Albums from './routes/Albums.svelte';
   import Artist from './routes/Artist.svelte';
   import Artists from './routes/Artists.svelte';
+  import Genre from './routes/Genre.svelte';
   import NowPlaying from './routes/NowPlaying.svelte';
   import Search from './routes/Search.svelte';
   import Settings from './routes/Settings.svelte';
@@ -78,6 +79,10 @@
     {/key}
   {:else if route.name === 'search'}
     <Search query={route.query} />
+  {:else if route.name === 'genre'}
+    {#key route.id}
+      <Genre id={route.id} />
+    {/key}
   {:else if route.name === 'settings'}
     <Settings />
   {:else}
