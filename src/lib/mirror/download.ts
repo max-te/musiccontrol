@@ -1,5 +1,5 @@
 import type { KodiApi } from '../kodi/api/api';
-import { kodiAlbumId, type AlbumId, type GenreId } from '../library/ids';
+import type { AlbumId, GenreId, TrackId } from '../library/ids';
 import { mapArtistSummary, mapGenre } from '../library/mappers';
 import { mapMirrorAlbum, mapMirrorSong } from './mappers';
 import type { LibraryFingerprint, MirrorRecords, MirrorSong, SyncProgress } from './types';
@@ -39,15 +39,16 @@ export async function downloadLibrary(
   const kodiAlbums = await api.getAlbums();
 
   const songs: MirrorSong[] = [];
-  const seen = new Set<number>();
+  const seen = new Set<TrackId>();
   let total = Number.POSITIVE_INFINITY;
   for (let start = 0; start < total; start += pageSize) {
     const page = await api.getSongsPage(start, start + pageSize);
     total = page.total;
     for (const song of page.items) {
-      if (seen.has(song.songid)) throw new MirrorDownloadError(`Song ${song.songid} listed twice`);
-      seen.add(song.songid);
-      songs.push(mapMirrorSong(song));
+      const mapped = mapMirrorSong(song);
+      if (seen.has(mapped.id)) throw new MirrorDownloadError(`Song ${mapped.id} listed twice`);
+      seen.add(mapped.id);
+      songs.push(mapped);
     }
     options.onProgress?.({ done: songs.length, total });
     if (page.items.length === 0) break;
@@ -62,8 +63,9 @@ export async function downloadLibrary(
     if (!set) genresByAlbum.set(song.albumId, (set = new Set()));
     for (const genreId of song.genreIds) set.add(genreId);
   }
-  const albums = kodiAlbums.map((album) =>
-    mapMirrorAlbum(album, [...(genresByAlbum.get(kodiAlbumId(album.albumid)) ?? [])]),
-  );
+  const albums = kodiAlbums.map((album) => {
+    const mapped = mapMirrorAlbum(album, []);
+    return { ...mapped, genreIds: [...(genresByAlbum.get(mapped.id) ?? [])] };
+  });
   return { songs, albums, artists, genres };
 }

@@ -1,7 +1,11 @@
 import type { ArtistId, GenreId } from '../library/ids';
 import type { AlbumSummary, ArtistSummary, GenreSummary, Track } from '../library/types';
 
-/** Bump when the shape of stored records changes; stored data with another version is resynced. */
+/**
+ * Bump when the shape of stored records changes, or when derived values change (sort keys,
+ * `foldText`/`sortKey` rules, `mapTrack`/`mapAlbumSummary` output). Stored data with another
+ * version is resynced.
+ */
 export const SCHEMA_VERSION = 1;
 
 /** A song as the mirror keeps it: a Track plus its song artists and genres. */

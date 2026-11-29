@@ -58,7 +58,11 @@ export class IndexedDbMirrorStore implements MirrorStore {
       for (const name of RECORD_STORES) db.createObjectStore(name, { keyPath: 'id' });
       db.createObjectStore(META_STORE);
     };
-    return new IndexedDbMirrorStore(await request(req));
+    const db = await request(req);
+    // A newer app version in another tab must be able to upgrade the database; a store whose
+    // connection is closed here fails its next call, and the page reload picks up the new version.
+    db.onversionchange = () => db.close();
+    return new IndexedDbMirrorStore(db);
   }
 
   async load(): Promise<MirrorData | null> {

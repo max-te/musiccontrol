@@ -81,6 +81,18 @@ describe('IndexedDbMirrorStore', () => {
     expect((await store.load())?.songs).toHaveLength(9);
   });
 
+  it('lets a newer database version upgrade while the store is open', async () => {
+    const factory = new IDBFactory();
+    await IndexedDbMirrorStore.open(factory);
+    const upgraded = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = factory.open('musiccontrol-library', 2);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+      req.onblocked = () => reject(new Error('blocked by the open connection'));
+    });
+    expect(upgraded.version).toBe(2);
+  });
+
   it('rejects when IndexedDB is not available', async () => {
     await expect(IndexedDbMirrorStore.open(undefined)).rejects.toThrow(/IndexedDB/);
   });

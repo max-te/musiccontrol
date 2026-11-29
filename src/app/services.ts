@@ -113,8 +113,9 @@ export function createServices(win: Window = window): Services {
     maintenance.start(),
     maintenance.onJobFinished(() => {
       void mirror.check();
-      // With a mirror, the lists refresh when the new snapshot arrives (below).
-      if (library.source === 'live') {
+      // With a working mirror, the lists refresh when the new snapshot arrives (below). Without
+      // one (live source, or the mirror gave up after a storage failure) they refresh here.
+      if (library.source === 'live' || !mirror.available) {
         void albums.refreshIfLoaded();
         void artists.refreshIfLoaded();
         void genres.refreshIfLoaded();
