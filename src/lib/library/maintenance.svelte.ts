@@ -15,6 +15,10 @@ const POLL_INTERVAL_MS = 2_000;
  * Tracks Kodi's music library scan/clean jobs, including ones started from the TV or another device.
  * Kodi exposes Library.IsScanningMusic but nothing for clean, so a clean that started before we
  * connected only becomes visible when its OnCleanFinished arrives (acceptable, see spec §3).
+ *
+ * HTTP-mode tradeoff: without notifications a clean is only inferred from polling, and Kodi has no
+ * "cleaning" info boolean, so a clean longer than the grace window may show idle early.
+ * WebSocket is the expected mode.
  */
 export class LibraryMaintenanceStore {
   status = $state<MaintenanceStatus>('idle');
@@ -25,6 +29,7 @@ export class LibraryMaintenanceStore {
   #graceUntil = 0;
   #pollTimer: ReturnType<typeof setInterval> | undefined;
   #polling = false;
+  #pollWarned = false;
 
   constructor(api: MaintenanceApi) {
     this.#api = api;
@@ -57,7 +62,12 @@ export class LibraryMaintenanceStore {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       this.#polling = true;
       this.resync({ missedNotifications: true })
-        .catch((error: unknown) => console.warn('Maintenance poll failed', error))
+        .then(() => (this.#pollWarned = false))
+        .catch((error: unknown) => {
+          if (this.#pollWarned) return;
+          this.#pollWarned = true;
+          console.warn('Maintenance poll failed', error);
+        })
         .finally(() => (this.#polling = false));
     }, POLL_INTERVAL_MS);
   }

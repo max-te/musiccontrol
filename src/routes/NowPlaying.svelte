@@ -30,7 +30,7 @@
   let now = $state(Date.now());
   let preview = $state<number | null>(null);
   // After a seek, keep showing the committed value until Kodi's OnSeek updates the clock (or 1.5 s).
-  let committed = $state<{ value: number; clock: unknown } | null>(null);
+  let committed = $state.raw<{ value: number; clock: unknown } | null>(null);
   let committedTimer: ReturnType<typeof setTimeout> | undefined;
 
   function commitSeek(value: number) {

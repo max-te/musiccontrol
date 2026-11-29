@@ -10,10 +10,6 @@ export const POLL_INTERVAL_MS = 2_000;
 
 const IDLE_CLOCK: PositionClock = { base: 0, at: 0, playing: false, duration: 0 };
 
-function logBackground(error: unknown): void {
-  console.warn('Player resync failed', error);
-}
-
 export class PlayerStore {
   playerId = $state<number | null>(null);
   item = $state<NowPlaying | null>(null);
@@ -28,6 +24,7 @@ export class PlayerStore {
   #resyncing: Promise<void> | null = null;
   #again = false;
   #epoch = 0;
+  #warned = false;
   #stopStart: (() => void) | null = null;
   #pollTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -177,6 +174,14 @@ export class PlayerStore {
   }
 
   #background(): void {
-    void this.resync().catch(logBackground);
+    // Warn on the first failure in a row only, so an outage does not flood the console.
+    void this.resync().then(
+      () => (this.#warned = false),
+      (error: unknown) => {
+        if (this.#warned) return;
+        this.#warned = true;
+        console.warn('Player resync failed', error);
+      },
+    );
   }
 }

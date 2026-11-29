@@ -166,6 +166,8 @@ describe('LibraryMaintenanceStore', () => {
       store.setPolling(true);
       await vi.advanceTimersByTimeAsync(2_100);
       expect(warn).toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect(warn).toHaveBeenCalledTimes(1);
       warn.mockRestore();
     });
   });
