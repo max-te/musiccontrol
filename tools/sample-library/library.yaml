@@ -1,5 +1,5 @@
 # Deliberately messy sample library mirroring real-world tagging problems.
-# Keys per album: title, albumartist?, compilation?, year?, genre?, cover? (default true),
+# Keys per album: title (omit it and give folder: for songs without an album tag), albumartist?, compilation?, year?, genre?, cover? (default true),
 # and either tracks: [...] or discs: [{tracks: [...]}, ...].
 # Track keys: title, artist? (defaults to the album artist).
 albums:
@@ -95,3 +95,9 @@ albums:
     tracks:
       - title: Lied ohne Bild
       - title: Noch ein Lied
+
+  # Songs without an album tag: Kodi files them under a hidden "single" album per artist
+  - folder: Ohne Album
+    albumartist: Testband
+    tracks:
+      - title: Einzelstück

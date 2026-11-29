@@ -1,7 +1,7 @@
 import { toArtworkRef } from '../artwork/artwork';
 import type { KodiPlaylistItem } from '../kodi/api/types';
-import { kodiAlbumId, kodiTrackId } from '../library/ids';
-import { itemArtist } from '../player/now-playing';
+import { kodiTrackId } from '../library/ids';
+import { itemAlbumId, itemArtist } from '../player/now-playing';
 import type { QueueItem } from './types';
 
 export function mapQueueItems(items: readonly KodiPlaylistItem[]): QueueItem[] {
@@ -18,7 +18,7 @@ export function mapQueueItems(items: readonly KodiPlaylistItem[]): QueueItem[] {
       title: item.title || item.label,
       artist: itemArtist(item),
       album: item.album ?? '',
-      albumId: item.albumid ? kodiAlbumId(item.albumid) : null,
+      albumId: itemAlbumId(item),
       artwork: toArtworkRef(item.thumbnail),
       duration: item.duration ?? 0,
     };

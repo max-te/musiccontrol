@@ -77,7 +77,8 @@ def write_tags(
     tags.add(TPE1(encoding=3, text=track.get("artist") or album_artist or ""))
     if album_artist:
         tags.add(TPE2(encoding=3, text=album_artist))
-    tags.add(TALB(encoding=3, text=album["title"]))
+    if album.get("title"):
+        tags.add(TALB(encoding=3, text=album["title"]))
     tags.add(TRCK(encoding=3, text=f"{number}/{total}"))
     if disc_count > 1:
         tags.add(TPOS(encoding=3, text=f"{disc}/{disc_count}"))
@@ -108,9 +109,9 @@ def main() -> int:
         template = Path(tmp) / "silence.mp3"
         silent_mp3(template, TRACK_SECONDS)
         for album in spec["albums"]:
-            folder = args.out / safe_name(album["title"])
+            folder = args.out / safe_name(album.get("title") or album["folder"])
             folder.mkdir()
-            cover = cover_jpeg(album["title"]) if album.get("cover", True) else None
+            cover = cover_jpeg(album["title"]) if album.get("cover", True) and album.get("title") else None
             discs = album_discs(album)
             for disc_number, tracks in enumerate(discs, start=1):
                 for number, track in enumerate(tracks, start=1):

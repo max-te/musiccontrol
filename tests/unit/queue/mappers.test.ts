@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { mapQueueItems } from '../../../src/lib/queue/mappers';
 
 describe('mapQueueItems', () => {
+  it("links no album for a song without an album tag (Kodi's hidden single album)", () => {
+    const [item] = mapQueueItems([
+      { id: 29, type: 'song', label: 'Einzelstück', title: 'Einzelstück', album: '', albumid: 10 },
+    ]);
+    expect(item!.albumId).toBeNull();
+  });
+
   it('maps playlist items with their playlist index', () => {
     expect(
       mapQueueItems([

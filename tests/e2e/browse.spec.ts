@@ -64,3 +64,29 @@ test('the four tabs fit an iPhone SE without horizontal overflow', async ({ page
     expect(box.x + box.width).toBeLessThanOrEqual(width);
   }
 });
+
+test('an album opens at the top and going back returns to the scrolled grid', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 420 });
+  await page.goto('/');
+  const tile = page.getByRole('link', { name: /Zwei Seiten/ });
+  await expect(tile).toBeAttached();
+  // Mobile WebKit has no mouse wheel; scrollTo fires the same scroll events as a swipe.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  // click() may scroll the tile into view first, so note the position at the moment of the tap.
+  await page.evaluate(() =>
+    window.addEventListener('click', () => (document.body.dataset.leftAt = String(scrollY)), {
+      capture: true,
+      once: true,
+    }),
+  );
+
+  await tile.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Zwei Seiten' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  const leftAt = Number(await page.evaluate(() => document.body.dataset.leftAt));
+  expect(leftAt).toBeGreaterThan(200);
+
+  await page.goBack();
+  await expect(tile).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(Math.round(leftAt));
+});
