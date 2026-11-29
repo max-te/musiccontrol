@@ -12,6 +12,11 @@ describe('Cover', () => {
     expect(img).toHaveAttribute('loading', 'lazy');
   });
 
+  it('cover images are not natively draggable', () => {
+    render(Cover, { src: '/image/x', placeholder, alt: 'Arrival' });
+    expect(screen.getByRole('img', { name: 'Arrival' })).toHaveAttribute('draggable', 'false');
+  });
+
   it('shows initials without a src', () => {
     const { container } = render(Cover, { placeholder });
     expect(container).toHaveTextContent('AR');
