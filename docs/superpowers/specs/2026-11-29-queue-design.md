@@ -194,4 +194,33 @@ Record outcomes as deviations in this spec (as with Various Artists in sub-proje
   `QueueStore` uses it to schedule a reload, so the view never depends on Kodi sending a notification.
 - `Player.GoTo` with an index while shuffled.
 
+### Outcomes (Kodi 21.2, JSON-RPC 13.5, 2026-11-29)
+
+Checked against the dockerized sample Kodi with a WebSocket client watching notifications.
+
+- **Shuffled order:** `Playlist.GetItems` returns the shuffled play order. `Player.GoTo next` plays
+  the next item of that list and the player `position` indexes into it. The queue view needs no
+  remapping (as designed).
+- **`Player.GoTo` with an index while shuffled:** plays the item at that index of the `GetItems`
+  list (as designed).
+- **Deviation – sticky shuffle:** `Player.Open` on the playlist *without* `options.shuffled` keeps
+  the shuffle state of the previous playback, so tapping a song after a shuffled play started a
+  random song. `openPlaylist` now always sends `options: { shuffled }` (`false` for normal play).
+- **Party mode:** `Player.Open {"item":{"partymode":"music"}}` fills the playlist with 10 songs
+  (the playing one plus 9 upcoming) and emits one `Playlist.OnAdd` per song. Each finished song is
+  removed from the front (`Playlist.OnRemove` position 0), so the playing song stays at position 0.
+  With 11–12 songs queued (after inserts), skipping only removed the played song; no top-up was
+  observed in that state. `Playlist.Insert` at `position + 1` accepts an
+  array `item`, and the inserted songs play next. `Playlist.Add` appends after the party songs.
+  `Player.SetPartymode false` keeps the remaining playlist and emits
+  `Player.OnPropertyChanged {partymode:false}` (as designed).
+- **Notifications:** `Playlist.Swap` emits **no** notification; `Playlist.Remove` emits
+  `Playlist.OnRemove`; `Playlist.Insert`/`Playlist.Add` emit `Playlist.OnAdd` per song. The
+  `onChanged` reload after every `QueueService` command covers the silent swap (as designed).
+- **Deviation – optimistic move vs. reloads in flight:** a reload that read Kodi before a drag or
+  menu move could land after `applyMove` and briefly restore the old order. A tap right after the
+  move then jumped to the wrong song (seen as an intermittent E2E failure). `applyMove` now drops
+  loads in flight and cancels a pending debounced reload; the move command's `onChanged` reload
+  brings the real state.
+
 Touch drag on iPhone/iPad is verified as part of the open real-device check (foundation Task 24).
