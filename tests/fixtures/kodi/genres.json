@@ -1,0 +1,29 @@
+{
+  "genres": [
+    {
+      "genreid": 4,
+      "label": "Liedermacher",
+      "title": "Liedermacher"
+    },
+    {
+      "genreid": 2,
+      "label": "Pop",
+      "title": "Pop"
+    },
+    {
+      "genreid": 3,
+      "label": "Punk",
+      "title": "Punk"
+    },
+    {
+      "genreid": 1,
+      "label": "Rock",
+      "title": "Rock"
+    }
+  ],
+  "limits": {
+    "end": 4,
+    "start": 0,
+    "total": 4
+  }
+}

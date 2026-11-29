@@ -1,0 +1,146 @@
+{
+  "artist": {
+    "artist": "ABBA",
+    "artistid": 4,
+    "label": "ABBA",
+    "thumbnail": ""
+  },
+  "albums": {
+    "albums": [
+      {
+        "albumid": 1,
+        "artistid": [
+          2
+        ],
+        "compilation": true,
+        "displayartist": "Various Artists",
+        "label": "20 Jahre Bravo Hits",
+        "thumbnail": "image://music@%2fmusic%2f20%20Jahre%20Bravo%20Hits%2f01%20Daddy%20Cool.mp3/",
+        "title": "20 Jahre Bravo Hits",
+        "year": 2016
+      },
+      {
+        "albumid": 3,
+        "artistid": [
+          4
+        ],
+        "compilation": false,
+        "displayartist": "ABBA",
+        "label": "Arrival",
+        "thumbnail": "image://music@%2fmusic%2fArrival%2f01%20Dancing%20Queen.mp3/",
+        "title": "Arrival",
+        "year": 1976
+      },
+      {
+        "albumid": 5,
+        "artistid": [
+          2
+        ],
+        "compilation": true,
+        "displayartist": "Various artists",
+        "label": "Hits der 70er Vol. 2",
+        "thumbnail": "image://music@%2fmusic%2fHits%20der%2070er%20Vol.%202%2f01%20Waterloo.mp3/",
+        "title": "Hits der 70er Vol. 2",
+        "year": 1998
+      },
+      {
+        "albumid": 6,
+        "artistid": [
+          2
+        ],
+        "compilation": true,
+        "displayartist": "Various Artists",
+        "label": "Kuschelrock 5",
+        "thumbnail": "image://music@%2fmusic%2fKuschelrock%205%2f01%20Hotel%20California.mp3/",
+        "title": "Kuschelrock 5",
+        "year": 1991
+      }
+    ],
+    "limits": {
+      "end": 4,
+      "start": 0,
+      "total": 4
+    }
+  },
+  "songs": {
+    "limits": {
+      "end": 6,
+      "start": 0,
+      "total": 6
+    },
+    "songs": [
+      {
+        "album": "20 Jahre Bravo Hits",
+        "albumid": 1,
+        "disc": 0,
+        "displayartist": "ABBA",
+        "duration": 60,
+        "label": "Dancing Queen",
+        "songid": 2,
+        "thumbnail": "image://music@%2fmusic%2f20%20Jahre%20Bravo%20Hits%2f01%20Daddy%20Cool.mp3/",
+        "title": "Dancing Queen",
+        "track": 2
+      },
+      {
+        "album": "Arrival",
+        "albumid": 3,
+        "disc": 0,
+        "displayartist": "ABBA",
+        "duration": 60,
+        "label": "Dancing Queen",
+        "songid": 6,
+        "thumbnail": "image://music@%2fmusic%2fArrival%2f01%20Dancing%20Queen.mp3/",
+        "title": "Dancing Queen",
+        "track": 1
+      },
+      {
+        "album": "Arrival",
+        "albumid": 3,
+        "disc": 0,
+        "displayartist": "ABBA",
+        "duration": 60,
+        "label": "Money, Money, Money",
+        "songid": 7,
+        "thumbnail": "image://music@%2fmusic%2fArrival%2f01%20Dancing%20Queen.mp3/",
+        "title": "Money, Money, Money",
+        "track": 2
+      },
+      {
+        "album": "Arrival",
+        "albumid": 3,
+        "disc": 0,
+        "displayartist": "ABBA",
+        "duration": 60,
+        "label": "Knowing Me, Knowing You",
+        "songid": 8,
+        "thumbnail": "image://music@%2fmusic%2fArrival%2f01%20Dancing%20Queen.mp3/",
+        "title": "Knowing Me, Knowing You",
+        "track": 3
+      },
+      {
+        "album": "Hits der 70er Vol. 2",
+        "albumid": 5,
+        "disc": 0,
+        "displayartist": "Abba",
+        "duration": 60,
+        "label": "Waterloo",
+        "songid": 12,
+        "thumbnail": "image://music@%2fmusic%2fHits%20der%2070er%20Vol.%202%2f01%20Waterloo.mp3/",
+        "title": "Waterloo",
+        "track": 1
+      },
+      {
+        "album": "Kuschelrock 5",
+        "albumid": 6,
+        "disc": 0,
+        "displayartist": "ABBA",
+        "duration": 60,
+        "label": "Fernando",
+        "songid": 17,
+        "thumbnail": "image://music@%2fmusic%2fKuschelrock%205%2f01%20Hotel%20California.mp3/",
+        "title": "Fernando",
+        "track": 2
+      }
+    ]
+  }
+}

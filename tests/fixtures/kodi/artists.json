@@ -1,0 +1,75 @@
+{
+  "artists": [
+    {
+      "artist": "ABBA",
+      "artistid": 4,
+      "label": "ABBA",
+      "thumbnail": ""
+    },
+    {
+      "artist": "The Beatles",
+      "artistid": 5,
+      "label": "The Beatles",
+      "thumbnail": ""
+    },
+    {
+      "artist": "Boney M.",
+      "artistid": 3,
+      "label": "Boney M.",
+      "thumbnail": ""
+    },
+    {
+      "artist": "Die Ärzte",
+      "artistid": 6,
+      "label": "Die Ärzte",
+      "thumbnail": ""
+    },
+    {
+      "artist": "Eagles",
+      "artistid": 7,
+      "label": "Eagles",
+      "thumbnail": ""
+    },
+    {
+      "artist": "Namenlos",
+      "artistid": 10,
+      "label": "Namenlos",
+      "thumbnail": ""
+    },
+    {
+      "artist": "Reinhard Mey",
+      "artistid": 11,
+      "label": "Reinhard Mey",
+      "thumbnail": ""
+    },
+    {
+      "artist": "Scorpions",
+      "artistid": 8,
+      "label": "Scorpions",
+      "thumbnail": ""
+    },
+    {
+      "artist": "Sinéad O'Connor",
+      "artistid": 9,
+      "label": "Sinéad O'Connor",
+      "thumbnail": ""
+    },
+    {
+      "artist": "Testband",
+      "artistid": 12,
+      "label": "Testband",
+      "thumbnail": ""
+    },
+    {
+      "artist": "Various Artists",
+      "artistid": 2,
+      "label": "Various Artists",
+      "thumbnail": ""
+    }
+  ],
+  "limits": {
+    "end": 11,
+    "start": 0,
+    "total": 11
+  }
+}
