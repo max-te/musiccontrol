@@ -1,6 +1,6 @@
 <script lang="ts">
   import './ui/tokens.css';
-  import { Disc3, MicVocal, Settings as SettingsIcon } from '@lucide/svelte';
+  import { Disc3, MicVocal, Search as SearchIcon, Settings as SettingsIcon } from '@lucide/svelte';
   import { onDestroy } from 'svelte';
   import { setServices } from './app/context';
   import { createServices } from './app/services';
@@ -12,6 +12,7 @@
   import Artist from './routes/Artist.svelte';
   import Artists from './routes/Artists.svelte';
   import NowPlaying from './routes/NowPlaying.svelte';
+  import Search from './routes/Search.svelte';
   import Settings from './routes/Settings.svelte';
   import ConnectionBanner from './ui/ConnectionBanner.svelte';
   import MiniPlayer from './ui/MiniPlayer.svelte';
@@ -24,7 +25,7 @@
   setServices(services);
   onDestroy(services.stop);
 
-  const { connection, player, playback, router, artwork } = services;
+  const { connection, player, playback, router, artwork, search } = services;
   let nowPlayingOpen = $state(false);
   const route = $derived(router.route);
   const showOffline = $derived(connection.status === 'offline' && route.name !== 'settings');
@@ -41,6 +42,12 @@
       label: m.nav_artists(),
       icon: MicVocal,
       active: route.name === 'artists' || route.name === 'artist',
+    },
+    {
+      href: hrefFor({ name: 'search', query: search.query }),
+      label: m.nav_search(),
+      icon: SearchIcon,
+      active: route.name === 'search' || route.name === 'genre',
     },
     {
       href: hrefFor({ name: 'settings' }),
@@ -69,6 +76,8 @@
     {#key route.id}
       <Artist id={route.id} />
     {/key}
+  {:else if route.name === 'search'}
+    <Search query={route.query} />
   {:else if route.name === 'settings'}
     <Settings />
   {:else}
