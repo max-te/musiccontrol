@@ -99,6 +99,8 @@
     bottom: 0;
     z-index: 10;
     display: grid;
+    /* minmax(0, …): otherwise a long track title widens the column past the viewport. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
   }
 </style>

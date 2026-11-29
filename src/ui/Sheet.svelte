@@ -9,9 +9,23 @@
   }: { open: boolean; label: string; onclose: () => void; children: Snippet } = $props();
 
   const CLOSE_THRESHOLD_PX = 120;
+  /** Drags starting on these stay with the control (sliders, buttons, fields). */
+  const CONTROLS = 'button, a, input, select, textarea, [role="slider"]';
   let dialog: HTMLElement | undefined = $state();
   let startY = $state<number | null>(null);
   let dragY = $state(0);
+  /** Content fits without scrolling, so a vertical touch drag can't mean "scroll". */
+  let fits = $state(true);
+
+  $effect(() => {
+    if (!open || !dialog || typeof ResizeObserver === 'undefined') return;
+    const sheet = dialog;
+    const measure = () => (fits = sheet.scrollHeight <= sheet.clientHeight);
+    const observer = new ResizeObserver(measure);
+    observer.observe(sheet);
+    for (const child of sheet.children) observer.observe(child);
+    return () => observer.disconnect();
+  });
 
   $effect(() => {
     if (!open) return;
@@ -23,8 +37,10 @@
   });
 
   function onpointerdown(event: PointerEvent) {
+    if (event.button > 0 || (dialog?.scrollTop ?? 0) > 0) return;
+    if (event.target instanceof Element && event.target.closest(CONTROLS)) return;
     startY = event.clientY;
-    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+    dialog?.setPointerCapture?.(event.pointerId);
   }
 
   function onpointermove(event: PointerEvent) {
@@ -50,6 +66,7 @@
   bind:this={dialog}
   class="sheet"
   class:dragging={startY !== null}
+  class:fits
   role="dialog"
   tabindex="-1"
   aria-modal="true"
@@ -57,15 +74,12 @@
   aria-hidden={!open}
   inert={!open}
   style:transform={open ? `translateY(${dragY}px)` : 'translateY(100%)'}
+  {onpointerdown}
+  {onpointermove}
+  {onpointerup}
+  onpointercancel={onpointerup}
 >
-  <div
-    class="grabber"
-    role="presentation"
-    {onpointerdown}
-    {onpointermove}
-    {onpointerup}
-    onpointercancel={onpointerup}
-  >
+  <div class="grabber" role="presentation">
     <span></span>
   </div>
   {@render children()}
@@ -85,6 +99,11 @@
   }
   .sheet.dragging {
     transition: none;
+  }
+  /* Without this, touch browsers claim the vertical drag (overscroll) and cancel our pointer.
+     When the content scrolls, only the grabber drags so scrolling keeps working. */
+  .sheet.fits {
+    touch-action: none;
   }
   .grabber {
     display: grid;

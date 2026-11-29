@@ -60,7 +60,6 @@ describe('KodiApi requests', () => {
       'Input.ExecuteAction',
       { action: 'volumeup' },
     ],
-    ['scan', (a) => a.scanAudioLibrary(), 'AudioLibrary.Scan', { showdialogs: false }],
     ['clean', (a) => a.cleanAudioLibrary(), 'AudioLibrary.Clean', { showdialogs: false }],
   ];
 
@@ -68,6 +67,40 @@ describe('KodiApi requests', () => {
     const rpc = new FakeRpc().respond(method, 'OK');
     await invoke(new KodiApi(rpc));
     expect(rpc.calls).toEqual([{ method, params }]);
+  });
+});
+
+describe('KodiApi.scanAudioLibrary', () => {
+  // Without `directory` Kodi only rescans paths already in its database and misses new folders.
+  it('scans every music source by its path', async () => {
+    const rpc = new FakeRpc()
+      .respond('Files.GetSources', {
+        sources: [
+          { file: '/music/', label: 'Musik' },
+          { file: 'smb://nas/hoerbuch/', label: 'Hörbuch' },
+        ],
+      })
+      .respond('AudioLibrary.Scan', 'OK');
+    await new KodiApi(rpc).scanAudioLibrary();
+    expect(rpc.calls).toEqual([
+      { method: 'Files.GetSources', params: { media: 'music' } },
+      { method: 'AudioLibrary.Scan', params: { directory: '/music/', showdialogs: false } },
+      {
+        method: 'AudioLibrary.Scan',
+        params: { directory: 'smb://nas/hoerbuch/', showdialogs: false },
+      },
+    ]);
+  });
+
+  it('falls back to a plain scan when no sources are configured', async () => {
+    const rpc = new FakeRpc()
+      .respond('Files.GetSources', { limits: { total: 0 } })
+      .respond('AudioLibrary.Scan', 'OK');
+    await new KodiApi(rpc).scanAudioLibrary();
+    expect(rpc.calls.at(-1)).toEqual({
+      method: 'AudioLibrary.Scan',
+      params: { showdialogs: false },
+    });
   });
 });
 

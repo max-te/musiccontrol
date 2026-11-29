@@ -14,7 +14,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'iphone', use: { ...devices['iPhone 13'], locale: 'de-DE' } },
+    // Smallest supported phone width (375 px).
+    { name: 'iphone', use: { ...devices['iPhone SE'], locale: 'de-DE' } },
     { name: 'ipad', use: { ...devices['iPad (gen 7)'], locale: 'de-DE' } },
   ],
   webServer: {

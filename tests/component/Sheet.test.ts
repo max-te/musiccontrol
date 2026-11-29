@@ -3,7 +3,17 @@ import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import Sheet from '../../src/ui/Sheet.svelte';
 
-const children = createRawSnippet(() => ({ render: () => '<p>Inhalt</p>' }));
+const children = createRawSnippet(() => ({
+  render: () => '<div><p>Inhalt</p><button type="button">Taste</button></div>',
+}));
+
+async function drag(from: Element, dy: number) {
+  const sheet = screen.getByRole('dialog');
+  await fireEvent.pointerDown(from, { clientY: 100, pointerId: 1 });
+  await fireEvent.pointerMove(sheet, { clientY: 100 + dy / 2, pointerId: 1 });
+  await fireEvent.pointerMove(sheet, { clientY: 100 + dy, pointerId: 1 });
+  await fireEvent.pointerUp(sheet, { clientY: 100 + dy, pointerId: 1 });
+}
 
 describe('Sheet', () => {
   it('exposes an accessible dialog when open', () => {
@@ -45,5 +55,28 @@ describe('Sheet', () => {
     } finally {
       outside.remove();
     }
+  });
+
+  describe('drag down to close', () => {
+    it('closes when dragged down from the content, not only the grabber', async () => {
+      const onclose = vi.fn();
+      render(Sheet, { open: true, label: 'Läuft gerade', onclose, children });
+      await drag(screen.getByText('Inhalt'), 200);
+      expect(onclose).toHaveBeenCalledOnce();
+    });
+
+    it('stays open after a short drag', async () => {
+      const onclose = vi.fn();
+      render(Sheet, { open: true, label: 'Läuft gerade', onclose, children });
+      await drag(screen.getByText('Inhalt'), 60);
+      expect(onclose).not.toHaveBeenCalled();
+    });
+
+    it('ignores drags that start on a control', async () => {
+      const onclose = vi.fn();
+      render(Sheet, { open: true, label: 'Läuft gerade', onclose, children });
+      await drag(screen.getByRole('button', { name: 'Taste' }), 200);
+      expect(onclose).not.toHaveBeenCalled();
+    });
   });
 });

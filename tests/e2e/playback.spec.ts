@@ -35,6 +35,29 @@ test('play a track from a multi-disc album and control it in Now Playing', async
 
   await sheet.getByRole('button', { name: 'Schließen' }).click();
   await expect(sheet).toBeHidden();
+
+  // Drag down from the cover closes the sheet too.
+  await mini.getByRole('button', { name: /Vierter Titel/ }).click();
+  await expect(sheet).toBeVisible();
+  const cover = (await sheet.locator('.art').boundingBox())!;
+  const x = cover.x + cover.width / 2;
+  await page.mouse.move(x, cover.y + 20);
+  await page.mouse.down();
+  for (let step = 1; step <= 8; step++) await page.mouse.move(x, cover.y + 20 + step * 25);
+  await page.mouse.up();
+  await expect(sheet).toBeHidden();
+
+  // A long title must not push the mini player past the viewport.
+  await mini
+    .locator('.title')
+    .evaluate((el) => (el.textContent = 'Ein sehr langer Titel '.repeat(6)));
+  const width = page.viewportSize()!.width;
+  expect((await mini.boundingBox())!.x + (await mini.boundingBox())!.width).toBeLessThanOrEqual(
+    width,
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    width,
+  );
 });
 
 test('album grid shows the sample library and the A–Z order', async ({ page }) => {
