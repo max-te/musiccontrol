@@ -26,6 +26,7 @@ import { PlayerStore } from '../lib/player/player-store.svelte';
 import { QueueService } from '../lib/queue/queue-service';
 import { QueueStore } from '../lib/queue/queue-store.svelte';
 import { Router } from '../lib/router/router.svelte';
+import { startScrollMemory } from '../lib/router/scroll-memory';
 
 export interface Services {
   connection: Connection;
@@ -109,6 +110,7 @@ export function createServices(win: Window = window): Services {
   const router = new Router(win);
 
   const stops = [
+    startScrollMemory(win),
     player.start(),
     maintenance.start(),
     maintenance.onJobFinished(() => {

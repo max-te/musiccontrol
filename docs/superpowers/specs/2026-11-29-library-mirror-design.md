@@ -157,11 +157,12 @@ collation order, so unranked matches come out alphabetical.
 | Group | Haystack string |
 |---|---|
 | Artists | name |
-| Albums | title · album artist |
-| Songs | title · artist · album |
+| Albums | title |
+| Songs | title |
 
-The title comes first so title matches rank higher. Change from today: an artist's name now also finds
-their albums in the Albums group.
+Each group matches its own entity's name only, like the live search. *Revised 2026-11-29 after first
+use:* the original design also matched albums by album artist and songs by artist and album. The search
+page already lists Artists first, so matching albums and songs by artist name did not help.
 
 ### 6.2 Matching and ranking
 

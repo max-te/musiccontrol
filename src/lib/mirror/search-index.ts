@@ -96,16 +96,16 @@ export class SearchIndex {
         (artist) => artist.sortName,
         (artist) => artist.name,
       ),
-      // Title first: uFuzzy ranks earlier matches higher.
+      // Names only: the result page already groups artists, albums and songs (spec §6.1).
       albums: group(
         albums,
         (album) => `${album.sortTitle} ${album.sortArtist}`,
-        (album) => `${album.title} · ${album.displayArtist}`,
+        (album) => album.title,
       ),
       songs: group(
         songs,
         (song) => `${sortKey(song.title)} ${sortKey(song.displayArtist)}`,
-        (song) => `${song.title} · ${song.displayArtist} · ${song.albumTitle}`,
+        (song) => song.title,
       ),
     };
   }

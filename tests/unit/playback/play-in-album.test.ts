@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { playInAlbum } from '../../../src/lib/playback/play-in-album';
+import { AlbumNotFoundError } from '../../../src/lib/library/repository';
 import type { AlbumDetail, Track } from '../../../src/lib/library/types';
 
 const track = (id: string) => ({ id, albumId: 'k:4', title: id }) as Track;
@@ -22,5 +23,22 @@ describe('playInAlbum', () => {
     const lonely = track('k:9');
     await playInAlbum({ getAlbum }, { playTracks }, lonely);
     expect(playTracks).toHaveBeenCalledWith([lonely], 0);
+  });
+
+  it('plays just the track when Kodi keeps its album hidden (song without an album tag)', async () => {
+    const getAlbum = vi.fn().mockRejectedValue(new AlbumNotFoundError('k:10'));
+    const playTracks = vi.fn().mockResolvedValue(undefined);
+    const single = track('k:29');
+    await playInAlbum({ getAlbum }, { playTracks }, single);
+    expect(playTracks).toHaveBeenCalledWith([single], 0);
+  });
+
+  it('passes on other failures', async () => {
+    const getAlbum = vi.fn().mockRejectedValue(new Error('offline'));
+    const playTracks = vi.fn();
+    await expect(playInAlbum({ getAlbum }, { playTracks }, track('k:2'))).rejects.toThrow(
+      'offline',
+    );
+    expect(playTracks).not.toHaveBeenCalled();
   });
 });

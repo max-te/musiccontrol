@@ -61,3 +61,31 @@ test('Settings reloads the library copy from Kodi on request', async ({ page }) 
     .poll(() => sent.some((r) => r.method === 'AudioLibrary.GetSongs' && r.params?.properties))
     .toBe(true);
 });
+
+test('a song without an album tag plays from search on its own', async ({ page }) => {
+  await waitForMirror(page);
+  await page.getByRole('link', { name: 'Suche', exact: true }).click();
+  await page.getByRole('searchbox').fill('einzelstück');
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /Einzelstück/ })
+    .click();
+
+  const mini = page.getByRole('region', { name: 'Läuft gerade' });
+  await expect(mini).toContainText('Einzelstück');
+  // Kodi's hidden "single" album has no page, so Now Playing offers no album link.
+  await mini.getByRole('button', { name: /Einzelstück/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Läuft gerade' });
+  await expect(sheet.getByRole('heading', { name: 'Einzelstück' })).toBeVisible();
+  await expect(sheet.locator('.info .album')).toHaveCount(0);
+});
+
+test('search matches names only, not artists or albums', async ({ page }) => {
+  await waitForMirror(page);
+  await page.getByRole('link', { name: 'Suche', exact: true }).click();
+  await page.getByRole('searchbox').fill('testband');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('link', { name: /Testband/ }).first()).toBeVisible();
+  await expect(main.getByRole('link', { name: /Zwei Seiten/ })).toHaveCount(0);
+  await expect(main.getByRole('button', { name: /Erster Titel/ })).toHaveCount(0);
+});

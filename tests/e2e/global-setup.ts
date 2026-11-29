@@ -14,6 +14,14 @@ export default async function globalSetup(): Promise<void> {
   if (!albums.some((album) => album.title === 'Zwei Seiten')) {
     throw new Error('Sample library not scanned. Run: mise run kodi:scan');
   }
+  const { songs = [] } = (await rpc('AudioLibrary.GetSongs', {
+    filter: { field: 'title', operator: 'is', value: 'Einzelstück' },
+  })) as { songs?: unknown[] };
+  if (songs.length === 0) {
+    throw new Error(
+      'Sample library is out of date. Run: mise run sample:generate, restart Kodi (mise run kodi:down && mise run kodi:up sample), then mise run kodi:scan',
+    );
+  }
   // Start every run from a stopped player.
   const players = (await rpc('Player.GetActivePlayers')) as { playerid: number }[];
   for (const player of players) await rpc('Player.Stop', { playerid: player.playerid });

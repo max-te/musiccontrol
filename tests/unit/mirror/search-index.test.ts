@@ -17,14 +17,19 @@ describe('SearchIndex', () => {
     expect(titles(index.search('strasse').tracks.items)).toEqual(['Straße']);
   });
 
-  it('matches words across title, artist and album, in any order', () => {
-    expect(titles(index.search('waterloo abba').tracks.items)).toEqual(['Waterloo']);
-    expect(titles(index.search('abba waterloo').tracks.items)).toEqual(['Waterloo']);
-    expect(titles(index.search('abba arrival').albums.items)).toEqual(['Arrival']);
+  it('matches the words of a name in any order', () => {
+    expect(titles(index.search('come together').tracks.items)).toEqual(['Come Together']);
+    expect(titles(index.search('together come').tracks.items)).toEqual(['Come Together']);
+    expect(titles(index.search('road abbey').albums.items)).toEqual(['Abbey Road']);
   });
 
-  it("finds an artist's albums by the artist's name", () => {
-    expect(titles(index.search('abba').albums.items)).toContain('Arrival');
+  it('matches only the name, not the artist or album', () => {
+    const result = index.search('abba');
+    expect(result.artists.items.map((a) => a.name)).toEqual(['ABBA']);
+    expect(titles(result.albums.items)).not.toContain('Arrival');
+    expect(titles(result.tracks.items)).not.toContain('Waterloo');
+    expect(index.search('waterloo abba').tracks.total).toBe(0);
+    expect(index.search('kuschelrock').tracks.total).toBe(0);
   });
 
   it('does not allow typos in short words', () => {
@@ -32,15 +37,17 @@ describe('SearchIndex', () => {
   });
 
   it('still requires every word of a long query, without ranking', () => {
-    const result = index.search('come together beatles abbey');
-    expect(titles(result.tracks.items)).toEqual(['Come Together']);
+    expect(titles(index.search('wind of change o').tracks.items)).toEqual(['Wind of Change']);
+    expect(index.search('wind of change beatles').tracks.total).toBe(0);
   });
 
   it('caps each group and reports the total', () => {
-    // "abba" would also match "Abbey Road" (one typo), so use an unambiguous word.
-    const result = index.search('arrival', 1);
+    const result = index.search('money', 1);
     expect(result.tracks.items).toHaveLength(1);
-    expect(result.tracks.total).toBe(3);
+    expect(result.tracks.total).toBe(1);
+    const many = index.search('in', 1);
+    expect(many.tracks.items).toHaveLength(1);
+    expect(many.tracks.total).toBe(3);
   });
 
   it('finds nothing for a query without letters or digits', () => {
