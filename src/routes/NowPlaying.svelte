@@ -29,6 +29,25 @@
 
   let now = $state(Date.now());
   let preview = $state<number | null>(null);
+  // After a seek, keep showing the committed value until Kodi's OnSeek updates the clock (or 1.5 s).
+  let committed = $state<{ value: number; clock: unknown } | null>(null);
+  let committedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function commitSeek(value: number) {
+    clearTimeout(committedTimer);
+    committed = { value, clock: player.clock };
+    committedTimer = setTimeout(() => (committed = null), 1500);
+    act(() => playback.seek(value));
+  }
+
+  $effect(() => {
+    if (committed && player.clock !== committed.clock) {
+      clearTimeout(committedTimer);
+      committed = null;
+    }
+  });
+
+  $effect(() => () => clearTimeout(committedTimer));
 
   $effect(() => {
     if (!open) return;
@@ -38,7 +57,7 @@
   });
 
   const duration = $derived(player.clock.duration);
-  const position = $derived(preview ?? positionAt(player.clock, now));
+  const position = $derived(preview ?? committed?.value ?? positionAt(player.clock, now));
   const disabled = $derived(connection.status !== 'connected' || player.item === null);
   const repeatLabel = $derived(
     player.repeat === 'all'
@@ -49,7 +68,10 @@
   );
 
   $effect(() => {
-    if (!open || disabled) preview = null;
+    if (!open || disabled) {
+      preview = null;
+      committed = null;
+    }
   });
 
   function act(action: () => Promise<void>) {
@@ -96,7 +118,7 @@
           label={m.player_seek()}
           {disabled}
           onpreview={(value) => (preview = value)}
-          oncommit={(value) => act(() => playback.seek(value))}
+          oncommit={commitSeek}
         />
         <div class="times">
           <span>{formatDuration(position)}</span>
