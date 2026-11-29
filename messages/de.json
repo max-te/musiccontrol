@@ -92,5 +92,22 @@
   "genre_not_found": "Dieses Genre gibt es nicht mehr.",
   "genre_load_error": "Das Genre konnte nicht geladen werden.",
   "genre_empty": "Keine Alben in diesem Genre.",
-  "genre_back_to_search": "Zur Suche"
+  "genre_back_to_search": "Zur Suche",
+  "more_actions": "Weitere Aktionen",
+  "cancel": "Abbrechen",
+  "queue_title": "Warteschlange",
+  "queue_play_next": "Als Nächstes spielen",
+  "queue_add": "Zur Warteschlange hinzufügen",
+  "queue_remove": "Entfernen",
+  "queue_move_up": "Nach oben",
+  "queue_move_down": "Nach unten",
+  "queue_reorder": "Ziehen zum Verschieben",
+  "queue_no_more": "Danach kommt nichts mehr.",
+  "queue_load_error": "Die Warteschlange konnte nicht geladen werden.",
+  "toast_queued_next": "Wird als Nächstes gespielt",
+  "toast_queued": "Zur Warteschlange hinzugefügt",
+  "party_start": "Zufallsmix",
+  "party_active": "Zufallsmix läuft",
+  "party_stop": "Beenden",
+  "party_stop_label": "Zufallsmix beenden"
 }

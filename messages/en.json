@@ -92,5 +92,22 @@
   "genre_not_found": "This genre no longer exists.",
   "genre_load_error": "Couldn't load this genre.",
   "genre_empty": "No albums in this genre.",
-  "genre_back_to_search": "Back to search"
+  "genre_back_to_search": "Back to search",
+  "more_actions": "More actions",
+  "cancel": "Cancel",
+  "queue_title": "Queue",
+  "queue_play_next": "Play next",
+  "queue_add": "Add to queue",
+  "queue_remove": "Remove",
+  "queue_move_up": "Move up",
+  "queue_move_down": "Move down",
+  "queue_reorder": "Drag to reorder",
+  "queue_no_more": "Nothing comes after this.",
+  "queue_load_error": "The queue could not be loaded.",
+  "toast_queued_next": "Plays next",
+  "toast_queued": "Added to queue",
+  "party_start": "Party mix",
+  "party_active": "Party mix is on",
+  "party_stop": "End",
+  "party_stop_label": "End party mix"
 }

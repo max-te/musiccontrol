@@ -16,9 +16,12 @@ import { LibraryMaintenanceStore } from '../lib/library/maintenance.svelte';
 import type { LibraryRepository } from '../lib/library/repository';
 import { SearchStore } from '../lib/library/search-store.svelte';
 import type { AlbumSummary, ArtistSummary, GenreSummary } from '../lib/library/types';
+import { CommandQueue } from '../lib/playback/command-queue';
 import { PlaybackService } from '../lib/playback/playback-service';
 import { DEFAULT_VOLUME_MODE } from '../lib/playback/volume-mode';
 import { PlayerStore } from '../lib/player/player-store.svelte';
+import { QueueService } from '../lib/queue/queue-service';
+import { QueueStore } from '../lib/queue/queue-store.svelte';
 import { Router } from '../lib/router/router.svelte';
 
 export interface Services {
@@ -30,6 +33,8 @@ export interface Services {
   search: SearchStore;
   playback: PlaybackService;
   player: PlayerStore;
+  queue: QueueStore;
+  queueService: QueueService;
   maintenance: LibraryMaintenanceStore;
   router: Router;
   endpoints: Endpoints;
@@ -65,9 +70,21 @@ export function createServices(win: Window = window): Services {
     isConnected: () => connection.status === 'connected',
   });
   const player = new PlayerStore(api);
+  const commands = new CommandQueue();
   const playback = new PlaybackService(api, {
     activePlayerId: () => player.playerId,
     volumeMode: DEFAULT_VOLUME_MODE,
+    commands,
+  });
+  const queue = new QueueStore(api);
+  const queueService = new QueueService(api, {
+    commands,
+    activePlayerId: () => player.playerId,
+    onChanged: () => {
+      queue.scheduleReload();
+      // Party mode on/off and jumps change player state that may not be notified.
+      void player.resync().catch(logBackground('Player resync'));
+    },
   });
   const maintenance = new LibraryMaintenanceStore(api);
   const router = new Router(win);
@@ -83,6 +100,8 @@ export function createServices(win: Window = window): Services {
     connection.onConnected((info) => {
       player.setPolling(connection.mode === 'http');
       maintenance.setPolling(connection.mode === 'http');
+      queue.setPolling(connection.mode === 'http');
+      void queue.reload().catch(logBackground('Queue reload'));
       void player.resync().catch(logBackground('Player resync'));
       void maintenance
         .resync({ missedNotifications: info.fresh })
@@ -107,6 +126,8 @@ export function createServices(win: Window = window): Services {
     search,
     playback,
     player,
+    queue,
+    queueService,
     maintenance,
     router,
     endpoints,
