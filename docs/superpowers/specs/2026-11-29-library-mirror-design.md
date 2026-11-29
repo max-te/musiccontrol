@@ -275,4 +275,13 @@ Kodi's order is not meaningful).
 - `albumartistid` on songs can contain duplicates (`[2, 2]`); not used.
 - `GetArtists` (`albumartistsonly: false`) on the sample library includes "Various Artists".
 
-Still to measure: duration of a full sync on `~/Music` and on the parents' Pi.
+Measured 2026-11-29 (dockerized Kodi, Chromium on the dev machine):
+
+- `~/Music` (241 songs): first sync including page load 0.85 s; typed queries ("dwelling", "dweling",
+  "final fantasy", "fantsy final", "mega ran") answer in 7–15 ms; reload to album grid 0.15 s.
+- Generated 20k-song haystack (unit test): 1–2 ms per query.
+
+Still to measure on the parents' Pi and an iPhone (Task 24 checklist): first-sync duration and any RPC
+timeouts (8 s client timeout per call, 2,000-song pages), first-keystroke latency after a new snapshot
+(lazy haystack build), later keystrokes under 50 ms, reload showing albums immediately, and Home Screen
+vs Safari tab for storage eviction.
