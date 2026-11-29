@@ -143,6 +143,27 @@ describe('PlayerStore', () => {
     expect(store.repeat).toBe('all');
   });
 
+  it('resync() reads party mode and clears it when nothing plays', async () => {
+    kodiPlaying(rpc, { partymode: true });
+    await store.resync();
+    expect(store.partyMode).toBe(true);
+
+    kodiIdle(rpc);
+    await store.resync();
+    expect(store.partyMode).toBe(false);
+  });
+
+  it('Player.OnPropertyChanged updates party mode', async () => {
+    kodiPlaying(rpc);
+    await store.resync();
+    expect(store.partyMode).toBe(false);
+    rpc.emit('Player.OnPropertyChanged', {
+      player: { playerid: 0 },
+      property: { partymode: true },
+    });
+    expect(store.partyMode).toBe(true);
+  });
+
   it('Application.OnVolumeChanged updates volume and mute', () => {
     rpc.emit('Application.OnVolumeChanged', { volume: 30, muted: true });
     expect(store.volume).toBe(30);

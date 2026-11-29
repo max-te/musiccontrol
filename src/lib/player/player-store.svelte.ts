@@ -17,6 +17,7 @@ export class PlayerStore {
   clock = $state<PositionClock>(IDLE_CLOCK);
   shuffled = $state(false);
   repeat = $state<RepeatMode>('off');
+  partyMode = $state(false);
   muted = $state(false);
   volume = $state(100);
 
@@ -54,6 +55,7 @@ export class PlayerStore {
         this.#epoch++;
         if (data.property.shuffled !== undefined) this.shuffled = data.property.shuffled;
         if (data.property.repeat !== undefined) this.repeat = data.property.repeat;
+        if (data.property.partymode !== undefined) this.partyMode = data.property.partymode;
       }),
       api.on('Application.OnVolumeChanged', (data) => {
         this.#epoch++;
@@ -135,6 +137,7 @@ export class PlayerStore {
     this.playing = playing;
     this.shuffled = properties.shuffled;
     this.repeat = properties.repeat;
+    this.partyMode = properties.partymode ?? false;
     this.clock = {
       base: fromKodiTime(properties.time),
       at,
@@ -170,6 +173,7 @@ export class PlayerStore {
     this.playerId = null;
     this.item = null;
     this.playing = false;
+    this.partyMode = false;
     this.clock = IDLE_CLOCK;
   }
 
