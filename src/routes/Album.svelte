@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { ChevronLeft, Play, Shuffle } from '@lucide/svelte';
+  import { ChevronLeft, Ellipsis, Play, Shuffle } from '@lucide/svelte';
   import { getServices } from '../app/context';
   import { placeholderFor } from '../lib/artwork/artwork';
   import { m, trackCount } from '../lib/i18n';
@@ -12,6 +12,7 @@
   import { withErrorToast } from '../ui/toasts.svelte';
   import { groupByDisc, randomStartIndex, trackArtistLabel } from './album-view';
   import { DetailResource } from './detail-resource.svelte';
+  import QueueMenu, { type QueueTarget } from './QueueMenu.svelte';
 
   let { id }: { id: AlbumId } = $props();
 
@@ -20,6 +21,7 @@
   const detail = new DetailResource(() => library.getAlbum(id));
   const album = $derived(detail.value);
   const canControl = $derived(connection.status === 'connected');
+  let menu = $state<QueueTarget | null>(null);
 
   $effect(() => {
     // A reconnect gives a failed load another chance.
@@ -87,6 +89,13 @@
         <Shuffle size={20} aria-hidden="true" />
         {m.album_shuffle()}
       </button>
+      <IconButton
+        label={m.more_actions()}
+        disabled={!canControl}
+        onclick={() => album && (menu = { title: album.title, tracks: album.tracks })}
+      >
+        <Ellipsis />
+      </IconButton>
     </div>
   </header>
 
@@ -105,12 +114,15 @@
             playing={player.item?.trackId === track.id}
             disabled={!canControl}
             onplay={() => play(album?.tracks.indexOf(track) ?? 0)}
+            onmore={() => (menu = { title: track.title, tracks: [track] })}
           />
         </li>
       {/each}
     </ol>
   {/each}
 {/if}
+
+<QueueMenu target={menu} onclose={() => (menu = null)} />
 
 <style>
   .topbar {
@@ -139,6 +151,7 @@
   }
   .actions {
     display: flex;
+    align-items: center;
     gap: var(--space-3);
     margin-top: var(--space-3);
   }

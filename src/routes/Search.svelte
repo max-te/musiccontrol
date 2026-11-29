@@ -9,6 +9,7 @@
   import GenreTile from '../ui/GenreTile.svelte';
   import MediaRow from '../ui/MediaRow.svelte';
   import { withErrorToast } from '../ui/toasts.svelte';
+  import QueueMenu, { type QueueTarget } from './QueueMenu.svelte';
   import { moreCount, searchView } from './search-view';
 
   let { query }: { query: string } = $props();
@@ -20,6 +21,7 @@
   const results = $derived(search.results);
 
   let input: HTMLInputElement | undefined = $state();
+  let menu = $state<QueueTarget | null>(null);
 
   onMount(() => {
     // A shared or restored #/search?q=… link: search right away. Coming back from a result keeps
@@ -159,6 +161,7 @@
               playing={player.item?.trackId === track.id}
               disabled={!canControl}
               onclick={() => playTrack(track)}
+              onmore={() => (menu = { title: track.title, tracks: [track] })}
             />
           </li>
         {/each}
@@ -169,6 +172,8 @@
 {:else if view.kind === 'loading'}
   <p class="message">{m.loading()}</p>
 {/if}
+
+<QueueMenu target={menu} onclose={() => (menu = null)} />
 
 <style>
   h1 {

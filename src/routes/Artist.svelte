@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { ChevronLeft, Play, Shuffle } from '@lucide/svelte';
+  import { ChevronLeft, Ellipsis, Play, Shuffle } from '@lucide/svelte';
   import { getServices } from '../app/context';
   import { placeholderFor } from '../lib/artwork/artwork';
   import { m } from '../lib/i18n';
@@ -18,6 +18,7 @@
   import { randomStartIndex } from './album-view';
   import { sortAlbums } from './albums-grid';
   import { DetailResource } from './detail-resource.svelte';
+  import QueueMenu, { type QueueTarget } from './QueueMenu.svelte';
 
   let { id }: { id: ArtistId } = $props();
 
@@ -27,6 +28,7 @@
   const ownAlbums = $derived(detail.value ? sortAlbums(detail.value.albums, 'artist') : []);
   const others = $derived(detail.value ? appearsOn(detail.value) : []);
   const canControl = $derived(connection.status === 'connected');
+  let menu = $state<QueueTarget | null>(null);
 
   $effect(() => {
     if (connection.status === 'connected') untrack(() => detail.clearError());
@@ -101,6 +103,14 @@
           <Shuffle size={20} aria-hidden="true" />
           {m.album_shuffle()}
         </button>
+        <IconButton
+          label={m.more_actions()}
+          disabled={!canControl}
+          onclick={() =>
+            detail.value && (menu = { title: artist.name, tracks: detail.value.tracks })}
+        >
+          <Ellipsis />
+        </IconButton>
       </div>
     {/if}
   </header>
@@ -126,6 +136,7 @@
               playing={player.item?.trackId === track.id}
               disabled={!canControl}
               onclick={() => playTrack(track)}
+              onmore={() => (menu = { title: track.title, tracks: [track] })}
             />
           </li>
         {/each}
@@ -137,6 +148,8 @@
     <p class="message">{m.artist_no_songs()}</p>
   {/if}
 {/if}
+
+<QueueMenu target={menu} onclose={() => (menu = null)} />
 
 <style>
   .topbar {
@@ -159,6 +172,7 @@
   }
   .actions {
     display: flex;
+    align-items: center;
     gap: var(--space-3);
     margin-top: var(--space-3);
   }
