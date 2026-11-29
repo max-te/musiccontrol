@@ -1,12 +1,19 @@
 const LEADING_ARTICLES = ['the ', 'die ', 'der ', 'das '];
 
-export function sortKey(value: string): string {
-  let key = value
-    .trim()
+/** Letters that NFD does not split into a base letter plus accent. */
+const SPELLED_OUT: Record<string, string> = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd' };
+
+/** Lower case without accents: what sorting and searching compare. */
+export function foldText(value: string): string {
+  return value
     .toLocaleLowerCase('de')
-    .replace(/ß/g, 'ss')
+    .replace(/[ßæœøłđ]/g, (letter) => SPELLED_OUT[letter] ?? letter)
     .normalize('NFD')
     .replace(/\p{M}/gu, '');
+}
+
+export function sortKey(value: string): string {
+  let key = foldText(value.trim());
   for (const article of LEADING_ARTICLES) {
     if (key.startsWith(article) && key.length > article.length) {
       key = key.slice(article.length);

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { compareKeys, firstByLetter, indexLetter, sortKey } from '../../../src/lib/library/sort';
+import {
+  compareKeys,
+  firstByLetter,
+  foldText,
+  indexLetter,
+  sortKey,
+} from '../../../src/lib/library/sort';
 
 describe('sortKey', () => {
   it('lowercases, folds diacritics and ß', () => {
@@ -55,5 +61,19 @@ describe('firstByLetter', () => {
       ['#', 3],
       ['B', 4],
     ]);
+  });
+});
+
+describe('foldText', () => {
+  it('lower-cases and removes accents', () => {
+    expect(foldText('Hakštok Björk Sinéad')).toBe('hakstok bjork sinead');
+  });
+
+  it('spells out letters that have no combining accent', () => {
+    expect(foldText('Straße Ærø Œuvre Łódź Đorđe')).toBe('strasse aero oeuvre lodz dorde');
+  });
+
+  it('keeps spacing and punctuation', () => {
+    expect(foldText(' Money, Money ')).toBe(' money, money ');
   });
 });
