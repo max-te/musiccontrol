@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareKeys, indexLetter, sortKey } from '../../../src/lib/library/sort';
+import { compareKeys, firstByLetter, indexLetter, sortKey } from '../../../src/lib/library/sort';
 
 describe('sortKey', () => {
   it('lowercases, folds diacritics and ß', () => {
@@ -33,6 +33,27 @@ describe('compareKeys', () => {
       '20 jahre',
       'abba',
       'beatles',
+    ]);
+  });
+});
+
+describe('firstByLetter', () => {
+  it('maps each index letter to the first item under it', () => {
+    const items = [
+      { id: 1, key: 'abba' },
+      { id: 2, key: 'arzte' },
+      { id: 3, key: '20 jahre' },
+      { id: 4, key: 'beatles' },
+    ];
+    const anchors = firstByLetter(
+      items,
+      (item) => item.key,
+      (item) => item.id,
+    );
+    expect([...anchors]).toEqual([
+      ['A', 1],
+      ['#', 3],
+      ['B', 4],
     ]);
   });
 });

@@ -10,10 +10,12 @@ import { loadOverrides, saveOverrides } from '../lib/connection/settings';
 import { KodiApi } from '../lib/kodi/api/api';
 import { HttpTransport } from '../lib/kodi/rpc/http-transport';
 import { WebSocketTransport } from '../lib/kodi/rpc/websocket-transport';
-import { AlbumList } from '../lib/library/album-list.svelte';
+import { CachedList } from '../lib/library/cached-list.svelte';
 import { KodiLiveRepository } from '../lib/library/kodi-live-repository';
 import { LibraryMaintenanceStore } from '../lib/library/maintenance.svelte';
 import type { LibraryRepository } from '../lib/library/repository';
+import { SearchStore } from '../lib/library/search-store.svelte';
+import type { AlbumSummary, ArtistSummary, GenreSummary } from '../lib/library/types';
 import { PlaybackService } from '../lib/playback/playback-service';
 import { DEFAULT_VOLUME_MODE } from '../lib/playback/volume-mode';
 import { PlayerStore } from '../lib/player/player-store.svelte';
@@ -22,7 +24,10 @@ import { Router } from '../lib/router/router.svelte';
 export interface Services {
   connection: Connection;
   library: LibraryRepository;
-  albums: AlbumList;
+  albums: CachedList<AlbumSummary>;
+  artists: CachedList<ArtistSummary>;
+  genres: CachedList<GenreSummary>;
+  search: SearchStore;
   playback: PlaybackService;
   player: PlayerStore;
   maintenance: LibraryMaintenanceStore;
@@ -53,7 +58,12 @@ export function createServices(win: Window = window): Services {
   });
   const api = new KodiApi(connection.client);
   const library = new KodiLiveRepository(api);
-  const albums = new AlbumList(library);
+  const albums = new CachedList(() => library.getAlbums());
+  const artists = new CachedList(() => library.getArtists());
+  const genres = new CachedList(() => library.getGenres());
+  const search = new SearchStore(library, {
+    isConnected: () => connection.status === 'connected',
+  });
   const player = new PlayerStore(api);
   const playback = new PlaybackService(api, {
     activePlayerId: () => player.playerId,
@@ -65,7 +75,11 @@ export function createServices(win: Window = window): Services {
   const stops = [
     player.start(),
     maintenance.start(),
-    maintenance.onJobFinished(() => void albums.refresh()),
+    maintenance.onJobFinished(() => {
+      void albums.refreshIfLoaded();
+      void artists.refreshIfLoaded();
+      void genres.refreshIfLoaded();
+    }),
     connection.onConnected((info) => {
       player.setPolling(connection.mode === 'http');
       maintenance.setPolling(connection.mode === 'http');
@@ -73,6 +87,7 @@ export function createServices(win: Window = window): Services {
       void maintenance
         .resync({ missedNotifications: info.fresh })
         .catch(logBackground('Maintenance resync'));
+      void search.run();
     }),
   ];
 
@@ -87,6 +102,9 @@ export function createServices(win: Window = window): Services {
     connection,
     library,
     albums,
+    artists,
+    genres,
+    search,
     playback,
     player,
     maintenance,
@@ -102,6 +120,7 @@ export function createServices(win: Window = window): Services {
     stop: () => {
       win.document.removeEventListener('visibilitychange', onVisibility);
       for (const stop of stops) stop();
+      search.dispose();
       router.destroy();
       connection.stop();
     },

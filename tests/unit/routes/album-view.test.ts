@@ -9,6 +9,7 @@ function track(id: number, disc: number, artist = 'Testband'): Track {
     title: `T${id}`,
     displayArtist: artist,
     albumId: kodiAlbumId(1),
+    albumTitle: '',
     disc,
     trackNumber: id,
     duration: 60,

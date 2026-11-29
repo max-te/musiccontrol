@@ -1,10 +1,48 @@
 import type { KodiApi } from '../kodi/api/api';
-import { kodiNumericId, type AlbumId } from './ids';
-import { mapAlbumDetail, mapAlbumSummary } from './mappers';
-import { AlbumNotFoundError, type LibraryRepository } from './repository';
-import type { AlbumDetail, AlbumSummary } from './types';
+import { KodiRpcError } from '../kodi/rpc/errors';
+import { kodiNumericId, type AlbumId, type ArtistId, type GenreId } from './ids';
+import {
+  mapAlbumDetail,
+  mapAlbumSummary,
+  mapArtistDetail,
+  mapArtistSummary,
+  mapGenre,
+  mapTrack,
+} from './mappers';
+import {
+  AlbumNotFoundError,
+  ArtistNotFoundError,
+  GenreNotFoundError,
+  SEARCH_LIMIT,
+  type LibraryRepository,
+} from './repository';
+import type {
+  AlbumDetail,
+  AlbumSummary,
+  ArtistDetail,
+  ArtistSummary,
+  GenreSummary,
+  SearchResults,
+} from './types';
 
-type LibraryApi = Pick<KodiApi, 'getAlbums' | 'getAlbumDetails' | 'getAlbumSongs'>;
+/** JSON-RPC "Invalid params": what Kodi answers for an id that is not in its database. */
+const INVALID_PARAMS = -32602;
+
+type LibraryApi = Pick<
+  KodiApi,
+  | 'getAlbums'
+  | 'getAlbumDetails'
+  | 'getAlbumSongs'
+  | 'getArtists'
+  | 'getArtistDetails'
+  | 'getAlbumsByArtist'
+  | 'getSongsByArtist'
+  | 'getGenres'
+  | 'getAlbumsByGenre'
+  | 'searchArtists'
+  | 'searchAlbums'
+  | 'searchSongs'
+>;
 
 export class KodiLiveRepository implements LibraryRepository {
   readonly #api: LibraryApi;
@@ -25,5 +63,55 @@ export class KodiLiveRepository implements LibraryRepository {
       this.#api.getAlbumSongs(albumid),
     ]);
     return mapAlbumDetail(album, songs);
+  }
+
+  async getArtists(): Promise<ArtistSummary[]> {
+    return (await this.#api.getArtists()).map(mapArtistSummary);
+  }
+
+  async getArtist(id: ArtistId): Promise<ArtistDetail> {
+    const artistid = kodiNumericId(id);
+    if (artistid === null) throw new ArtistNotFoundError(id);
+    const [artist, albums, songs] = await Promise.all([
+      this.#api.getArtistDetails(artistid).catch((error: unknown) => {
+        if (error instanceof KodiRpcError && error.code === INVALID_PARAMS) {
+          throw new ArtistNotFoundError(id);
+        }
+        throw error;
+      }),
+      this.#api.getAlbumsByArtist(artistid),
+      this.#api.getSongsByArtist(artistid),
+    ]);
+    return mapArtistDetail(artist, albums, songs);
+  }
+
+  async getGenres(): Promise<GenreSummary[]> {
+    return (await this.#api.getGenres()).map(mapGenre);
+  }
+
+  async getGenreAlbums(id: GenreId): Promise<{ genre: GenreSummary; albums: AlbumSummary[] }> {
+    const genreid = kodiNumericId(id);
+    if (genreid === null) throw new GenreNotFoundError(id);
+    // Kodi has no GetGenreDetails, so the name comes from the full (small) genre list.
+    const [genres, albums] = await Promise.all([
+      this.#api.getGenres(),
+      this.#api.getAlbumsByGenre(genreid),
+    ]);
+    const genre = genres.find((candidate) => candidate.genreid === genreid);
+    if (!genre) throw new GenreNotFoundError(id);
+    return { genre: mapGenre(genre), albums: albums.map(mapAlbumSummary) };
+  }
+
+  async search(query: string): Promise<SearchResults> {
+    const [artists, albums, songs] = await Promise.all([
+      this.#api.searchArtists(query, SEARCH_LIMIT),
+      this.#api.searchAlbums(query, SEARCH_LIMIT),
+      this.#api.searchSongs(query, SEARCH_LIMIT),
+    ]);
+    return {
+      artists: { items: artists.items.map(mapArtistSummary), total: artists.total },
+      albums: { items: albums.items.map(mapAlbumSummary), total: albums.total },
+      tracks: { items: songs.items.map(mapTrack), total: songs.total },
+    };
   }
 }

@@ -26,7 +26,25 @@ export type KodiAlbum = {
   year: number;
   thumbnail: string;
   compilation: boolean;
+  /** Album artist ids (not song artists); only present when requested. */
+  artistid?: number[];
 };
+
+export type KodiArtist = {
+  artistid: number;
+  artist: string;
+  label: string;
+  thumbnail: string;
+};
+
+export type KodiGenre = {
+  genreid: number;
+  label: string;
+  title: string;
+};
+
+/** One page of a filtered list plus the total number of matches. */
+export type KodiPage<T> = { items: T[]; total: number };
 
 export type KodiSong = {
   songid: number;

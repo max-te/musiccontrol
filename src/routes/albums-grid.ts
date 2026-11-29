@@ -1,5 +1,5 @@
 import type { AlbumId } from '../lib/library/ids';
-import { compareKeys, indexLetter } from '../lib/library/sort';
+import { compareKeys, firstByLetter } from '../lib/library/sort';
 import type { AlbumSummary } from '../lib/library/types';
 
 export type AlbumSort = 'title' | 'artist';
@@ -20,12 +20,11 @@ export function letterAnchors(
   sorted: readonly AlbumSummary[],
   sort: AlbumSort,
 ): Map<string, AlbumId> {
-  const anchors = new Map<string, AlbumId>();
-  for (const album of sorted) {
-    const letter = indexLetter(sort === 'title' ? album.sortTitle : album.sortArtist);
-    if (!anchors.has(letter)) anchors.set(letter, album.id);
-  }
-  return anchors;
+  return firstByLetter(
+    sorted,
+    (album) => (sort === 'title' ? album.sortTitle : album.sortArtist),
+    (album) => album.id,
+  );
 }
 
 export function tileDomId(id: AlbumId): string {

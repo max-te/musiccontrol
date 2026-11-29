@@ -5,15 +5,18 @@ import {
   type KodiActivePlayer,
   type KodiAlbum,
   type KodiApplicationProperties,
+  type KodiArtist,
+  type KodiGenre,
   type KodiNotificationName,
   type KodiNotifications,
+  type KodiPage,
   type KodiPlayerItem,
   type KodiPlayerProperties,
   type KodiRepeat,
   type KodiSong,
 } from './types';
 
-const ALBUM_PROPERTIES = ['title', 'displayartist', 'year', 'thumbnail', 'compilation'];
+const ALBUM_PROPERTIES = ['title', 'displayartist', 'year', 'thumbnail', 'compilation', 'artistid'];
 const SONG_PROPERTIES = [
   'title',
   'displayartist',
@@ -24,6 +27,20 @@ const SONG_PROPERTIES = [
   'duration',
   'thumbnail',
 ];
+const ARTIST_PROPERTIES = ['thumbnail'];
+const ARTIST_SORT = { method: 'artist', ignorearticle: true };
+const TITLE_SORT = { method: 'title', ignorearticle: true };
+
+type ListResult = { limits?: { total: number } };
+
+function contains(field: string, value: string) {
+  return { field, operator: 'contains', value };
+}
+
+function page<T>(items: T[] | undefined, result: ListResult): KodiPage<T> {
+  const list = items ?? [];
+  return { items: list, total: result.limits?.total ?? list.length };
+}
 const PLAYER_ITEM_PROPERTIES = [
   'title',
   'displayartist',
@@ -84,6 +101,98 @@ export class KodiApi {
       sort: { method: 'track' },
     });
     return result.songs ?? [];
+  }
+
+  async getArtists(): Promise<KodiArtist[]> {
+    const result = await this.#rpc.call<{ artists?: KodiArtist[] }>('AudioLibrary.GetArtists', {
+      albumartistsonly: false,
+      properties: ARTIST_PROPERTIES,
+      sort: ARTIST_SORT,
+    });
+    return result.artists ?? [];
+  }
+
+  async getArtistDetails(artistid: number): Promise<KodiArtist> {
+    const result = await this.#rpc.call<{ artistdetails: KodiArtist }>(
+      'AudioLibrary.GetArtistDetails',
+      { artistid, properties: ARTIST_PROPERTIES },
+    );
+    return result.artistdetails;
+  }
+
+  /** Albums where the artist is album artist OR performs at least one song. */
+  async getAlbumsByArtist(artistid: number): Promise<KodiAlbum[]> {
+    const result = await this.#rpc.call<{ albums?: KodiAlbum[] }>('AudioLibrary.GetAlbums', {
+      filter: { artistid },
+      properties: ALBUM_PROPERTIES,
+    });
+    return result.albums ?? [];
+  }
+
+  async getSongsByArtist(artistid: number): Promise<KodiSong[]> {
+    const result = await this.#rpc.call<{ songs?: KodiSong[] }>('AudioLibrary.GetSongs', {
+      filter: { artistid },
+      properties: SONG_PROPERTIES,
+    });
+    return result.songs ?? [];
+  }
+
+  async getGenres(): Promise<KodiGenre[]> {
+    const result = await this.#rpc.call<{ genres?: KodiGenre[] }>('AudioLibrary.GetGenres', {
+      properties: ['title'],
+      sort: { method: 'title' },
+    });
+    return result.genres ?? [];
+  }
+
+  async getAlbumsByGenre(genreid: number): Promise<KodiAlbum[]> {
+    const result = await this.#rpc.call<{ albums?: KodiAlbum[] }>('AudioLibrary.GetAlbums', {
+      filter: { genreid },
+      properties: ALBUM_PROPERTIES,
+      sort: TITLE_SORT,
+    });
+    return result.albums ?? [];
+  }
+
+  async searchArtists(text: string, limit: number): Promise<KodiPage<KodiArtist>> {
+    const result = await this.#rpc.call<{ artists?: KodiArtist[] } & ListResult>(
+      'AudioLibrary.GetArtists',
+      {
+        albumartistsonly: false,
+        properties: ARTIST_PROPERTIES,
+        sort: ARTIST_SORT,
+        filter: contains('artist', text),
+        limits: { start: 0, end: limit },
+      },
+    );
+    return page(result.artists, result);
+  }
+
+  /** Matches the album title only; artist hits come from searchArtists. */
+  async searchAlbums(text: string, limit: number): Promise<KodiPage<KodiAlbum>> {
+    const result = await this.#rpc.call<{ albums?: KodiAlbum[] } & ListResult>(
+      'AudioLibrary.GetAlbums',
+      {
+        properties: ALBUM_PROPERTIES,
+        sort: TITLE_SORT,
+        filter: contains('album', text),
+        limits: { start: 0, end: limit },
+      },
+    );
+    return page(result.albums, result);
+  }
+
+  async searchSongs(text: string, limit: number): Promise<KodiPage<KodiSong>> {
+    const result = await this.#rpc.call<{ songs?: KodiSong[] } & ListResult>(
+      'AudioLibrary.GetSongs',
+      {
+        properties: SONG_PROPERTIES,
+        sort: TITLE_SORT,
+        filter: contains('title', text),
+        limits: { start: 0, end: limit },
+      },
+    );
+    return page(result.songs, result);
   }
 
   async isScanningMusic(): Promise<boolean> {

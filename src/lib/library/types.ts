@@ -1,5 +1,5 @@
 import type { ArtworkRef } from '../artwork/artwork';
-import type { AlbumId, TrackId } from './ids';
+import type { AlbumId, ArtistId, GenreId, TrackId } from './ids';
 
 export type AlbumSummary = {
   id: AlbumId;
@@ -16,6 +16,7 @@ export type Track = {
   title: string;
   displayArtist: string;
   albumId: AlbumId;
+  albumTitle: string;
   disc: number;
   trackNumber: number;
   duration: number;
@@ -27,4 +28,32 @@ export type AlbumDetail = AlbumSummary & {
   tracks: Track[];
   totalDuration: number;
   discCount: number;
+};
+
+export type ArtistSummary = {
+  id: ArtistId;
+  name: string;
+  sortName: string;
+  artwork?: ArtworkRef;
+};
+
+export type ArtistDetail = {
+  artist: ArtistSummary;
+  /** Albums whose album artists include this artist. */
+  albums: AlbumSummary[];
+  /** Every song the artist performs, in play order (see artistPlayOrder). */
+  tracks: Track[];
+};
+
+export type GenreSummary = {
+  id: GenreId;
+  name: string;
+};
+
+export type ResultGroup<T> = { items: T[]; total: number };
+
+export type SearchResults = {
+  artists: ResultGroup<ArtistSummary>;
+  albums: ResultGroup<AlbumSummary>;
+  tracks: ResultGroup<Track>;
 };

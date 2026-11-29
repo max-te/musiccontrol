@@ -2,6 +2,9 @@
   "albums": [
     {
       "albumid": 1,
+      "artistid": [
+        2
+      ],
       "compilation": true,
       "displayartist": "Various Artists",
       "label": "20 Jahre Bravo Hits",
@@ -11,6 +14,9 @@
     },
     {
       "albumid": 2,
+      "artistid": [
+        5
+      ],
       "compilation": false,
       "displayartist": "The Beatles",
       "label": "Abbey Road",
@@ -20,6 +26,9 @@
     },
     {
       "albumid": 3,
+      "artistid": [
+        4
+      ],
       "compilation": false,
       "displayartist": "ABBA",
       "label": "Arrival",
@@ -29,6 +38,9 @@
     },
     {
       "albumid": 4,
+      "artistid": [
+        6
+      ],
       "compilation": false,
       "displayartist": "Die Ärzte",
       "label": "Die Bestie in Menschengestalt",
@@ -38,6 +50,9 @@
     },
     {
       "albumid": 5,
+      "artistid": [
+        2
+      ],
       "compilation": true,
       "displayartist": "Various artists",
       "label": "Hits der 70er Vol. 2",
@@ -47,6 +62,9 @@
     },
     {
       "albumid": 6,
+      "artistid": [
+        2
+      ],
       "compilation": true,
       "displayartist": "Various Artists",
       "label": "Kuschelrock 5",
@@ -56,6 +74,9 @@
     },
     {
       "albumid": 7,
+      "artistid": [
+        10
+      ],
       "compilation": false,
       "displayartist": "Namenlos",
       "label": "Ohne Cover",
@@ -65,6 +86,9 @@
     },
     {
       "albumid": 8,
+      "artistid": [
+        11
+      ],
       "compilation": false,
       "displayartist": "Reinhard Mey",
       "label": "Über den Wolken",
@@ -74,6 +98,9 @@
     },
     {
       "albumid": 9,
+      "artistid": [
+        12
+      ],
       "compilation": false,
       "displayartist": "Testband",
       "label": "Zwei Seiten",

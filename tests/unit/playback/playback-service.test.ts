@@ -11,6 +11,7 @@ function track(songid: number): Track {
     title: `T${songid}`,
     displayArtist: 'X',
     albumId: kodiAlbumId(1),
+    albumTitle: '',
     disc: 1,
     trackNumber: songid,
     duration: 60,

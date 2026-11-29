@@ -1,8 +1,16 @@
 import { toArtworkRef } from '../artwork/artwork';
-import type { KodiAlbum, KodiSong } from '../kodi/api/types';
-import { kodiAlbumId, kodiTrackId } from './ids';
+import type { KodiAlbum, KodiArtist, KodiGenre, KodiSong } from '../kodi/api/types';
+import { artistPlayOrder } from './artist-detail';
+import { kodiAlbumId, kodiArtistId, kodiGenreId, kodiTrackId } from './ids';
 import { sortKey } from './sort';
-import type { AlbumDetail, AlbumSummary, Track } from './types';
+import type {
+  AlbumDetail,
+  AlbumSummary,
+  ArtistDetail,
+  ArtistSummary,
+  GenreSummary,
+  Track,
+} from './types';
 
 export function mapAlbumSummary(album: KodiAlbum): AlbumSummary {
   const title = album.title || album.label;
@@ -24,6 +32,7 @@ export function mapTrack(song: KodiSong): Track {
     title: song.title || song.label,
     displayArtist: song.displayartist ?? '',
     albumId: kodiAlbumId(song.albumid),
+    albumTitle: song.album ?? '',
     disc: song.disc > 0 ? song.disc : 1,
     trackNumber: song.track,
     duration: song.duration,
@@ -44,5 +53,33 @@ export function mapAlbumDetail(album: KodiAlbum, songs: readonly KodiSong[]): Al
     tracks,
     totalDuration: tracks.reduce((sum, track) => sum + track.duration, 0),
     discCount: tracks.reduce((max, track) => Math.max(max, track.disc), 1),
+  };
+}
+
+export function mapArtistSummary(artist: KodiArtist): ArtistSummary {
+  const name = artist.artist || artist.label;
+  return {
+    id: kodiArtistId(artist.artistid),
+    name,
+    sortName: sortKey(name),
+    artwork: toArtworkRef(artist.thumbnail),
+  };
+}
+
+export function mapGenre(genre: KodiGenre): GenreSummary {
+  return { id: kodiGenreId(genre.genreid), name: genre.title || genre.label };
+}
+
+export function mapArtistDetail(
+  artist: KodiArtist,
+  albums: readonly KodiAlbum[],
+  songs: readonly KodiSong[],
+): ArtistDetail {
+  return {
+    artist: mapArtistSummary(artist),
+    albums: albums
+      .filter((album) => album.artistid?.includes(artist.artistid))
+      .map(mapAlbumSummary),
+    tracks: artistPlayOrder(songs.map(mapTrack)),
   };
 }
