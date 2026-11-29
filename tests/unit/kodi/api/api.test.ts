@@ -39,7 +39,8 @@ describe('KodiApi requests', () => {
       'openPlaylist',
       (a) => a.openPlaylist(2, false),
       'Player.Open',
-      { item: { playlistid: 0, position: 2 } },
+      // Kodi keeps the previous shuffle state unless told otherwise.
+      { item: { playlistid: 0, position: 2 }, options: { shuffled: false } },
     ],
     [
       'openPlaylist shuffled',

@@ -86,7 +86,7 @@ describe('QueueService.playNext / addToQueue', () => {
       ]);
       expect(rpc.calls.at(-1)).toEqual({
         method: 'Player.Open',
-        params: { item: { playlistid: 0, position: 0 } },
+        params: { item: { playlistid: 0, position: 0 }, options: { shuffled: false } },
       });
     },
   );

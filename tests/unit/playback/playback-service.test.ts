@@ -57,7 +57,10 @@ describe('PlaybackService.playTracks', () => {
         method: 'Playlist.Add',
         params: { playlistid: 0, item: [{ songid: 1 }, { songid: 2 }, { songid: 3 }] },
       },
-      { method: 'Player.Open', params: { item: { playlistid: 0, position: 2 } } },
+      {
+        method: 'Player.Open',
+        params: { item: { playlistid: 0, position: 2 }, options: { shuffled: false } },
+      },
     ]);
   });
 
@@ -73,7 +76,10 @@ describe('PlaybackService.playTracks', () => {
   it('clamps the start index', async () => {
     const { rpc, service } = setup();
     await service.playTracks([track(1), track(2)], 9);
-    expect(rpc.calls.at(-1)!.params).toEqual({ item: { playlistid: 0, position: 1 } });
+    expect(rpc.calls.at(-1)!.params).toEqual({
+      item: { playlistid: 0, position: 1 },
+      options: { shuffled: false },
+    });
   });
 
   it('does nothing for an empty list', async () => {
@@ -178,10 +184,16 @@ describe('PlaybackService.playTracks concurrency', () => {
     expect(rpc.calls).toEqual([
       { method: 'Playlist.Clear', params: { playlistid: 0 } },
       { method: 'Playlist.Add', params: { playlistid: 0, item: [{ songid: 1 }, { songid: 2 }] } },
-      { method: 'Player.Open', params: { item: { playlistid: 0, position: 0 } } },
+      {
+        method: 'Player.Open',
+        params: { item: { playlistid: 0, position: 0 }, options: { shuffled: false } },
+      },
       { method: 'Playlist.Clear', params: { playlistid: 0 } },
       { method: 'Playlist.Add', params: { playlistid: 0, item: [{ songid: 3 }, { songid: 4 }] } },
-      { method: 'Player.Open', params: { item: { playlistid: 0, position: 1 } } },
+      {
+        method: 'Player.Open',
+        params: { item: { playlistid: 0, position: 1 }, options: { shuffled: false } },
+      },
     ]);
   });
 

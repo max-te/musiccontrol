@@ -327,12 +327,12 @@ export class KodiApi {
     });
   }
 
+  /** Always sends `shuffled`: without it Kodi keeps the shuffle state of the previous playback. */
   openPlaylist(position: number, shuffled: boolean): Promise<unknown> {
-    const item = { playlistid: AUDIO_PLAYLIST_ID, position };
-    return this.#rpc.call(
-      'Player.Open',
-      shuffled ? { item, options: { shuffled: true } } : { item },
-    );
+    return this.#rpc.call('Player.Open', {
+      item: { playlistid: AUDIO_PLAYLIST_ID, position },
+      options: { shuffled },
+    });
   }
 
   // --- volume ---
