@@ -1,5 +1,6 @@
 import { toArtworkRef } from '../artwork/artwork';
 import type { KodiAlbum, KodiArtist, KodiGenre, KodiSong } from '../kodi/api/types';
+import { toAlbumDetail } from './album-detail';
 import { artistPlayOrder } from './artist-detail';
 import { kodiAlbumId, kodiArtistId, kodiGenreId, kodiTrackId } from './ids';
 import { sortKey } from './sort';
@@ -41,19 +42,7 @@ export function mapTrack(song: KodiSong): Track {
 }
 
 export function mapAlbumDetail(album: KodiAlbum, songs: readonly KodiSong[]): AlbumDetail {
-  const tracks = songs
-    .map(mapTrack)
-    .sort(
-      (a, b) =>
-        a.disc - b.disc || a.trackNumber - b.trackNumber || a.title.localeCompare(b.title, 'de'),
-    );
-  return {
-    ...mapAlbumSummary(album),
-    isCompilation: album.compilation,
-    tracks,
-    totalDuration: tracks.reduce((sum, track) => sum + track.duration, 0),
-    discCount: tracks.reduce((max, track) => Math.max(max, track.disc), 1),
-  };
+  return toAlbumDetail(mapAlbumSummary(album), album.compilation, songs.map(mapTrack));
 }
 
 export function mapArtistSummary(artist: KodiArtist): ArtistSummary {

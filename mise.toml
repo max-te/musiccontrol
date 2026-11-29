@@ -67,3 +67,7 @@ run = "npx playwright test"
 [tasks."test:e2e:docker"]
 description = "Same as test:e2e, but WebKit runs in the official Playwright container (for hosts without WebKit deps)"
 run = "scripts/e2e-docker.sh"
+
+[tasks."test:parity"]
+description = "Compare the library mirror with live Kodi answers (needs dockerized Kodi, sample profile)"
+run = "npm run test:parity"

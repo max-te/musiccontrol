@@ -20,6 +20,7 @@
     "tests/helpers/**/*",
     "tests/unit/**/*",
     "tests/component/**/*",
+    "tests/integration/**/*",
     "scripts/**/*.d.mts"
   ],
   "exclude": ["src/paraglide"]

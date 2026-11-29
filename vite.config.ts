@@ -43,7 +43,11 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       setupFiles: ['./tests/setup.ts'],
-      include: ['tests/unit/**/*.test.ts', 'tests/component/**/*.test.ts'],
+      include: [
+        'tests/unit/**/*.test.ts',
+        'tests/component/**/*.test.ts',
+        'tests/integration/**/*.test.ts',
+      ],
     },
   };
 });

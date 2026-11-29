@@ -7,6 +7,8 @@ import {
   type KodiApplicationProperties,
   type KodiArtist,
   type KodiGenre,
+  type KodiLibraryCounts,
+  type KodiLinkedSong,
   type KodiNotificationName,
   type KodiNotifications,
   type KodiPage,
@@ -30,6 +32,25 @@ const SONG_PROPERTIES = [
 ];
 const ARTIST_PROPERTIES = ['thumbnail'];
 const ARTIST_SORT = { method: 'artist', ignorearticle: true };
+/**
+ * AudioLibrary.GetProperties fields that change when the music library changes (Kodi 21).
+ * `songsmodified` is deliberately absent: playback moves it (play count, last played), which the
+ * mirror does not store. Real changes also move `librarylastupdated`, `albumsmodified` and
+ * `artistsmodified`.
+ */
+export const LIBRARY_STAMPS: readonly string[] = [
+  'librarylastupdated',
+  'librarylastcleaned',
+  'artistlinksupdated',
+  'songslastadded',
+  'albumslastadded',
+  'artistslastadded',
+  'genreslastadded',
+  'albumsmodified',
+  'artistsmodified',
+];
+/** `end: 0` means "no limit" to Kodi, so counting asks for one item and reads the total. */
+const COUNT_LIMITS = { start: 0, end: 1 };
 const TITLE_SORT = { method: 'title', ignorearticle: true };
 
 type ListResult = { limits?: { total: number } };
@@ -77,6 +98,42 @@ export class KodiApi {
   }
 
   // --- library ---
+  async getLibraryStamps(): Promise<Record<string, string>> {
+    const result = await this.#rpc.call<Record<string, unknown>>('AudioLibrary.GetProperties', {
+      properties: [...LIBRARY_STAMPS],
+    });
+    return Object.fromEntries(LIBRARY_STAMPS.map((name) => [name, String(result[name] ?? '')]));
+  }
+
+  async countLibrary(): Promise<KodiLibraryCounts> {
+    const [songs, albums, artists] = await Promise.all([
+      this.#rpc.call<ListResult>('AudioLibrary.GetSongs', { limits: COUNT_LIMITS }),
+      this.#rpc.call<ListResult>('AudioLibrary.GetAlbums', { limits: COUNT_LIMITS }),
+      this.#rpc.call<ListResult>('AudioLibrary.GetArtists', {
+        albumartistsonly: false,
+        limits: COUNT_LIMITS,
+      }),
+    ]);
+    return {
+      songs: songs.limits?.total ?? 0,
+      albums: albums.limits?.total ?? 0,
+      artists: artists.limits?.total ?? 0,
+    };
+  }
+
+  /** Songs `start`..`end` (exclusive) in song-id order, with artist and genre links. */
+  async getSongsPage(start: number, end: number): Promise<KodiPage<KodiLinkedSong>> {
+    const result = await this.#rpc.call<{ songs?: KodiLinkedSong[] } & ListResult>(
+      'AudioLibrary.GetSongs',
+      {
+        properties: [...SONG_PROPERTIES, 'artistid', 'genreid'],
+        sort: { method: 'none' },
+        limits: { start, end },
+      },
+    );
+    return page(result.songs, result);
+  }
+
   async getAlbums(): Promise<KodiAlbum[]> {
     const result = await this.#rpc.call<{ albums?: KodiAlbum[] }>('AudioLibrary.GetAlbums', {
       properties: ALBUM_PROPERTIES,

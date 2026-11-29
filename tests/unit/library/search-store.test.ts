@@ -115,4 +115,27 @@ describe('SearchStore', () => {
     store.setQuery('a');
     expect(store.resultsQuery).toBe('');
   });
+
+  it('searches immediately when the delay is zero', () => {
+    const instant = new SearchStore({ search }, { isConnected: () => true, delayMs: () => 0 });
+    instant.setQuery('abba');
+    expect(search).toHaveBeenCalledExactlyOnceWith('abba');
+    instant.dispose();
+  });
+
+  it('reads the delay on every keystroke', async () => {
+    let delay = 300;
+    const switching = new SearchStore(
+      { search },
+      { isConnected: () => true, delayMs: () => delay },
+    );
+    switching.setQuery('abb');
+    expect(search).not.toHaveBeenCalled();
+    delay = 0;
+    switching.setQuery('abba');
+    expect(search).toHaveBeenCalledExactlyOnceWith('abba');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(search).toHaveBeenCalledOnce();
+    switching.dispose();
+  });
 });

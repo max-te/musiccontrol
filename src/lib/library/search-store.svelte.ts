@@ -4,7 +4,7 @@ import type { SearchResults } from './types';
 export const SEARCH_MIN_LENGTH = 2;
 export const SEARCH_DELAY_MS = 300;
 
-/** Debounced live search. Never rejects; failures land in `error`. Late answers to older queries are dropped. */
+/** Live search, debounced while answers come from Kodi. Never rejects; failures land in `error`. Late answers to older queries are dropped. */
 export class SearchStore {
   /** Exactly what the user typed (the field's value); searches use it trimmed. */
   query = $state('');
@@ -16,12 +16,17 @@ export class SearchStore {
 
   readonly #repo: Pick<LibraryRepository, 'search'>;
   readonly #isConnected: () => boolean;
+  readonly #delayMs: () => number;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #sequence = 0;
 
-  constructor(repo: Pick<LibraryRepository, 'search'>, options: { isConnected: () => boolean }) {
+  constructor(
+    repo: Pick<LibraryRepository, 'search'>,
+    options: { isConnected: () => boolean; delayMs?: () => number },
+  ) {
     this.#repo = repo;
     this.#isConnected = options.isConnected;
+    this.#delayMs = options.delayMs ?? (() => SEARCH_DELAY_MS);
   }
 
   setQuery(value: string, options: { immediate?: boolean } = {}): void {
@@ -35,8 +40,9 @@ export class SearchStore {
       this.loading = false;
       return;
     }
-    if (options.immediate) void this.run();
-    else this.#timer = setTimeout(() => void this.run(), SEARCH_DELAY_MS);
+    const delay = this.#delayMs();
+    if (options.immediate || delay <= 0) void this.run();
+    else this.#timer = setTimeout(() => void this.run(), delay);
   }
 
   /** Runs the current query now: "Try again", after reconnecting, or when the debounce fires. */

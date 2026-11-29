@@ -13,9 +13,12 @@ import { WebSocketTransport } from '../lib/kodi/rpc/websocket-transport';
 import { CachedList } from '../lib/library/cached-list.svelte';
 import { KodiLiveRepository } from '../lib/library/kodi-live-repository';
 import { LibraryMaintenanceStore } from '../lib/library/maintenance.svelte';
-import type { LibraryRepository } from '../lib/library/repository';
-import { SearchStore } from '../lib/library/search-store.svelte';
+import { SEARCH_DELAY_MS, SearchStore } from '../lib/library/search-store.svelte';
 import type { AlbumSummary, ArtistSummary, GenreSummary } from '../lib/library/types';
+import { FallbackRepository, settleWithin } from '../lib/mirror/fallback-repository.svelte';
+import { MirrorRepository } from '../lib/mirror/mirror-repository';
+import { MirrorSync } from '../lib/mirror/mirror-sync.svelte';
+import { IndexedDbMirrorStore } from '../lib/mirror/store';
 import { CommandQueue } from '../lib/playback/command-queue';
 import { PlaybackService } from '../lib/playback/playback-service';
 import { DEFAULT_VOLUME_MODE } from '../lib/playback/volume-mode';
@@ -26,7 +29,8 @@ import { Router } from '../lib/router/router.svelte';
 
 export interface Services {
   connection: Connection;
-  library: LibraryRepository;
+  library: FallbackRepository;
+  mirror: MirrorSync;
   albums: CachedList<AlbumSummary>;
   artists: CachedList<ArtistSummary>;
   genres: CachedList<GenreSummary>;
@@ -49,6 +53,9 @@ function logBackground(what: string) {
   return (error: unknown) => console.warn(`${what} failed`, error);
 }
 
+/** How long library calls wait for the stored mirror at startup (guards against iOS IndexedDB hangs). */
+const MIRROR_LOAD_WAIT_MS = 1500;
+
 /** The only place that wires Kodi-specific modules to the rest of the app. */
 export function createServices(win: Window = window): Services {
   const overrides = loadOverrides(win.localStorage);
@@ -62,12 +69,25 @@ export function createServices(win: Window = window): Services {
     },
   });
   const api = new KodiApi(connection.client);
-  const library = new KodiLiveRepository(api);
+  const maintenance = new LibraryMaintenanceStore(api);
+  const mirror = new MirrorSync(api, {
+    openStore: () => IndexedDbMirrorStore.open(win.indexedDB),
+    isBusy: () => maintenance.busy,
+    // Only called after load()/check() awaited IndexedDB, so `library` is initialised by then.
+    onData: (data) => library.useMirror(new MirrorRepository(data)),
+  });
+  const library = new FallbackRepository(new KodiLiveRepository(api), {
+    ready: settleWithin(mirror.load(), MIRROR_LOAD_WAIT_MS),
+  });
+  if ('storage' in win.navigator) {
+    void win.navigator.storage.persist().catch(logBackground('Persistent storage request'));
+  }
   const albums = new CachedList(() => library.getAlbums());
   const artists = new CachedList(() => library.getArtists());
   const genres = new CachedList(() => library.getGenres());
   const search = new SearchStore(library, {
     isConnected: () => connection.status === 'connected',
+    delayMs: () => (library.source === 'mirror' ? 0 : SEARCH_DELAY_MS),
   });
   const player = new PlayerStore(api);
   const commands = new CommandQueue();
@@ -86,16 +106,26 @@ export function createServices(win: Window = window): Services {
       void player.resync().catch(logBackground('Player resync'));
     },
   });
-  const maintenance = new LibraryMaintenanceStore(api);
   const router = new Router(win);
 
   const stops = [
     player.start(),
     maintenance.start(),
     maintenance.onJobFinished(() => {
+      void mirror.check();
+      // With a mirror, the lists refresh when the new snapshot arrives (below). A mirror that can no
+      // longer be saved keeps answering as of its last sync until the app is reopened (spec §8).
+      if (library.source === 'live') {
+        void albums.refreshIfLoaded();
+        void artists.refreshIfLoaded();
+        void genres.refreshIfLoaded();
+      }
+    }),
+    library.onSnapshotChanged(() => {
       void albums.refreshIfLoaded();
       void artists.refreshIfLoaded();
       void genres.refreshIfLoaded();
+      void search.run();
     }),
     connection.onConnected((info) => {
       player.setPolling(connection.mode === 'http');
@@ -107,6 +137,7 @@ export function createServices(win: Window = window): Services {
         .resync({ missedNotifications: info.fresh })
         .catch(logBackground('Maintenance resync'));
       void search.run();
+      void mirror.check();
     }),
   ];
 
@@ -120,6 +151,7 @@ export function createServices(win: Window = window): Services {
   return {
     connection,
     library,
+    mirror,
     albums,
     artists,
     genres,

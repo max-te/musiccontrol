@@ -2,12 +2,21 @@
   import { getServices } from '../app/context';
   import { resolveEndpoints } from '../lib/connection/endpoints';
   import { probeKodi } from '../lib/connection/probe';
-  import { chooseLanguage, currentLanguageChoice, m, type LanguageChoice } from '../lib/i18n';
+  import {
+    chooseLanguage,
+    currentLanguageChoice,
+    getLocale,
+    m,
+    type LanguageChoice,
+  } from '../lib/i18n';
   import { withErrorToast } from '../ui/toasts.svelte';
+  import { mirrorStatusView } from './mirror-status';
   import { formFromOverrides, overridesFromForm } from './settings-form';
 
   const services = getServices();
-  const { connection, maintenance } = services;
+  const { connection, maintenance, mirror } = services;
+  const mirrorView = $derived(mirrorStatusView(mirror, getLocale()));
+  const mirrorBusy = $derived(mirror.status === 'checking' || mirror.status === 'syncing');
 
   let form = $state(formFromOverrides(services.overrides));
   let invalidField = $state<'httpPort' | 'wsPort' | null>(null);
@@ -88,6 +97,48 @@
       {maintenance.status === 'scanning' ? m.settings_scanning() : m.settings_cleaning()}
     </p>
   {/if}
+</section>
+
+<section>
+  <h2>{m.settings_mirror()}</h2>
+  <p class="status" role="status">
+    {#if mirrorView.kind === 'syncing'}
+      <span class="spinner" aria-hidden="true"></span>
+      {m.settings_mirror_syncing({ done: mirrorView.done, total: mirrorView.total })}
+    {:else if mirrorView.kind === 'failed'}
+      {#if mirrorView.count !== undefined && mirrorView.when !== undefined}
+        {m.settings_mirror_ready({ count: mirrorView.count, when: mirrorView.when })}<br />
+      {/if}
+      <span class="error">
+        {#if mirrorView.reason === 'storage'}
+          {m.settings_mirror_failed_storage()}
+        {:else if mirrorView.reason === 'kodi'}
+          {m.settings_mirror_failed_kodi()}
+        {:else}
+          {m.settings_mirror_failed_connection()}
+        {/if}
+      </span>
+    {:else if mirrorView.kind === 'unavailable'}
+      {m.settings_mirror_unavailable()}
+    {:else if mirrorView.kind === 'ready'}
+      {m.settings_mirror_ready({ count: mirrorView.count, when: mirrorView.when })}
+    {:else}
+      {m.settings_mirror_none()}
+    {/if}
+  </p>
+  <div class="row">
+    <button
+      type="button"
+      class="button"
+      disabled={mirrorBusy ||
+        maintenance.busy ||
+        !mirror.available ||
+        connection.status !== 'connected'}
+      onclick={() => void mirror.check({ force: true })}
+    >
+      {m.settings_mirror_reload()}
+    </button>
+  </div>
 </section>
 
 <section>
