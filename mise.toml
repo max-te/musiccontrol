@@ -46,3 +46,11 @@ run = "docker compose --profile sample --profile personal logs -f"
 [tasks."fixtures:record"]
 description = "Record Kodi JSON-RPC responses from the sample library into tests/fixtures/kodi"
 run = "node scripts/record-fixtures.mjs"
+
+[tasks."icons:generate"]
+description = "Render app/addon icons"
+run = "uv run tools/icons/generate.py"
+
+[tasks.package]
+description = "Build and zip the Kodi addon"
+run = "npm run build && node scripts/package.mjs"

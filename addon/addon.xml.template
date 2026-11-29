@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="webinterface.musiccontrol" version="@VERSION@" name="MusicControl" provider-name="Max Teegen">
+  <requires>
+    <import addon="xbmc.json" version="6.0.0"/>
+  </requires>
+  <extension point="xbmc.webinterface"/>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="de_DE">Touch-freundliche Musik-Weboberfläche</summary>
+    <summary lang="en_GB">Touch-friendly music web interface</summary>
+    <description lang="de_DE">Musikbibliothek durchsuchen und Wiedergabe steuern – optimiert für iPhone und iPad.</description>
+    <description lang="en_GB">Browse the music library and control playback – optimised for iPhone and iPad.</description>
+    <platform>all</platform>
+    <assets>
+      <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>

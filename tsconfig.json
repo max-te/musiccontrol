@@ -12,14 +12,15 @@
     "allowJs": true,
     "checkJs": false,
     "resolveJsonModule": true,
-    "types": ["vite/client"]
+    "types": ["vite/client", "node"]
   },
   "include": [
     "src/**/*",
     "tests/setup.ts",
     "tests/helpers/**/*",
     "tests/unit/**/*",
-    "tests/component/**/*"
+    "tests/component/**/*",
+    "scripts/**/*.d.mts"
   ],
   "exclude": ["src/paraglide"]
 }
