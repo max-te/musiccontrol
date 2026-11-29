@@ -1,6 +1,8 @@
 <script lang="ts">
   import {
     ChevronDown,
+    Dices,
+    ListMusic,
     Pause,
     Play,
     Repeat,
@@ -19,13 +21,15 @@
   import Cover from '../ui/Cover.svelte';
   import { formatDuration } from '../ui/format';
   import IconButton from '../ui/IconButton.svelte';
+  import QueueList from '../ui/QueueList.svelte';
+  import type { QueueRow } from '../ui/queue-list';
   import Sheet from '../ui/Sheet.svelte';
   import Slider from '../ui/Slider.svelte';
   import { withErrorToast } from '../ui/toasts.svelte';
 
   let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
-  const { player, playback, artwork, connection, router } = getServices();
+  const { player, playback, artwork, connection, router, queue, queueService } = getServices();
 
   let now = $state(Date.now());
   let preview = $state<number | null>(null);
@@ -78,6 +82,34 @@
     void withErrorToast(action, m.toast_action_failed());
   }
 
+  let showQueue = $state(false);
+
+  $effect(() => {
+    if (!open) showQueue = false;
+  });
+
+  // Mirror Kodi's playlist only while the queue is on screen.
+  $effect(() => {
+    if (open && showQueue) return queue.activate();
+  });
+
+  const queueRows = $derived(
+    queue.upcoming.map((item): QueueRow => ({
+      key: item.key,
+      index: item.index,
+      title: item.title,
+      artist: item.artist,
+      coverSrc: artwork(item.artwork),
+      placeholder: placeholderFor(item.album || item.title),
+    })),
+  );
+
+  function moveInQueue(from: number, to: number) {
+    const trackId = queue.items[from]?.trackId ?? null;
+    queue.applyMove(from, to);
+    act(() => queueService.move(from, to, trackId));
+  }
+
   function openAlbum() {
     const albumId = player.item?.albumId;
     if (!albumId) return;
@@ -87,19 +119,58 @@
 </script>
 
 <Sheet {open} label={m.now_playing()} {onclose}>
-  <div class="now-playing">
+  <div class="now-playing" class:with-queue={showQueue}>
     <div class="top">
       <IconButton label={m.close()} onclick={onclose}><ChevronDown /></IconButton>
+      {#if player.item}
+        <IconButton
+          label={m.queue_title()}
+          pressed={showQueue}
+          onclick={() => (showQueue = !showQueue)}
+        >
+          <ListMusic />
+        </IconButton>
+      {/if}
     </div>
 
     {#if player.item}
-      <div class="art">
-        <Cover
-          src={artwork(player.item.artwork)}
-          placeholder={placeholderFor(player.item.album || player.item.title)}
-          size="hero"
-        />
-      </div>
+      {#if showQueue}
+        <div class="queue">
+          {#if queue.status === 'error'}
+            <div class="queue-message">
+              <p>{m.queue_load_error()}</p>
+              <button
+                type="button"
+                class="button primary"
+                onclick={() => void queue.reload().catch(() => {})}
+              >
+                {m.retry()}
+              </button>
+            </div>
+          {:else if queue.status === 'loading' && queueRows.length === 0}
+            <p class="queue-message">{m.loading()}</p>
+          {:else}
+            <QueueList
+              rows={queueRows}
+              {disabled}
+              onjump={(index) => act(() => queueService.jumpTo(index))}
+              onremove={(index) => act(() => queueService.remove(index))}
+              onmove={moveInQueue}
+            />
+            {#if queueRows.length <= 1}
+              <p class="queue-message">{m.queue_no_more()}</p>
+            {/if}
+          {/if}
+        </div>
+      {:else}
+        <div class="art">
+          <Cover
+            src={artwork(player.item.artwork)}
+            placeholder={placeholderFor(player.item.album || player.item.title)}
+            size="hero"
+          />
+        </div>
+      {/if}
 
       <div class="info">
         <h2>{player.item.title}</h2>
@@ -110,6 +181,22 @@
           <p class="album">{player.item.album}</p>
         {/if}
       </div>
+
+      {#if player.partyMode}
+        <div class="party">
+          <Dices size={20} aria-hidden="true" />
+          <span>{m.party_active()}</span>
+          <button
+            type="button"
+            class="button"
+            aria-label={m.party_stop_label()}
+            {disabled}
+            onclick={() => act(() => queueService.stopPartyMode())}
+          >
+            {m.party_stop()}
+          </button>
+        </div>
+      {/if}
 
       <div class="seek">
         <Slider
@@ -212,10 +299,37 @@
     padding: 0 var(--space-5) var(--space-5);
   }
   .top {
+    display: flex;
+    justify-content: space-between;
     position: relative;
     z-index: 1;
     margin-top: -32px;
     margin-left: calc(var(--space-3) * -1);
+  }
+  .now-playing.with-queue {
+    /* Bound the column to the sheet so the queue scrolls inside it, controls stay visible. */
+    min-height: 0;
+  }
+  .queue {
+    flex: 1 1 0;
+    min-height: 12rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0 calc(var(--space-3) * -1);
+  }
+  .queue-message {
+    margin: var(--space-4) 0;
+    color: var(--color-text-muted);
+    text-align: center;
+  }
+  .party {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-accent);
+  }
+  .party .button {
+    margin-left: auto;
   }
   .art {
     display: grid;

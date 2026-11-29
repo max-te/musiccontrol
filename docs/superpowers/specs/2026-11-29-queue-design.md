@@ -41,7 +41,7 @@ current one, and have no "just play something" button.
 
 ### 3.1 Now Playing: queue toggle
 
-- A queue button (list icon, `aria-pressed`) sits in the controls row next to shuffle/repeat.
+- A queue button (list icon, `aria-pressed`) sits at the right end of the sheet's top row (opposite the close button); the transport row has no room for a sixth button on small phones.
 - When on, the hero cover area is replaced by the queue list; the title/artist, seek bar and transport
   controls stay. Toggling off brings the cover back. The toggle resets to "cover" when the sheet closes.
 - While party mode is active, Now Playing shows a "Zufallsmix" label with an "End" button.
