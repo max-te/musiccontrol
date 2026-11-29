@@ -20,6 +20,7 @@
 
 <div class="cover {size}" style:--hue={placeholder.hue}>
   {#if src && !failed}
+    <!-- draggable="false" and -webkit-user-drag: none stop native image drag from hijacking sheet drag gestures (and crashing WebKit); keep both. -->
     <img
       {src}
       {alt}
@@ -60,6 +61,7 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    /* see draggable="false" above: native image drag hijacks sheet drags and crashes WebKit */
     -webkit-user-drag: none;
   }
   .initials {
