@@ -15,6 +15,7 @@ export class PlaybackService {
   readonly #api: KodiApi;
   readonly #activePlayerId: () => number | null;
   readonly #volumeMode: VolumeMode;
+  #queue: Promise<unknown> = Promise.resolve();
 
   constructor(
     api: KodiApi,
@@ -25,7 +26,18 @@ export class PlaybackService {
     this.#volumeMode = options.volumeMode ?? DEFAULT_VOLUME_MODE;
   }
 
-  async playTracks(
+  /** Overlapping calls (a double tap) run one after another, so the last call's tracks win. */
+  playTracks(
+    tracks: readonly Track[],
+    startIndex = 0,
+    options: { shuffled?: boolean } = {},
+  ): Promise<void> {
+    const run = this.#queue.then(() => this.#playTracks(tracks, startIndex, options));
+    this.#queue = run.catch(() => {});
+    return run;
+  }
+
+  async #playTracks(
     tracks: readonly Track[],
     startIndex = 0,
     options: { shuffled?: boolean } = {},

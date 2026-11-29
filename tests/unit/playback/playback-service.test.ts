@@ -163,3 +163,40 @@ describe('PlaybackService volume', () => {
     ]);
   });
 });
+
+describe('PlaybackService.playTracks concurrency', () => {
+  it('serializes overlapping calls so the last call wins', async () => {
+    const { rpc, service } = setup();
+    for (const method of ['Playlist.Clear', 'Playlist.Add', 'Player.Open']) {
+      rpc.respond(method, () => new Promise((resolve) => setTimeout(() => resolve('OK'), 5)));
+    }
+    const first = service.playTracks([track(1), track(2)], 0);
+    const second = service.playTracks([track(3), track(4)], 1);
+    await Promise.all([first, second]);
+    expect(rpc.calls).toEqual([
+      { method: 'Playlist.Clear', params: { playlistid: 0 } },
+      { method: 'Playlist.Add', params: { playlistid: 0, item: [{ songid: 1 }, { songid: 2 }] } },
+      { method: 'Player.Open', params: { item: { playlistid: 0, position: 0 } } },
+      { method: 'Playlist.Clear', params: { playlistid: 0 } },
+      { method: 'Playlist.Add', params: { playlistid: 0, item: [{ songid: 3 }, { songid: 4 }] } },
+      { method: 'Player.Open', params: { item: { playlistid: 0, position: 1 } } },
+    ]);
+  });
+
+  it('keeps the chain alive after a failed call', async () => {
+    const { rpc, service } = setup();
+    let failNext = true;
+    rpc.respond('Playlist.Clear', () => {
+      if (failNext) {
+        failNext = false;
+        throw new Error('boom');
+      }
+      return 'OK';
+    });
+    const first = service.playTracks([track(1)]);
+    const second = service.playTracks([track(2)]);
+    await expect(first).rejects.toThrow('boom');
+    await expect(second).resolves.toBeUndefined();
+    expect(rpc.methods().slice(-3)).toEqual(['Playlist.Clear', 'Playlist.Add', 'Player.Open']);
+  });
+});
