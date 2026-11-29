@@ -7,6 +7,8 @@ import { positionAt, type PositionClock } from './position';
 export const RESYNC_INTERVAL_MS = 15_000;
 const MAX_RESYNC_PASSES = 3;
 export const POLL_INTERVAL_MS = 2_000;
+/** Kodi stops and restarts the player on a jump; wait this long before showing nothing playing. */
+export const STOP_GRACE_MS = 1_000;
 
 const IDLE_CLOCK: PositionClock = { base: 0, at: 0, playing: false, duration: 0 };
 
@@ -28,6 +30,7 @@ export class PlayerStore {
   #warned = false;
   #stopStart: (() => void) | null = null;
   #pollTimer: ReturnType<typeof setInterval> | undefined;
+  #stopGrace: ReturnType<typeof setTimeout> | undefined;
 
   constructor(api: KodiApi) {
     this.#api = api;
@@ -45,7 +48,7 @@ export class PlayerStore {
       api.on('Player.OnPause', (data) => this.#onPause(data.player.playerid)),
       api.on('Player.OnStop', () => {
         this.#epoch++;
-        this.#clear();
+        this.#clearAfterGrace(true);
       }),
       api.on('Player.OnSeek', (data) => {
         this.#epoch++;
@@ -69,6 +72,7 @@ export class PlayerStore {
       this.#stopStart = null;
       for (const off of unsubscribe) off();
       clearInterval(interval);
+      this.#cancelStopGrace();
       this.setPolling(false);
     };
     return this.#stopStart;
@@ -117,7 +121,8 @@ export class PlayerStore {
       }
       this.volume = app.volume;
       this.muted = app.muted;
-      this.#clear();
+      // Kodi answers Player.GoTo before its stop/start, so a resync may land in that gap.
+      this.#clearAfterGrace(false);
       return;
     }
     const at = Date.now();
@@ -130,6 +135,7 @@ export class PlayerStore {
       return;
     }
     const playing = properties.speed !== 0;
+    this.#cancelStopGrace();
     this.volume = app.volume;
     this.muted = app.muted;
     this.playerId = audio.playerid;
@@ -147,6 +153,8 @@ export class PlayerStore {
   }
 
   #onPlaying(playerid: number, speed: number): void {
+    // The grace timer stays: Kodi may report no active player until OnAVStart, and only a
+    // resync that finds the player cancels it.
     this.#epoch++;
     const now = Date.now();
     this.playerId = playerid;
@@ -167,6 +175,26 @@ export class PlayerStore {
     this.playing = false;
     this.clock = { ...this.clock, base: positionAt(this.clock, now), at: now, playing: false };
     this.#background();
+  }
+
+  /** Clears unless a player turns up within STOP_GRACE_MS; `restart` resets a pending timer. */
+  #clearAfterGrace(restart: boolean): void {
+    if (this.item === null) {
+      this.#cancelStopGrace();
+      this.#clear();
+      return;
+    }
+    if (this.#stopGrace !== undefined && !restart) return;
+    clearTimeout(this.#stopGrace);
+    this.#stopGrace = setTimeout(() => {
+      this.#stopGrace = undefined;
+      this.#clear();
+    }, STOP_GRACE_MS);
+  }
+
+  #cancelStopGrace(): void {
+    clearTimeout(this.#stopGrace);
+    this.#stopGrace = undefined;
   }
 
   #clear(): void {

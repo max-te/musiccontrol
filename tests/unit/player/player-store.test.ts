@@ -4,6 +4,7 @@ import {
   PlayerStore,
   POLL_INTERVAL_MS,
   RESYNC_INTERVAL_MS,
+  STOP_GRACE_MS,
 } from '../../../src/lib/player/player-store.svelte';
 import { positionAt } from '../../../src/lib/player/position';
 import { FakeRpc } from '../../helpers/fake-rpc';
@@ -82,6 +83,7 @@ describe('PlayerStore', () => {
     await store.resync();
     kodiIdle(rpc);
     await store.resync();
+    await vi.advanceTimersByTimeAsync(STOP_GRACE_MS);
     expect(store.item).toBeNull();
     expect(store.playerId).toBeNull();
     expect(store.playing).toBe(false);
@@ -128,12 +130,79 @@ describe('PlayerStore', () => {
     expect(store.item?.title).toBe('Dancing Queen');
   });
 
-  it('OnStop clears the item', async () => {
+  it('OnStop clears the item once the grace period has passed', async () => {
     kodiPlaying(rpc);
     await store.resync();
     rpc.emit('Player.OnStop', { end: true, item: { id: 42, type: 'song' } });
+    await vi.advanceTimersByTimeAsync(STOP_GRACE_MS - 1);
+    expect(store.item?.title).toBe('Dancing Queen');
+    await vi.advanceTimersByTimeAsync(1);
     expect(store.item).toBeNull();
     expect(store.playing).toBe(false);
+  });
+
+  it('a play right after OnStop (a jump) never shows nothing playing', async () => {
+    kodiPlaying(rpc);
+    await store.resync();
+    rpc.emit('Player.OnStop', { end: false, item: { id: 42, type: 'song' } });
+    kodiIdle(rpc);
+    await vi.advanceTimersByTimeAsync(STOP_GRACE_MS / 2);
+    expect(store.item?.title).toBe('Dancing Queen');
+    kodiPlaying(rpc);
+    rpc.emit('Player.OnPlay', {
+      item: { id: 43, type: 'song' },
+      player: { playerid: 0, speed: 1 },
+    });
+    await vi.advanceTimersByTimeAsync(STOP_GRACE_MS);
+    expect(store.item?.title).toBe('Dancing Queen');
+    expect(store.playing).toBe(true);
+  });
+
+  it('keeps the item when Kodi reports no player between OnPlay and OnAVStart', async () => {
+    kodiPlaying(rpc);
+    await store.resync();
+    rpc.emit('Player.OnStop', { end: false, item: { id: 42, type: 'song' } });
+    kodiIdle(rpc);
+    rpc.emit('Player.OnPlay', {
+      item: { id: 43, type: 'song' },
+      player: { playerid: 0, speed: 1 },
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.item?.title).toBe('Dancing Queen');
+    kodiPlaying(rpc);
+    rpc.emit('Player.OnAVStart', {
+      item: { id: 43, type: 'song' },
+      player: { playerid: 0, speed: 1 },
+    });
+    await vi.advanceTimersByTimeAsync(STOP_GRACE_MS);
+    expect(store.item?.title).toBe('Dancing Queen');
+  });
+
+  it('a resync answered before OnStop (Kodi replies to GoTo first) keeps the item', async () => {
+    kodiPlaying(rpc);
+    await store.resync();
+    kodiIdle(rpc);
+    await store.resync();
+    expect(store.item?.title).toBe('Dancing Queen');
+    rpc.emit('Player.OnStop', { end: false, item: { id: 42, type: 'song' } });
+    kodiPlaying(rpc);
+    rpc.emit('Player.OnPlay', {
+      item: { id: 43, type: 'song' },
+      player: { playerid: 0, speed: 1 },
+    });
+    await vi.advanceTimersByTimeAsync(STOP_GRACE_MS * 2);
+    expect(store.item?.title).toBe('Dancing Queen');
+  });
+
+  it('a resync that lands in the stop gap leaves the clear to the grace timer', async () => {
+    kodiPlaying(rpc);
+    await store.resync();
+    rpc.emit('Player.OnStop', { end: false, item: { id: 42, type: 'song' } });
+    kodiIdle(rpc);
+    await store.resync();
+    expect(store.item?.title).toBe('Dancing Queen');
+    await vi.advanceTimersByTimeAsync(STOP_GRACE_MS);
+    expect(store.item).toBeNull();
   });
 
   it('OnPropertyChanged updates shuffle and repeat', () => {
@@ -150,6 +219,7 @@ describe('PlayerStore', () => {
 
     kodiIdle(rpc);
     await store.resync();
+    await vi.advanceTimersByTimeAsync(STOP_GRACE_MS);
     expect(store.partyMode).toBe(false);
   });
 
@@ -226,6 +296,7 @@ describe('PlayerStore', () => {
       kodiIdle(rpc);
       stale.resolve();
       await done;
+      await vi.advanceTimersByTimeAsync(STOP_GRACE_MS);
       expect(store.item).toBeNull();
       expect(store.playing).toBe(false);
     });

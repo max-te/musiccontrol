@@ -115,6 +115,10 @@ extracted into a small `CommandQueue` (`src/lib/playback/command-queue.ts`, `run
   `Player.OnPropertyChanged` updates it when present. It does not depend on the queue view being open
   (Albums bar, idle bar and Now Playing need it). `QueueService` does not use a `PlayerStore.position`;
   it reads a fresh `position` from Kodi for each command.
+- "Nothing playing" is debounced by `STOP_GRACE_MS` (1 s). A jump makes Kodi stop and restart the
+  player, and Kodi answers `Player.GoTo` before that, so a resync can see no player for a moment. An
+  `OnStop` or a resync that finds no player clears the item only if no resync finds a player within the
+  grace period.
 
 ### 4.4 `QueueStore` (`src/lib/queue/queue-store.svelte.ts`)
 

@@ -86,8 +86,8 @@
   let showQueue = $state(false);
 
   $effect(() => {
-    // Not on !player.item: jumping within the queue makes Kodi stop and restart, briefly clearing it.
-    if (!open) showQueue = false;
+    // PlayerStore debounces Kodi's stop/start on a jump, so no item means playback really ended.
+    if (!open || !player.item) showQueue = false;
   });
 
   // Mirror Kodi's playlist only while the queue is on screen.
