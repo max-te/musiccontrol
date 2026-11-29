@@ -1,4 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { rpc } from '../../scripts/kodi-rpc.mjs';
+
+// Leave Kodi idle so the next test/project never inherits playback.
+test.afterEach(async () => {
+  const players = (await rpc('Player.GetActivePlayers')) as { playerid: number }[];
+  for (const player of players) await rpc('Player.Stop', { playerid: player.playerid });
+});
 
 test('play a track from a multi-disc album and control it in Now Playing', async ({ page }) => {
   await page.goto('/');
