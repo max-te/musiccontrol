@@ -5,42 +5,29 @@
   import { placeholderFor } from '../lib/artwork/artwork';
   import { m, trackCount } from '../lib/i18n';
   import type { AlbumId } from '../lib/library/ids';
-  import type { AlbumDetail } from '../lib/library/types';
   import Cover from '../ui/Cover.svelte';
   import { formatDuration } from '../ui/format';
   import IconButton from '../ui/IconButton.svelte';
   import TrackRow from '../ui/TrackRow.svelte';
   import { withErrorToast } from '../ui/toasts.svelte';
   import { groupByDisc, randomStartIndex, trackArtistLabel } from './album-view';
+  import { DetailResource } from './detail-resource.svelte';
 
   let { id }: { id: AlbumId } = $props();
 
   const { library, playback, player, artwork, connection, router } = getServices();
 
-  let album = $state<AlbumDetail | null>(null);
-  let error = $state<Error | null>(null);
-  let loading = $state(false);
+  const detail = new DetailResource(() => library.getAlbum(id));
+  const album = $derived(detail.value);
   const canControl = $derived(connection.status === 'connected');
-
-  async function load() {
-    loading = true;
-    error = null;
-    try {
-      album = await library.getAlbum(id);
-    } catch (cause) {
-      error = cause instanceof Error ? cause : new Error(String(cause));
-    } finally {
-      loading = false;
-    }
-  }
 
   $effect(() => {
     // A reconnect gives a failed load another chance.
-    if (connection.status === 'connected') untrack(() => (error = null));
+    if (connection.status === 'connected') untrack(() => detail.clearError());
   });
 
   $effect(() => {
-    if (connection.status === 'connected' && !album && !loading && !error) void load();
+    if (connection.status === 'connected' && detail.needsLoad) void detail.load();
   });
 
   function play(index: number, shuffled = false) {
@@ -62,12 +49,14 @@
   <IconButton label={m.back()} onclick={back}><ChevronLeft /></IconButton>
 </div>
 
-{#if error}
+{#if detail.error}
   <div class="message">
     <p>{m.album_load_error()}</p>
-    <button type="button" class="button primary" onclick={() => void load()}>{m.retry()}</button>
+    <button type="button" class="button primary" onclick={() => void detail.load()}>
+      {m.retry()}
+    </button>
   </div>
-{:else if loading && !album}
+{:else if detail.loading && !album}
   <p class="loading">{m.loading()}</p>
 {:else if album}
   <header>
