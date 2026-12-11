@@ -8,6 +8,7 @@ import type {
   AlbumDetail,
   AlbumSummary,
   ArtistDetail,
+  ArtistRef,
   ArtistSummary,
   GenreSummary,
   Track,
@@ -41,8 +42,24 @@ export function mapTrack(song: KodiSong): Track {
   };
 }
 
+/** Pairs Kodi's parallel id and name lists; an id without a name is dropped. */
+export function mapArtistRefs(
+  ids: readonly number[] = [],
+  names: readonly string[] = [],
+): ArtistRef[] {
+  return ids.flatMap((id, index) => {
+    const name = names[index];
+    return name ? [{ id: kodiArtistId(id), name }] : [];
+  });
+}
+
 export function mapAlbumDetail(album: KodiAlbum, songs: readonly KodiSong[]): AlbumDetail {
-  return toAlbumDetail(mapAlbumSummary(album), album.compilation, songs.map(mapTrack));
+  return toAlbumDetail(
+    mapAlbumSummary(album),
+    album.compilation,
+    mapArtistRefs(album.artistid, album.artist),
+    songs.map(mapTrack),
+  );
 }
 
 export function mapArtistSummary(artist: KodiArtist): ArtistSummary {

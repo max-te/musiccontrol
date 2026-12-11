@@ -28,6 +28,8 @@ export type KodiAlbum = {
   compilation: boolean;
   /** Album artist ids (not song artists); only present when requested. */
   artistid?: number[];
+  /** Album artist names, parallel to artistid; only present when requested. */
+  artist?: string[];
 };
 
 export type KodiArtist = {
@@ -77,6 +79,8 @@ export type KodiPlayerItem = {
   title?: string;
   displayartist?: string;
   artist?: string[];
+  /** Song artist ids, parallel to artist; absent for items outside the library. */
+  artistid?: number[];
   album?: string;
   albumid?: number;
   duration?: number;

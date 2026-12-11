@@ -67,6 +67,7 @@ const PLAYER_ITEM_PROPERTIES = [
   'title',
   'displayartist',
   'artist',
+  'artistid',
   'album',
   'albumid',
   'duration',
@@ -147,7 +148,7 @@ export class KodiApi {
       'AudioLibrary.GetAlbumDetails',
       {
         albumid,
-        properties: ALBUM_PROPERTIES,
+        properties: [...ALBUM_PROPERTIES, 'artist'],
       },
     );
     return result.albumdetails;

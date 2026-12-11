@@ -37,6 +37,28 @@ test('artist page separates own albums from songs on samplers', async ({ page })
   await expect(page.getByRole('main').getByRole('button', { name: /Fernando/ })).toBeVisible();
 });
 
+test('album and Now Playing link to the artist page', async ({ page }) => {
+  const artistHeading = page.getByRole('heading', { level: 1, name: /^abba$/i });
+
+  await page.goto('/');
+  await page.getByRole('link', { name: /Arrival/ }).click();
+  await page.getByRole('main').getByRole('button', { name: 'ABBA', exact: true }).click();
+  await expect(artistHeading).toBeVisible();
+
+  // On a sampler, Now Playing links the song artist, not "Various Artists".
+  await page.goto('/#/search?q=fern');
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /Fernando/ })
+    .click();
+  const mini = page.getByRole('region', { name: 'Läuft gerade' });
+  await mini.getByRole('button', { name: /Fernando/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Läuft gerade' });
+  await sheet.getByRole('button', { name: 'ABBA', exact: true }).click();
+  await expect(sheet).toBeHidden();
+  await expect(artistHeading).toBeVisible();
+});
+
 test('genre tile opens the albums of that genre', async ({ page }) => {
   await page.goto('/#/search');
   await page.getByRole('link', { name: 'Liedermacher', exact: true }).click();

@@ -4,6 +4,7 @@ import {
   mapAlbumDetail,
   mapAlbumSummary,
   mapArtistDetail,
+  mapArtistRefs,
   mapArtistSummary,
   mapGenre,
   mapTrack,
@@ -95,6 +96,22 @@ describe('mappers', () => {
     expect(detail.discCount).toBe(2);
     expect(detail.totalDuration).toBe(180);
     expect(detail.isCompilation).toBe(false);
+  });
+
+  it('pairs album artist ids with their names', () => {
+    const detail = mapAlbumDetail(
+      { ...album, artistid: [3, 4], artist: ['Testband', 'Gastband'] },
+      [],
+    );
+    expect(detail.albumArtists).toEqual([
+      { id: 'k:3', name: 'Testband' },
+      { id: 'k:4', name: 'Gastband' },
+    ]);
+  });
+
+  it('drops an artist id without a name', () => {
+    expect(mapArtistRefs([3, 4], ['Testband'])).toEqual([{ id: 'k:3', name: 'Testband' }]);
+    expect(mapArtistRefs(undefined, undefined)).toEqual([]);
   });
 
   it('reports discCount 1 for an album without songs', () => {

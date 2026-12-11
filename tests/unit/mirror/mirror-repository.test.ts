@@ -30,6 +30,7 @@ describe('MirrorRepository', () => {
     expect(album.discCount).toBe(2);
     expect(album.totalDuration).toBe(360);
     expect(album.isCompilation).toBe(false);
+    expect(album.albumArtists).toEqual([{ id: 'k:6', name: 'Testband' }]);
   });
 
   it('rejects an unknown album', async () => {

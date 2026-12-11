@@ -5,6 +5,7 @@
   import { placeholderFor } from '../lib/artwork/artwork';
   import { m, trackCount } from '../lib/i18n';
   import type { AlbumId } from '../lib/library/ids';
+  import ArtistLink from '../ui/ArtistLink.svelte';
   import Cover from '../ui/Cover.svelte';
   import { formatDuration } from '../ui/format';
   import IconButton from '../ui/IconButton.svelte';
@@ -69,7 +70,12 @@
       size="hero"
     />
     <h1>{album.title}</h1>
-    <p class="artist">{album.displayArtist}</p>
+    <ArtistLink
+      class="artist"
+      label={album.displayArtist}
+      artists={album.albumArtists}
+      onselect={(artist) => router.navigate({ name: 'artist', id: artist.id })}
+    />
     <p class="meta">
       {[album.year, trackCount(album.tracks.length), formatDuration(album.totalDuration)]
         .filter(Boolean)
@@ -139,7 +145,7 @@
     margin: var(--space-4) 0 0;
     font-size: var(--text-xl);
   }
-  .artist {
+  header :global(.artist) {
     margin: 0;
     color: var(--color-accent);
     font-size: var(--text-l);
