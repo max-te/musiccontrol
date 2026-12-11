@@ -14,7 +14,7 @@
   import { formFromOverrides, overridesFromForm } from './settings-form';
 
   const services = getServices();
-  const { connection, maintenance, mirror } = services;
+  const { connection, maintenance, mirror, mediaSession } = services;
   const mirrorView = $derived(mirrorStatusView(mirror, getLocale()));
   const mirrorBusy = $derived(mirror.status === 'checking' || mirror.status === 'syncing');
 
@@ -216,6 +216,23 @@
 </section>
 
 <section>
+  <h2>{m.settings_media_keys()}</h2>
+  {#if mediaSession.available}
+    <label class="toggle">
+      <input
+        type="checkbox"
+        checked={mediaSession.enabled}
+        onchange={(event) => mediaSession.setEnabled(event.currentTarget.checked)}
+      />
+      {m.settings_media_keys_toggle()}
+    </label>
+    <p class="hint">{m.settings_media_keys_hint()}</p>
+  {:else}
+    <p class="hint">{m.settings_media_keys_unavailable()}</p>
+  {/if}
+</section>
+
+<section>
   <h2>{m.settings_language()}</h2>
   <select
     aria-label={m.settings_language()}
@@ -283,6 +300,21 @@
     border-radius: var(--radius-m);
     background: var(--color-surface-2);
     font-size: 1rem; /* ≥16px prevents iOS zoom on focus */
+  }
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--touch);
+  }
+  .toggle input {
+    flex: none;
+    width: 22px;
+    min-width: 22px;
+    height: 22px;
+    min-height: 0;
+    padding: 0;
+    accent-color: var(--color-accent);
   }
   input[aria-invalid='true'] {
     border-color: var(--color-danger);

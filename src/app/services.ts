@@ -16,6 +16,7 @@ import { LibraryMaintenanceStore } from '../lib/library/maintenance.svelte';
 import { SEARCH_DELAY_MS, SearchStore } from '../lib/library/search-store.svelte';
 import type { AlbumSummary, ArtistSummary, GenreSummary } from '../lib/library/types';
 import { FallbackRepository, settleWithin } from '../lib/mirror/fallback-repository.svelte';
+import { MediaSessionBridge } from '../lib/media-session/media-session.svelte';
 import { MirrorRepository } from '../lib/mirror/mirror-repository';
 import { MirrorSync } from '../lib/mirror/mirror-sync.svelte';
 import { IndexedDbMirrorStore } from '../lib/mirror/store';
@@ -38,6 +39,7 @@ export interface Services {
   search: SearchStore;
   playback: PlaybackService;
   player: PlayerStore;
+  mediaSession: MediaSessionBridge;
   queue: QueueStore;
   queueService: QueueService;
   maintenance: LibraryMaintenanceStore;
@@ -108,10 +110,18 @@ export function createServices(win: Window = window): Services {
     },
   });
   const router = new Router(win);
+  const artwork = (ref: ArtworkRef | undefined) =>
+    ref ? artworkUrl(ref, endpoints.httpBase) : undefined;
+  const mediaSession = new MediaSessionBridge(win, {
+    player,
+    playback,
+    artwork: (item) => artwork(item.artwork),
+  });
 
   const stops = [
     startScrollMemory(win),
     player.start(),
+    mediaSession.start(),
     maintenance.start(),
     maintenance.onJobFinished(() => {
       void mirror.check();
@@ -160,13 +170,14 @@ export function createServices(win: Window = window): Services {
     search,
     playback,
     player,
+    mediaSession,
     queue,
     queueService,
     maintenance,
     router,
     endpoints,
     overrides,
-    artwork: (ref) => (ref ? artworkUrl(ref, endpoints.httpBase) : undefined),
+    artwork,
     saveOverrides: (next) => {
       saveOverrides(win.localStorage, next);
       win.location.reload();
