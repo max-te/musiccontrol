@@ -23,4 +23,21 @@ describe('mapNowPlaying', () => {
     });
     expect(item.albumId).toBeNull();
   });
+
+  it('links the song artists', () => {
+    const item = mapNowPlaying({
+      id: 1,
+      type: 'song',
+      label: 'Waterloo',
+      displayartist: 'ABBA',
+      artist: ['ABBA'],
+      artistid: [4],
+    });
+    expect(item.artists).toEqual([{ id: 'k:4', name: 'ABBA' }]);
+  });
+
+  it('links no artist for an item outside the library', () => {
+    const item = mapNowPlaying({ type: 'unknown', label: 'Radio Stream', artist: ['Sender'] });
+    expect(item.artists).toEqual([]);
+  });
 });

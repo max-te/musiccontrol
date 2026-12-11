@@ -23,8 +23,12 @@ export type Track = {
   artwork?: ArtworkRef;
 };
 
+/** Enough of an artist to name it and link to its page. */
+export type ArtistRef = { id: ArtistId; name: string };
+
 export type AlbumDetail = AlbumSummary & {
   isCompilation: boolean;
+  albumArtists: ArtistRef[];
   tracks: Track[];
   totalDuration: number;
   discCount: number;

@@ -17,8 +17,10 @@
   import { getServices } from '../app/context';
   import { placeholderFor } from '../lib/artwork/artwork';
   import { m } from '../lib/i18n';
+  import type { ArtistRef } from '../lib/library/types';
   import { positionAt } from '../lib/player/position';
   import { queueView } from './queue-view';
+  import ArtistLink from '../ui/ArtistLink.svelte';
   import Cover from '../ui/Cover.svelte';
   import { formatDuration } from '../ui/format';
   import IconButton from '../ui/IconButton.svelte';
@@ -120,6 +122,11 @@
     onclose();
     router.navigate({ name: 'album', id: albumId });
   }
+
+  function openArtist(artist: ArtistRef) {
+    onclose();
+    router.navigate({ name: 'artist', id: artist.id });
+  }
 </script>
 
 <Sheet {open} label={m.now_playing()} {onclose}>
@@ -178,7 +185,12 @@
 
       <div class="info">
         <h2>{player.item.title}</h2>
-        <p class="artist">{player.item.artist}</p>
+        <ArtistLink
+          class="artist"
+          label={player.item.artist}
+          artists={player.item.artists}
+          onselect={openArtist}
+        />
         {#if player.item.albumId}
           <button type="button" class="album" onclick={openAlbum}>{player.item.album}</button>
         {:else if player.item.album}
@@ -349,7 +361,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .artist,
+  .info :global(.artist),
   .album {
     margin: 2px 0 0;
     overflow: hidden;
@@ -357,6 +369,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .info :global(button.artist),
   button.album {
     display: block;
     max-width: 100%;

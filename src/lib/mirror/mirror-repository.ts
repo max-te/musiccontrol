@@ -74,7 +74,16 @@ export class MirrorRepository implements LibraryRepository {
   async getAlbum(id: AlbumId): Promise<AlbumDetail> {
     const album = this.#albumById.get(id);
     if (!album) throw new AlbumNotFoundError(id);
-    return toAlbumDetail(album, album.isCompilation, this.#songsByAlbum.get(id) ?? []);
+    const albumArtists = album.artistIds.flatMap((artistId) => {
+      const artist = this.#artistById.get(artistId);
+      return artist ? [{ id: artist.id, name: artist.name }] : [];
+    });
+    return toAlbumDetail(
+      album,
+      album.isCompilation,
+      albumArtists,
+      this.#songsByAlbum.get(id) ?? [],
+    );
   }
 
   async getArtists(): Promise<ArtistSummary[]> {

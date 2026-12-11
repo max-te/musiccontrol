@@ -148,6 +148,7 @@ describe('KodiApi responses', () => {
           'title',
           'displayartist',
           'artist',
+          'artistid',
           'album',
           'albumid',
           'duration',
