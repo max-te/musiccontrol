@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { KodiApi } from '../../src/lib/kodi/api/api';
 import type { RpcCaller } from '../../src/lib/kodi/rpc/types';
 import { KodiLiveRepository } from '../../src/lib/library/kodi-live-repository';

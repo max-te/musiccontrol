@@ -22,7 +22,7 @@ function collect(dir, files) {
 const files = collect('dist', {});
 for (const required of ['addon.xml', 'index.html', 'icon.png', 'playlists.py']) {
   if (!files[`${ADDON_ID}/${required}`]) {
-    throw new Error(`dist/${required} missing. Run "npm run build" first.`);
+    throw new Error(`dist/${required} missing. Run "pnpm run build" first.`);
   }
 }
 const zipName = `${ADDON_ID}-${version}.zip`;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import abbaFixture from '../../fixtures/kodi/artist-abba.json';
 import albumsFixture from '../../fixtures/kodi/albums.json';
 import artistsFixture from '../../fixtures/kodi/artists.json';

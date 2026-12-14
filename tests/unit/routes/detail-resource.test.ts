@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { DetailResource } from '../../../src/routes/detail-resource.svelte';
 
 describe('DetailResource', () => {

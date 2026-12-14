@@ -1,5 +1,5 @@
 import { fireEvent, screen } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import BackButton from '../../src/routes/BackButton.svelte';
 import { renderWithServices, stubServices } from '../helpers/stub-services';
 

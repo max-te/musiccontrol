@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { startScrollMemory } from '../../../src/lib/router/scroll-memory';
 import { ENTRY_CHANGE_EVENT } from '../../../src/lib/router/router.svelte';
 

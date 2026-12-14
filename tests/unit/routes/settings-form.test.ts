@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { formFromOverrides, overridesFromForm } from '../../../src/routes/settings-form';
 
 describe('settings form', () => {

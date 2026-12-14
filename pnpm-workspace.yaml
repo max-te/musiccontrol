@@ -1,0 +1,17 @@
+overrides:
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.2000
+
+# Supply-chain policy, see https://pnpm.io/supply-chain-security.
+# Defaults are repeated here so a global pnpm config cannot weaken them.
+strictDepBuilds: true
+blockExoticSubdeps: true
+minimumReleaseAge: 4320 # three days, in minutes
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  # Published without provenance in Dec 2024.
+  - chokidar@4.0.3
+
+allowBuilds:
+  # The package ships a prebuilt fsevents.node. Its install script
+  # runs node-gyp without sources and would fail on macOS.
+  fsevents: false

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { JsonRpcClient } from '../../../../src/lib/kodi/rpc/client';
 import { KodiRpcError, RpcTimeoutError, TransportError } from '../../../../src/lib/kodi/rpc/errors';
 import { FakeTransport } from '../../../helpers/fake-transport';

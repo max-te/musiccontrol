@@ -1,6 +1,6 @@
 import { render } from '@testing-library/svelte';
 import type { Component } from 'svelte';
-import { vi } from 'vitest';
+import { vi } from 'vite-plus/test';
 import type { Services } from '../../src/app/services';
 import { CachedList } from '../../src/lib/library/cached-list.svelte';
 import { RecentPlaylists } from '../../src/lib/playlists/recent-playlists.svelte';

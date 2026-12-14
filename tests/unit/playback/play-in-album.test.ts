@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { playInAlbum } from '../../../src/lib/playback/play-in-album';
 import { AlbumNotFoundError } from '../../../src/lib/library/repository';
 import type { AlbumDetail, Track } from '../../../src/lib/library/types';

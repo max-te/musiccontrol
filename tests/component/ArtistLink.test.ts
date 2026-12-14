@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import type { ArtistId } from '../../src/lib/library/ids';
 import type { ArtistRef } from '../../src/lib/library/types';
 import ArtistLink from '../../src/ui/ArtistLink.svelte';

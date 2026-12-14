@@ -1,5 +1,5 @@
 import { fireEvent, render } from '@testing-library/svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import AlphabetScrubber from '../../src/ui/AlphabetScrubber.svelte';
 
 const letters = ['#', 'A', 'B', 'D', 'Z'];

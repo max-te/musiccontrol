@@ -1,5 +1,5 @@
 import { IDBFactory } from 'fake-indexeddb';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { IndexedDbMirrorStore } from '../../../src/lib/mirror/store';
 import { SCHEMA_VERSION, type MirrorData, type MirrorSong } from '../../../src/lib/mirror/types';
 import { sampleRecords } from '../../helpers/mirror-records';

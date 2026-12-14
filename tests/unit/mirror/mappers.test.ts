@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import type { KodiAlbum } from '../../../src/lib/kodi/api/types';
 import { kodiGenreId } from '../../../src/lib/library/ids';
 import { mapMirrorAlbum, mapMirrorSong } from '../../../src/lib/mirror/mappers';

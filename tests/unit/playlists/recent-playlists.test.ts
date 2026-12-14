@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { RecentPlaylists, splitRecent } from '../../../src/lib/playlists/recent-playlists.svelte';
 
 describe('RecentPlaylists', () => {
