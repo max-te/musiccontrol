@@ -170,3 +170,18 @@ def test_unknown_command_replies_failed(tmp_path):
 
 def test_missing_arguments_reply_failed(tmp_path):
     assert run(tmp_path, "read", "r1") == {"request": "r1", "ok": False, "error": "failed"}
+
+
+@pytest.mark.parametrize("details", [{"type": "unknown", "label": "x.mp3"}, {"id": 5, "type": "unknown", "label": "x.mp3"}])
+def test_file_outside_library_gives_no_song(tmp_path, details):
+    write(tmp_path, "X", "/music/a/01.mp3\n/x/new.mp3\n")
+
+    def rpc(method, params):
+        if params["file"] == "/x/new.mp3":
+            return {"filedetails": details}
+        return fake_rpc(method, params)
+
+    reply = run(tmp_path, "read", "r1", "X", rpc=rpc)
+    assert reply["ok"] is True
+    assert reply["entries"][0]["song"]["songid"] == 1
+    assert reply["entries"][1] == {"file": "/x/new.mp3", "song": None}

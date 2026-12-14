@@ -47,6 +47,8 @@ def look_up_entry(file: str, rpc: Callable[[str, dict], dict]) -> dict:
     except RpcError:
         return {"file": file, "song": None}
     song = dict(details["filedetails"])
+    if song.get("type") != "song" or "id" not in song:
+        return {"file": file, "song": None}
     song["songid"] = song.pop("id")
     return {"file": file, "song": song}
 
