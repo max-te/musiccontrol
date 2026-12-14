@@ -135,7 +135,7 @@ export type KodiNotifications = {
   'AudioLibrary.OnScanFinished': null;
   'AudioLibrary.OnCleanStarted': null;
   'AudioLibrary.OnCleanFinished': null;
-  'Other.playlists': { sender: string; data: HelperReply };
+  'Other.playlists': HelperReply;
 };
 
 export type KodiNotificationName = keyof KodiNotifications;

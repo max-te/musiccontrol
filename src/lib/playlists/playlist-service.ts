@@ -35,9 +35,9 @@ export class PlaylistService {
 
   /** Subscribes to helper broadcasts; returns the unsubscribe function. */
   start(): () => void {
-    return this.#api.on('Other.playlists', ({ sender, data }) => {
-      if (sender !== MUSICCONTROL_ADDON_ID || !data.ok || data.changed.length === 0) return;
-      for (const listener of this.#listeners) listener(data.changed);
+    return this.#api.on('Other.playlists', (reply, sender) => {
+      if (sender !== MUSICCONTROL_ADDON_ID || !reply.ok || reply.changed.length === 0) return;
+      for (const listener of this.#listeners) listener(reply.changed);
     });
   }
 
@@ -133,11 +133,11 @@ export class PlaylistService {
         unsubscribe();
       };
       // Subscribe before sending, so a fast reply is not missed.
-      const unsubscribe = this.#api.on('Other.playlists', ({ sender, data }) => {
-        if (sender !== MUSICCONTROL_ADDON_ID || data.request !== request) return;
+      const unsubscribe = this.#api.on('Other.playlists', (reply, sender) => {
+        if (sender !== MUSICCONTROL_ADDON_ID || reply.request !== request) return;
         settle();
-        if (data.ok) resolve(data);
-        else reject(new PlaylistHelperError(data.error));
+        if (reply.ok) resolve(reply);
+        else reject(new PlaylistHelperError(reply.error));
       });
       const timer = setTimeout(() => {
         settle();

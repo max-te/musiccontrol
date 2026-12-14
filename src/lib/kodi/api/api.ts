@@ -96,9 +96,9 @@ export class KodiApi {
 
   on<N extends KodiNotificationName>(
     name: N,
-    handler: (data: KodiNotifications[N]) => void,
+    handler: (data: KodiNotifications[N], sender?: string) => void,
   ): () => void {
-    return this.#rpc.on(name, handler as (data: unknown) => void);
+    return this.#rpc.on(name, handler as (data: unknown, sender?: string) => void);
   }
 
   // --- library ---

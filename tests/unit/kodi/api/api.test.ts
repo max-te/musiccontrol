@@ -261,7 +261,7 @@ describe('KodiApi responses', () => {
     const handler = vi.fn();
     new KodiApi(rpc).on('Application.OnVolumeChanged', handler);
     rpc.emit('Application.OnVolumeChanged', { volume: 50, muted: false });
-    expect(handler).toHaveBeenCalledWith({ volume: 50, muted: false });
+    expect(handler).toHaveBeenCalledWith({ volume: 50, muted: false }, 'xbmc');
   });
 });
 

@@ -8,7 +8,7 @@ type Pending = {
   timer: ReturnType<typeof setTimeout>;
 };
 
-type Handler = (data: unknown) => void;
+type Handler = (data: unknown, sender?: string) => void;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -129,9 +129,10 @@ export class JsonRpcClient implements RpcCaller {
     if (typeof message.method === 'string') {
       const params = isRecord(message.params) ? message.params : {};
       const payload = 'data' in params ? params.data : null;
+      const sender = typeof params.sender === 'string' ? params.sender : undefined;
       for (const handler of this.#handlers.get(message.method) ?? []) {
         try {
-          handler(payload);
+          handler(payload, sender);
         } catch (error) {
           console.error(`Kodi: handler for ${message.method} failed`, error);
         }

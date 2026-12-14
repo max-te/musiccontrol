@@ -6,7 +6,7 @@ type Responder = unknown | ((params: Record<string, unknown> | undefined) => unk
 export class FakeRpc implements RpcCaller {
   readonly calls: Array<{ method: string; params?: Record<string, unknown> }> = [];
   readonly #responders = new Map<string, Responder>();
-  readonly #handlers = new Map<string, Set<(data: unknown) => void>>();
+  readonly #handlers = new Map<string, Set<(data: unknown, sender?: string) => void>>();
 
   respond(method: string, responder: Responder): this {
     this.#responders.set(method, responder);
@@ -21,7 +21,7 @@ export class FakeRpc implements RpcCaller {
     return result as T;
   }
 
-  on(method: string, handler: (data: unknown) => void): () => void {
+  on(method: string, handler: (data: unknown, sender?: string) => void): () => void {
     let set = this.#handlers.get(method);
     if (!set) {
       set = new Set();
@@ -31,8 +31,9 @@ export class FakeRpc implements RpcCaller {
     return () => set.delete(handler);
   }
 
-  emit(method: string, data: unknown): void {
-    for (const handler of this.#handlers.get(method) ?? []) handler(data);
+  /** Calls handlers like JsonRpcClient: `params.data`, then `params.sender`. */
+  emit(method: string, data: unknown, sender = 'xbmc'): void {
+    for (const handler of this.#handlers.get(method) ?? []) handler(data, sender);
   }
 
   methods(): string[] {

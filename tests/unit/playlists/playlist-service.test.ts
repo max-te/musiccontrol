@@ -8,6 +8,7 @@ import {
   type HelperReply,
   type KodiSong,
 } from '../../../src/lib/kodi/api/types';
+import { JsonRpcClient } from '../../../src/lib/kodi/rpc/client';
 import { kodiAlbumId, kodiTrackId } from '../../../src/lib/library/ids';
 import type { Track } from '../../../src/lib/library/types';
 import {
@@ -19,6 +20,7 @@ import { toDetail } from '../../../src/lib/playlists/mappers';
 import { PlaylistService } from '../../../src/lib/playlists/playlist-service';
 import { RecentPlaylists } from '../../../src/lib/playlists/recent-playlists.svelte';
 import { FakeRpc } from '../../helpers/fake-rpc';
+import { FakeTransport } from '../../helpers/fake-transport';
 
 function song(songid: number): KodiSong {
   return {
@@ -111,7 +113,7 @@ function setup(options: { silent?: boolean; timeoutMs?: number } = {}) {
   const rpc = new FakeRpc();
   const helper = new FakeHelper();
   const emitReply = (data: HelperReply, sender = MUSICCONTROL_ADDON_ID) =>
-    rpc.emit('Other.playlists', { sender, data });
+    rpc.emit('Other.playlists', data, sender);
   rpc.respond('Addons.ExecuteAddon', (params: Record<string, unknown> | undefined) => {
     const args = params?.['params'] as string[];
     if (!options.silent) {
@@ -351,5 +353,30 @@ describe('PlaylistService replies', () => {
     emitReply({ request: 'other', ok: true, changed: ['X'] });
     await tick();
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe('PlaylistService over the JSON-RPC client', () => {
+  it('get resolves from a raw Other.playlists frame', async () => {
+    const transport = new FakeTransport();
+    const client = new JsonRpcClient();
+    client.attach(transport);
+    const requests: string[] = [];
+    transport.autoRespond = (message) => {
+      if (message.method !== 'Addons.ExecuteAddon') return undefined;
+      const [, request = ''] = (message.params as { params: string[] }).params;
+      requests.push(request);
+      const data = { request, ok: true, changed: [], entries: [songEntry(1)] };
+      const frame = {
+        jsonrpc: '2.0',
+        method: 'Other.playlists',
+        params: { sender: 'webinterface.musiccontrol', data },
+      };
+      queueMicrotask(() => transport.raw(JSON.stringify(frame)));
+      return 'OK';
+    };
+    const service = new PlaylistService(new KodiApi(client), { recent: new RecentPlaylists() });
+    expect(await service.get('P')).toEqual(toDetail('P', [songEntry(1)]));
+    expect(requests).toEqual([expect.stringMatching(/^[0-9a-f]{16}$/)]);
   });
 });
