@@ -39,12 +39,8 @@ export async function waitForKodi(timeoutMs = 120_000) {
   }
 }
 
-/**
- * Open a WebSocket and resolve `received` with the data of the first notification named `method`.
- * @param {string} method
- * @returns {Promise<{ received: Promise<unknown>, close: () => void }>}
- */
-export async function listen(method) {
+/** @returns {Promise<WebSocket>} */
+async function openSocket() {
   const ws = new WebSocket(WS_URL);
   await new Promise((resolve, reject) => {
     ws.addEventListener('open', resolve, { once: true });
@@ -52,13 +48,35 @@ export async function listen(method) {
       once: true,
     });
   });
-  const received = new Promise((resolve) => {
+  return ws;
+}
+
+/**
+ * Resolve with the first notification named `method` that `accepts` (default: any).
+ * @param {WebSocket} ws
+ * @param {string} method
+ * @param {(data: any) => boolean} [accepts]
+ * @returns {Promise<any>}
+ */
+function nextNotification(ws, method, accepts = () => true) {
+  return new Promise((resolve) => {
     ws.addEventListener('message', (event) => {
       const message = JSON.parse(String(event.data));
-      if (message.method === method) resolve(message.params?.data ?? null);
+      if (message.method !== method) return;
+      const data = message.params?.data ?? null;
+      if (accepts(data)) resolve(data);
     });
   });
-  return { received, close: () => ws.close() };
+}
+
+/**
+ * Open a WebSocket and resolve `received` with the data of the first notification named `method`.
+ * @param {string} method
+ * @returns {Promise<{ received: Promise<unknown>, close: () => void }>}
+ */
+export async function listen(method) {
+  const ws = await openSocket();
+  return { received: nextNotification(ws, method), close: () => ws.close() };
 }
 
 /**
@@ -89,22 +107,9 @@ export async function callHelper(command, ...args) {
   const request = Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) =>
     byte.toString(16).padStart(2, '0'),
   ).join('');
-  const ws = new WebSocket(WS_URL);
+  const ws = await openSocket();
   try {
-    await new Promise((resolve, reject) => {
-      ws.addEventListener('open', resolve, { once: true });
-      ws.addEventListener('error', () => reject(new Error(`WebSocket ${WS_URL} failed`)), {
-        once: true,
-      });
-    });
-    const reply = new Promise((resolve) => {
-      ws.addEventListener('message', (event) => {
-        const message = JSON.parse(String(event.data));
-        if (message.method === 'Other.playlists' && message.params?.data?.request === request) {
-          resolve(message.params.data);
-        }
-      });
-    });
+    const reply = nextNotification(ws, 'Other.playlists', (data) => data?.request === request);
     ws.send(
       JSON.stringify({
         jsonrpc: '2.0',
