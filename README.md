@@ -3,6 +3,16 @@
 Touch-friendly, music-focused web interface for Kodi (LibreELEC 12 / Kodi 21), installed as a Kodi
 webinterface addon. Design: `docs/superpowers/specs/`.
 
+<p>
+  <img src="docs/screenshots/albums.png" alt="Album grid with sort toggle, A–Z scrubber and mini-player" width="280">
+  <img src="docs/screenshots/now-playing.png" alt="Now Playing sheet with seek bar, transport and volume controls" width="280">
+</p>
+
+<p>
+  <img src="docs/screenshots/albums.png" alt="Album grid with sort toggle, A–Z scrubber and mini-player" width="280">
+  <img src="docs/screenshots/album.png" alt="Album page with play, shuffle and track list" width="280">
+</p>
+
 ## Development
 
 Requirements: [mise](https://mise.jdx.dev), Docker with compose, ffmpeg.
