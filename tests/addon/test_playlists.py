@@ -1,0 +1,172 @@
+import os
+
+import pytest
+
+import playlists
+
+SONGS = {
+    1: {"id": 1, "type": "song", "label": "Daddy Cool", "title": "Daddy Cool", "file": "/music/a/01.mp3"},
+    3: {"id": 3, "type": "song", "label": "Come Together", "title": "Come Together", "file": "/music/b/01 Come Together.mp3"},
+}
+
+NAME = "Sonntagsfrühstück"
+COME_TOGETHER = {
+    "file": "/music/b/01 Come Together.mp3",
+    "song": {
+        "songid": 3,
+        "type": "song",
+        "label": "Come Together",
+        "title": "Come Together",
+        "file": "/music/b/01 Come Together.mp3",
+    },
+}
+
+
+def fake_rpc(method, params):
+    if method == "AudioLibrary.GetSongDetails":
+        song = SONGS.get(params["songid"])
+        if not song:
+            raise playlists.RpcError("no such song")
+        return {"songdetails": {"songid": song["id"], "file": song["file"]}}
+    if method == "Files.GetFileDetails":
+        song = next((s for s in SONGS.values() if s["file"] == params["file"]), None)
+        if not song:
+            raise playlists.RpcError("Invalid params.")
+        return {"filedetails": dict(song)}
+    raise AssertionError(method)
+
+
+def run(folder, *argv, rpc=fake_rpc):
+    replies = []
+    playlists.handle(list(argv), str(folder), rpc, replies.append)
+    assert len(replies) == 1
+    return replies[0]
+
+
+def write(folder, name, content):
+    (folder / f"{name}.m3u").write_text(content, encoding="utf-8")
+
+
+def read(folder, name):
+    return (folder / f"{name}.m3u").read_text(encoding="utf-8")
+
+
+def test_save_writes_m3u_and_replies_entries(tmp_path):
+    reply = run(tmp_path, "save", "r1", NAME, "song:3", "file:/x/weg.mp3")
+    assert read(tmp_path, NAME) == "#EXTM3U\n/music/b/01 Come Together.mp3\n/x/weg.mp3\n"
+    assert reply == {
+        "request": "r1",
+        "ok": True,
+        "changed": [NAME],
+        "entries": [COME_TOGETHER, {"file": "/x/weg.mp3", "song": None}],
+    }
+
+
+def test_read_single_song_playlist(tmp_path):
+    run(tmp_path, "save", "r1", "One", "song:3")
+    reply = run(tmp_path, "read", "r2", "One")
+    assert reply == {"request": "r2", "ok": True, "changed": [], "entries": [COME_TOGETHER]}
+
+
+def test_read_skips_comment_lines(tmp_path):
+    write(tmp_path, "X", "#EXTM3U\n#EXTINF:60,X\n/music/a/01.mp3\n\n")
+    reply = run(tmp_path, "read", "r1", "X")
+    assert [e["file"] for e in reply["entries"]] == ["/music/a/01.mp3"]
+
+
+def test_read_missing_replies_not_found(tmp_path):
+    assert run(tmp_path, "read", "r1", "Nope") == {"request": "r1", "ok": False, "error": "not_found"}
+
+
+def test_save_with_unknown_song_writes_nothing(tmp_path):
+    write(tmp_path, "X", "old")
+    reply = run(tmp_path, "save", "r1", "X", "song:3", "song:99")
+    assert reply == {"request": "r1", "ok": False, "error": "unknown_song"}
+    assert read(tmp_path, "X") == "old"
+
+
+def test_save_replaces_atomically(tmp_path, monkeypatch):
+    write(tmp_path, "X", "old")
+
+    def broken_replace(*_args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(os, "replace", broken_replace)
+    reply = run(tmp_path, "save", "r1", "X", "song:3")
+    assert reply == {"request": "r1", "ok": False, "error": "failed"}
+    assert read(tmp_path, "X") == "old"
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_create_refuses_existing(tmp_path):
+    write(tmp_path, "X", "old")
+    reply = run(tmp_path, "create", "r1", "X", "song:3")
+    assert reply == {"request": "r1", "ok": False, "error": "exists"}
+    assert read(tmp_path, "X") == "old"
+
+
+def test_create_writes_new_file(tmp_path):
+    reply = run(tmp_path, "create", "r1", "X", "song:3")
+    assert reply["ok"] is True
+    assert reply["changed"] == ["X"]
+    assert read(tmp_path, "X") == "#EXTM3U\n/music/b/01 Come Together.mp3\n"
+
+
+def test_rename(tmp_path):
+    write(tmp_path, "A", "content")
+    reply = run(tmp_path, "rename", "r1", "A", "B")
+    assert reply == {"request": "r1", "ok": True, "changed": ["A", "B"]}
+    assert not (tmp_path / "A.m3u").exists()
+    assert read(tmp_path, "B") == "content"
+
+    write(tmp_path, "A", "again")
+    assert run(tmp_path, "rename", "r2", "A", "B") == {"request": "r2", "ok": False, "error": "exists"}
+    assert read(tmp_path, "A") == "again"
+    assert read(tmp_path, "B") == "content"
+
+    assert run(tmp_path, "rename", "r3", "Missing", "C") == {"request": "r3", "ok": False, "error": "not_found"}
+
+
+def test_delete_removes_file(tmp_path):
+    write(tmp_path, "X", "content")
+    assert run(tmp_path, "delete", "r1", "X") == {"request": "r1", "ok": True, "changed": ["X"]}
+    assert not (tmp_path / "X.m3u").exists()
+
+
+def test_delete_missing_succeeds(tmp_path):
+    assert run(tmp_path, "delete", "r1", "X") == {"request": "r1", "ok": True, "changed": ["X"]}
+
+
+@pytest.mark.parametrize("name", ["", "  ", "a/b", "a\\b", ".hidden"])
+@pytest.mark.parametrize("command", ["read", "create", "save", "rename", "delete"])
+def test_invalid_names(tmp_path, command, name):
+    args = [name, "B"] if command == "rename" else [name]
+    reply = run(tmp_path, command, "r1", *args)
+    assert reply == {"request": "r1", "ok": False, "error": "invalid_name"}
+
+
+def test_rename_to_invalid_name(tmp_path):
+    write(tmp_path, "A", "content")
+    reply = run(tmp_path, "rename", "r1", "A", "a/b")
+    assert reply == {"request": "r1", "ok": False, "error": "invalid_name"}
+
+
+def test_lookup_failure_replies_failed(tmp_path):
+    write(tmp_path, "X", "/music/a/01.mp3\n")
+
+    def broken_rpc(method, params):
+        raise RuntimeError("boom")
+
+    logged = []
+    replies = []
+    playlists.handle(["read", "r1", "X"], str(tmp_path), broken_rpc, replies.append, logged.append)
+    assert replies == [{"request": "r1", "ok": False, "error": "failed"}]
+    assert "boom" in logged[0]
+
+
+def test_unknown_command_replies_failed(tmp_path):
+    assert run(tmp_path, "explode", "r1") == {"request": "r1", "ok": False, "error": "failed"}
+
+
+def test_missing_arguments_reply_failed(tmp_path):
+    assert run(tmp_path, "read", "r1") == {"request": "r1", "ok": False, "error": "failed"}

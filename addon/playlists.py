@@ -1,0 +1,169 @@
+"""Saved-playlist helper: runs via Addons.ExecuteAddon, replies via NotifyAll."""
+
+import json
+import os
+import sys
+import tempfile
+import traceback
+from collections.abc import Callable
+
+SENDER = "webinterface.musiccontrol"
+SONG_PROPERTIES = ["title", "displayartist", "albumid", "album", "track", "disc", "duration", "thumbnail"]
+
+
+class RpcError(Exception):
+    """Raised by the injected rpc function on a JSON-RPC error."""
+
+
+class PlaylistError(Exception):
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+def check_name(raw: str) -> str:
+    name = raw.strip()
+    if not name or "/" in name or "\\" in name or name.startswith("."):
+        raise PlaylistError("invalid_name")
+    return name
+
+
+def path_of(folder: str, name: str) -> str:
+    return os.path.join(folder, name + ".m3u")
+
+
+def read_paths(path: str) -> list[str]:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            lines = [line.strip() for line in handle]
+    except FileNotFoundError:
+        raise PlaylistError("not_found") from None
+    return [line for line in lines if line and not line.startswith("#")]
+
+
+def look_up_entry(file: str, rpc: Callable[[str, dict], dict]) -> dict:
+    try:
+        details = rpc("Files.GetFileDetails", {"file": file, "media": "music", "properties": SONG_PROPERTIES})
+    except RpcError:
+        return {"file": file, "song": None}
+    song = dict(details["filedetails"])
+    song["songid"] = song.pop("id")
+    return {"file": file, "song": song}
+
+
+def read_entries(path: str, rpc: Callable[[str, dict], dict]) -> list[dict]:
+    return [look_up_entry(file, rpc) for file in read_paths(path)]
+
+
+def resolve_entry(entry: str, rpc: Callable[[str, dict], dict]) -> str:
+    kind, _, value = entry.partition(":")
+    if kind == "file" and value:
+        return value
+    if kind == "song" and value.isdecimal():
+        try:
+            details = rpc("AudioLibrary.GetSongDetails", {"songid": int(value), "properties": ["file"]})
+        except RpcError:
+            raise PlaylistError("unknown_song") from None
+        return details["songdetails"]["file"]
+    raise ValueError(f"bad entry: {entry}")
+
+
+def write_playlist(folder: str, path: str, files: list[str]) -> None:
+    content = "#EXTM3U\n" + "".join(f"{file}\n" for file in files)
+    temporary = tempfile.NamedTemporaryFile(dir=folder, suffix=".tmp", delete=False, mode="w", encoding="utf-8")
+    try:
+        with temporary:
+            temporary.write(content)
+        os.replace(temporary.name, path)
+    except BaseException:
+        if os.path.exists(temporary.name):
+            os.remove(temporary.name)
+        raise
+
+
+def save(folder: str, name: str, entries: list[str], rpc: Callable[[str, dict], dict], must_be_new: bool) -> dict:
+    path = path_of(folder, name)
+    if must_be_new and os.path.exists(path):
+        raise PlaylistError("exists")
+    files = [resolve_entry(entry, rpc) for entry in entries]
+    write_playlist(folder, path, files)
+    return {"changed": [name], "entries": read_entries(path, rpc)}
+
+
+def rename(folder: str, old: str, new: str) -> dict:
+    old_path = path_of(folder, old)
+    new_path = path_of(folder, new)
+    if not os.path.exists(old_path):
+        raise PlaylistError("not_found")
+    if os.path.exists(new_path):
+        raise PlaylistError("exists")
+    os.rename(old_path, new_path)
+    return {"changed": [old, new]}
+
+
+def delete(folder: str, name: str) -> dict:
+    try:
+        os.remove(path_of(folder, name))
+    except FileNotFoundError:
+        pass
+    return {"changed": [name]}
+
+
+def run_command(command: str, args: list[str], folder: str, rpc: Callable[[str, dict], dict]) -> dict:
+    if command == "read" and len(args) == 1:
+        return {"changed": [], "entries": read_entries(path_of(folder, check_name(args[0])), rpc)}
+    if command in ("create", "save") and len(args) >= 1:
+        return save(folder, check_name(args[0]), args[1:], rpc, must_be_new=command == "create")
+    if command == "rename" and len(args) == 2:
+        old, new = check_name(args[0]), check_name(args[1])
+        return rename(folder, old, new)
+    if command == "delete" and len(args) == 1:
+        return delete(folder, check_name(args[0]))
+    raise ValueError(f"bad command: {command} with {len(args)} arguments")
+
+
+def handle(
+    argv: list[str],
+    folder: str,
+    rpc: Callable[[str, dict], dict],
+    notify: Callable[[dict], None],
+    log: Callable[[str], None] = lambda _message: None,
+) -> None:
+    request = argv[1] if len(argv) > 1 else ""
+    try:
+        if len(argv) < 2:
+            raise ValueError("missing command or request id")
+        result = run_command(argv[0], argv[2:], folder, rpc)
+        reply = {"request": request, "ok": True, **result}
+    except PlaylistError as error:
+        reply = {"request": request, "ok": False, "error": error.code}
+    except Exception:
+        log(traceback.format_exc())
+        reply = {"request": request, "ok": False, "error": "failed"}
+    notify(reply)
+
+
+def main() -> None:
+    import xbmc
+    import xbmcvfs
+
+    folder = xbmcvfs.translatePath("special://profile/playlists/music/")
+    os.makedirs(folder, exist_ok=True)
+
+    def rpc(method: str, params: dict) -> dict:
+        response = json.loads(xbmc.executeJSONRPC(json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})))
+        if "error" in response:
+            raise RpcError(str(response["error"]))
+        return response["result"]
+
+    def notify(reply: dict) -> None:
+        rpc("JSONRPC.NotifyAll", {"sender": SENDER, "message": "playlists", "data": reply})
+
+    def log(message: str) -> None:
+        xbmc.log(f"[{SENDER}] {message}", xbmc.LOGERROR)
+
+    handle(sys.argv[1:], folder, rpc, notify, log)
+
+
+if __name__ == "__main__":
+    main()
