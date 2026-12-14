@@ -1,19 +1,18 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { ChevronLeft } from '@lucide/svelte';
   import { getServices } from '../app/context';
   import { m } from '../lib/i18n';
   import type { GenreId } from '../lib/library/ids';
   import { GenreNotFoundError } from '../lib/library/repository';
   import { hrefFor } from '../lib/router/router.svelte';
-  import IconButton from '../ui/IconButton.svelte';
   import AlbumGrid from './AlbumGrid.svelte';
   import { sortAlbums } from './albums-grid';
+  import BackButton from './BackButton.svelte';
   import { DetailResource } from './detail-resource.svelte';
 
   let { id }: { id: GenreId } = $props();
 
-  const { library, connection, router } = getServices();
+  const { library, connection } = getServices();
 
   const detail = new DetailResource(() => library.getGenreAlbums(id));
   const albums = $derived(detail.value ? sortAlbums(detail.value.albums, 'title') : []);
@@ -25,15 +24,10 @@
   $effect(() => {
     if (connection.status === 'connected' && detail.needsLoad) void detail.load();
   });
-
-  function back() {
-    if (history.length > 1) history.back();
-    else router.navigate({ name: 'search', query: '' });
-  }
 </script>
 
 <div class="topbar">
-  <IconButton label={m.back()} onclick={back}><ChevronLeft /></IconButton>
+  <BackButton fallback={{ name: 'search', query: '' }} />
 </div>
 
 {#if detail.error instanceof GenreNotFoundError}

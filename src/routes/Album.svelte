@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { ChevronLeft, Ellipsis, Play, Shuffle } from '@lucide/svelte';
+  import { Ellipsis, Play, Shuffle } from '@lucide/svelte';
   import { getServices } from '../app/context';
   import { placeholderFor } from '../lib/artwork/artwork';
   import { m, trackCount } from '../lib/i18n';
@@ -12,6 +12,7 @@
   import TrackRow from '../ui/TrackRow.svelte';
   import { withErrorToast } from '../ui/toasts.svelte';
   import { groupByDisc, randomStartIndex, trackArtistLabel } from './album-view';
+  import BackButton from './BackButton.svelte';
   import { DetailResource } from './detail-resource.svelte';
   import TrackMenu, { type TrackMenuTarget } from './TrackMenu.svelte';
 
@@ -41,15 +42,10 @@
       m.toast_playback_failed(),
     );
   }
-
-  function back() {
-    if (history.length > 1) history.back();
-    else router.navigate({ name: 'albums' });
-  }
 </script>
 
 <div class="topbar">
-  <IconButton label={m.back()} onclick={back}><ChevronLeft /></IconButton>
+  <BackButton fallback={{ name: 'albums' }} />
 </div>
 
 {#if detail.error}
