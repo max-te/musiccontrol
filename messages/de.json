@@ -152,5 +152,12 @@
   "playlist_name_dot": "Der Name darf nicht mit einem Punkt beginnen.",
   "playlist_name_taken": "Es gibt schon eine Playlist mit diesem Namen.",
   "toast_playlist_failed": "Playlist konnte nicht gespeichert werden",
-  "toast_playlist_too_large": "Playlist ist zu groß"
+  "toast_playlist_too_large": "Playlist ist zu groß",
+  "playlists_new_menu": "Neue Playlist…",
+  "playlist_add": "Zur Playlist hinzufügen…",
+  "playlist_picker_title": "Zur Playlist hinzufügen",
+  "playlist_recent": "Zuletzt bearbeitet",
+  "playlist_all": "Alle Playlists",
+  "toast_playlist_added": "Zu „{name}“ hinzugefügt",
+  "toast_playlist_already": "Schon in „{name}“"
 }

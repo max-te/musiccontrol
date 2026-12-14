@@ -3,6 +3,7 @@ import type { Component } from 'svelte';
 import { vi } from 'vitest';
 import type { Services } from '../../src/app/services';
 import { CachedList } from '../../src/lib/library/cached-list.svelte';
+import { RecentPlaylists } from '../../src/lib/playlists/recent-playlists.svelte';
 import ServicesHost from './ServicesHost.svelte';
 
 /** The members the playlist screens use; everything else is left out. */
@@ -26,6 +27,7 @@ export function stubServices() {
     connection: { status: 'connected', mode: 'websocket' },
     playlistService,
     playlists: new CachedList(() => playlistService.list()),
+    recentPlaylists: new RecentPlaylists(),
     playback: { playTracks: vi.fn(async () => {}) },
     queueService: { playNext: vi.fn(async () => {}), addToQueue: vi.fn(async () => {}) },
     player: { item: null },
