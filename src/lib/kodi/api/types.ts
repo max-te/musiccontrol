@@ -15,6 +15,16 @@ export function fromKodiTime(time: KodiTime): number {
 }
 
 export const AUDIO_PLAYLIST_ID = 0;
+export const MUSICCONTROL_ADDON_ID = 'webinterface.musiccontrol';
+export const MUSIC_PLAYLIST_DIR = 'special://profile/playlists/music/';
+
+export type KodiFileEntry = { file: string; filetype: 'file' | 'directory'; label: string };
+
+export type HelperErrorCode = 'not_found' | 'exists' | 'invalid_name' | 'unknown_song' | 'failed';
+export type HelperEntry = { file: string; song: KodiSong | null };
+export type HelperReply =
+  | { request: string; ok: true; changed: string[]; entries?: HelperEntry[] }
+  | { request: string; ok: false; error: HelperErrorCode };
 
 export type KodiRepeat = 'off' | 'one' | 'all';
 
@@ -125,6 +135,7 @@ export type KodiNotifications = {
   'AudioLibrary.OnScanFinished': null;
   'AudioLibrary.OnCleanStarted': null;
   'AudioLibrary.OnCleanFinished': null;
+  'Other.playlists': { sender: string; data: HelperReply };
 };
 
 export type KodiNotificationName = keyof KodiNotifications;
