@@ -36,7 +36,7 @@
 </script>
 
 <ol class="tracks">
-  {#each reorder.shown as row (row.key)}
+  {#each reorder.shown as row, position (row.key)}
     <li class:dragging={reorder.isDragging(row.key)} style:transform={reorder.offset(row.key)}>
       <button
         type="button"
@@ -47,14 +47,14 @@
         onclick={() => onplay(positionOf(row.key))}
       >
         <span class="text">
-          <span class="title" id="{uid}-{row.key}">{row.title}</span>
+          <span class="title" id="{uid}-title-{position}">{row.title}</span>
           <span class="artist">{row.artist}</span>
         </span>
         <span class="duration">{formatDuration(row.duration)}</span>
       </button>
       <IconButton
         label={m.more_actions()}
-        describedby="{uid}-{row.key}"
+        describedby="{uid}-title-{position}"
         {disabled}
         onclick={() => onmore(positionOf(row.key))}
       >

@@ -73,4 +73,31 @@ describe('PlaylistTracks', () => {
     await fireEvent.pointerUp(handle, { clientY: 212, pointerId: 3 });
     expect(onmove).toHaveBeenCalledExactlyOnceWith(0, 2);
   });
+
+  it('describes ⋯ by the title even when the row key contains spaces and slashes', () => {
+    render(PlaylistTracks, {
+      rows: [
+        {
+          key: '0:/music/Abbey Road/01 Come Together.mp3',
+          title: 'Come Together',
+          artist: 'The Beatles',
+          duration: 259,
+          available: true,
+        },
+        {
+          key: '1:/music/Abbey Road/02 Something.mp3',
+          title: 'Something',
+          artist: 'The Beatles',
+          duration: 183,
+          available: true,
+        },
+      ],
+      onplay: vi.fn(),
+      onmore: vi.fn(),
+      onmove: vi.fn(),
+    });
+    const more = screen.getAllByRole('button', { name: 'Weitere Aktionen' });
+    expect(more[0]).toHaveAccessibleDescription('Come Together');
+    expect(more[1]).toHaveAccessibleDescription('Something');
+  });
 });
