@@ -3,7 +3,6 @@
   import { ChevronLeft, Ellipsis, Play, Shuffle } from '@lucide/svelte';
   import { getServices } from '../app/context';
   import { m, trackCount } from '../lib/i18n';
-  import type { Track } from '../lib/library/types';
   import { PlaylistHelperError } from '../lib/playlists/errors';
   import { hrefFor } from '../lib/router/router.svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
@@ -12,9 +11,10 @@
   import IconButton from '../ui/IconButton.svelte';
   import PlaylistTracks from '../ui/PlaylistTracks.svelte';
   import { moved } from '../ui/queue-list';
-  import { toasts, withErrorToast } from '../ui/toasts.svelte';
+  import { withErrorToast } from '../ui/toasts.svelte';
   import { randomStartIndex } from './album-view';
   import { DetailResource } from './detail-resource.svelte';
+  import { enqueueTracks } from './enqueue';
   import { onVisible } from './on-visible';
   import { runPlaylistCommand } from './playlist-command';
   import PlaylistNameDialog from './PlaylistNameDialog.svelte';
@@ -92,15 +92,6 @@
     if (index !== null) play(index);
   }
 
-  async function enqueue(where: 'next' | 'end', list: readonly Track[]) {
-    const done = await withErrorToast(async () => {
-      if (where === 'next') await queueService.playNext(list);
-      else await queueService.addToQueue(list);
-      return true;
-    }, m.toast_action_failed());
-    if (done) toasts.show(where === 'next' ? m.toast_queued_next() : m.toast_queued(), 'info');
-  }
-
   /** Runs an edit; a failure reloads, so the page shows what Kodi stored. */
   async function save(edit: () => Promise<void>): Promise<boolean> {
     const saved = await runPlaylistCommand(async () => {
@@ -146,9 +137,13 @@
       {
         label: m.queue_play_next(),
         disabled: noTracks,
-        onselect: () => void enqueue('next', list),
+        onselect: () => void enqueueTracks(queueService, 'next', list),
       },
-      { label: m.queue_add(), disabled: noTracks, onselect: () => void enqueue('end', list) },
+      {
+        label: m.queue_add(),
+        disabled: noTracks,
+        onselect: () => void enqueueTracks(queueService, 'end', list),
+      },
       { label: m.playlist_rename(), disabled: !canControl, onselect: () => (renaming = true) },
       {
         label: m.playlist_delete(),
@@ -165,8 +160,16 @@
     const list = entry?.kind === 'track' ? [entry.track] : [];
     const noTrack = !canControl || list.length === 0;
     return [
-      { label: m.queue_play_next(), disabled: noTrack, onselect: () => void enqueue('next', list) },
-      { label: m.queue_add(), disabled: noTrack, onselect: () => void enqueue('end', list) },
+      {
+        label: m.queue_play_next(),
+        disabled: noTrack,
+        onselect: () => void enqueueTracks(queueService, 'next', list),
+      },
+      {
+        label: m.queue_add(),
+        disabled: noTrack,
+        onselect: () => void enqueueTracks(queueService, 'end', list),
+      },
       {
         label: m.queue_move_up(),
         disabled: !canControl || position === 0,
