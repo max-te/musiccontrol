@@ -96,6 +96,15 @@ async function openPlaylist(page: Page, name: string) {
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
 }
 
+/** Song titles in Kodi's music queue. */
+async function queueTitles(): Promise<string[]> {
+  const { items = [] } = (await rpc('Playlist.GetItems', {
+    playlistid: 0,
+    properties: ['title'],
+  })) as { items?: { title: string }[] };
+  return items.map((item) => item.title);
+}
+
 const trackTitles = (page: Page) => page.locator('ol.tracks li .title').allTextContents();
 
 test('create a playlist from an album and open it', async ({ page }) => {
@@ -207,6 +216,10 @@ test('reorder, remove, rename and delete', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Sonntagsfrühstück' })).toBeVisible();
   await expect.poll(() => trackTitles(page)).toEqual(afterRemove);
+
+  // Playing fills Kodi's queue in the playlist's order; afterEach stops the player.
+  await page.getByRole('main').getByRole('button', { name: 'Abspielen' }).click();
+  await expect.poll(() => queueTitles()).toEqual(afterRemove);
 
   const header = page.getByRole('main').locator('header');
   await header.getByRole('button', { name: 'Weitere Aktionen' }).click();
