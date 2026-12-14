@@ -58,7 +58,7 @@ async function storedTitles(name: string): Promise<string[]> {
 }
 
 async function openAlbumMenu(page: Page) {
-  await page.goto('/');
+  await page.goto('/#/albums');
   await page.getByRole('link', { name: /Zwei Seiten/ }).click();
   await page
     .getByRole('main')
@@ -97,8 +97,13 @@ async function createFromPicker(page: Page, picker: Locator, name: string) {
   await expect(page.getByText(`Zu „${name}“ hinzugefügt`)).toBeVisible();
 }
 
+async function openPlaylistList(page: Page) {
+  await page.getByRole('navigation').getByRole('link', { name: 'Mediathek' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Playlisten', exact: true }).click();
+}
+
 async function openPlaylist(page: Page, name: string) {
-  await page.getByRole('link', { name: 'Playlisten', exact: true }).click();
+  await openPlaylistList(page);
   await page.getByRole('main').getByRole('link', { name, exact: true }).click();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
 }
@@ -118,7 +123,7 @@ test('create a playlist from an album and open it', async ({ page }) => {
   const picker = await openPicker(page, await openAlbumMenu(page));
   await createFromPicker(page, picker, 'Sonntagsfrühstück');
 
-  await page.getByRole('link', { name: 'Playlisten', exact: true }).click();
+  await openPlaylistList(page);
   await expect(
     page.getByRole('main').getByRole('link', { name: 'Sonntagsfrühstück', exact: true }),
   ).toBeVisible();
@@ -270,11 +275,11 @@ test('another device sees changes without reloading', async ({ page, browser }, 
   try {
     const otherPage = await other.newPage();
     await otherPage.goto('/');
-    await otherPage.getByRole('link', { name: 'Playlisten', exact: true }).click();
+    await openPlaylistList(otherPage);
     await expect(otherPage.getByText('Noch keine Playlists')).toBeVisible();
 
     await page.goto('/');
-    await page.getByRole('link', { name: 'Playlisten', exact: true }).click();
+    await openPlaylistList(page);
     await page.getByRole('button', { name: 'Neue Playlist' }).click();
     await submitName(page, 'Neue Playlist', 'Autofahrt');
     await expect(

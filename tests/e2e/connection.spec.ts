@@ -8,7 +8,7 @@ test('shows the reconnect banner while Kodi is down and recovers', async ({ page
   test.skip(testInfo.project.name !== 'iphone', 'Restarting Kodi once is enough');
   test.setTimeout(180_000);
 
-  await page.goto('/');
+  await page.goto('/#/albums');
   await expect(page.getByRole('link', { name: /Arrival/ })).toBeVisible();
 
   const banner = page.getByText('Verbindung zu Kodi wird hergestellt');
