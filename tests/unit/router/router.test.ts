@@ -53,6 +53,30 @@ describe('hrefFor', () => {
   });
 });
 
+describe('playlist routes', () => {
+  it('builds hrefs', () => {
+    expect(hrefFor({ name: 'playlists' })).toBe('#/playlists');
+    expect(hrefFor({ name: 'playlist', playlist: 'Mix 1' })).toBe('#/playlist/Mix%201');
+  });
+
+  it.each(['Sonntagsfrühstück', 'Omas Hits & Co #1 100% ?', "Rock'n'Roll"])(
+    'round-trips playlist names: %s',
+    (playlist) => {
+      const route = { name: 'playlist', playlist } as const;
+      expect(parseHash(hrefFor(route))).toEqual(route);
+    },
+  );
+
+  it('parses the list route', () => {
+    expect(parseHash('#/playlists')).toEqual({ name: 'playlists' });
+  });
+
+  it('maps a playlist route without a name to the list', () => {
+    expect(parseHash('#/playlist/')).toEqual({ name: 'playlists' });
+    expect(parseHash('#/playlist')).toEqual({ name: 'playlists' });
+  });
+});
+
 describe('Router', () => {
   let router: Router | undefined;
   afterEach(() => {

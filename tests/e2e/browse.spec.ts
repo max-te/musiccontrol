@@ -70,7 +70,7 @@ test('genre tile opens the albums of that genre', async ({ page }) => {
   );
 });
 
-test('the four tabs fit an iPhone SE without horizontal overflow', async ({ page }) => {
+test('the five tabs fit an iPhone SE without horizontal overflow', async ({ page }) => {
   await page.goto('/#/search?q=ab');
   await expect(page.getByRole('heading', { name: 'Interpreten' })).toBeVisible();
   const width = page.viewportSize()!.width;
@@ -79,7 +79,7 @@ test('the four tabs fit an iPhone SE without horizontal overflow', async ({ page
   );
   // The tab bar is position: fixed and so does not count in scrollWidth; check each tab's box.
   const tabs = page.getByRole('navigation').getByRole('link');
-  await expect(tabs).toHaveCount(4);
+  await expect(tabs).toHaveCount(5);
   for (const tab of await tabs.all()) {
     const box = (await tab.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);

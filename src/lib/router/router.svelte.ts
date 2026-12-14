@@ -14,6 +14,8 @@ export type Route =
   | { name: 'artist'; id: ArtistId }
   | { name: 'search'; query: string }
   | { name: 'genre'; id: GenreId }
+  | { name: 'playlists' }
+  | { name: 'playlist'; playlist: string }
   | { name: 'settings' };
 
 function decode(raw: string): string | null {
@@ -35,6 +37,7 @@ export function parseHash(hash: string): Route {
   if (rawId === undefined) {
     if (name === 'settings') return { name: 'settings' };
     if (name === 'artists') return { name: 'artists' };
+    if (name === 'playlists' || name === 'playlist') return { name: 'playlists' };
     if (name === 'search') return { name: 'search', query: params.get('q') ?? '' };
   } else if (rest.length === 0) {
     const decoded = decode(rawId) ?? '';
@@ -45,6 +48,9 @@ export function parseHash(hash: string): Route {
     if (name === 'artist') {
       const id = parseArtistId(decoded);
       return id ? { name: 'artist', id } : { name: 'artists' };
+    }
+    if (name === 'playlist') {
+      return decoded ? { name: 'playlist', playlist: decoded } : { name: 'playlists' };
     }
     if (name === 'genre') {
       const id = parseGenreId(decoded);
@@ -68,6 +74,10 @@ export function hrefFor(route: Route): string {
       return route.query ? `#/search?q=${encodeURIComponent(route.query)}` : '#/search';
     case 'genre':
       return `#/genre/${encodeURIComponent(route.id)}`;
+    case 'playlists':
+      return '#/playlists';
+    case 'playlist':
+      return `#/playlist/${encodeURIComponent(route.playlist)}`;
     case 'settings':
       return '#/settings';
   }

@@ -1,10 +1,13 @@
+import { KodiRpcError } from '../rpc/errors';
 import type { RpcCaller } from '../rpc/types';
 import {
   AUDIO_PLAYLIST_ID,
+  MUSIC_PLAYLIST_DIR,
   toKodiTime,
   type KodiActivePlayer,
   type KodiAlbum,
   type KodiApplicationProperties,
+  type KodiFileEntry,
   type KodiArtist,
   type KodiGenre,
   type KodiLibraryCounts,
@@ -20,7 +23,7 @@ import {
 } from './types';
 
 const ALBUM_PROPERTIES = ['title', 'displayartist', 'year', 'thumbnail', 'compilation', 'artistid'];
-const SONG_PROPERTIES = [
+export const SONG_PROPERTIES = [
   'title',
   'displayartist',
   'albumid',
@@ -93,9 +96,9 @@ export class KodiApi {
 
   on<N extends KodiNotificationName>(
     name: N,
-    handler: (data: KodiNotifications[N]) => void,
+    handler: (data: KodiNotifications[N], sender?: string) => void,
   ): () => void {
-    return this.#rpc.on(name, handler as (data: unknown) => void);
+    return this.#rpc.on(name, handler as (data: unknown, sender?: string) => void);
   }
 
   // --- library ---
@@ -391,6 +394,26 @@ export class KodiApi {
       item: { playlistid: AUDIO_PLAYLIST_ID, position },
       options: { shuffled },
     });
+  }
+
+  // --- addons and files ---
+  executeAddon(addonid: string, params: readonly string[]): Promise<unknown> {
+    return this.#rpc.call('Addons.ExecuteAddon', { addonid, params });
+  }
+
+  /** The playlist files in Kodi's music playlist folder; an absent folder counts as empty. */
+  async getPlaylistFiles(): Promise<KodiFileEntry[]> {
+    try {
+      const result = await this.#rpc.call<{ files?: KodiFileEntry[] }>('Files.GetDirectory', {
+        directory: MUSIC_PLAYLIST_DIR,
+        media: 'music',
+      });
+      return (result.files ?? []).filter((entry) => entry.file.toLowerCase().endsWith('.m3u'));
+    } catch (error) {
+      // Kodi answers a missing folder with "Invalid params".
+      if (error instanceof KodiRpcError && error.code === -32602) return [];
+      throw error;
+    }
   }
 
   // --- volume ---

@@ -13,7 +13,7 @@
   import { withErrorToast } from '../ui/toasts.svelte';
   import { groupByDisc, randomStartIndex, trackArtistLabel } from './album-view';
   import { DetailResource } from './detail-resource.svelte';
-  import QueueMenu, { type QueueTarget } from './QueueMenu.svelte';
+  import TrackMenu, { type TrackMenuTarget } from './TrackMenu.svelte';
 
   let { id }: { id: AlbumId } = $props();
 
@@ -22,7 +22,7 @@
   const detail = new DetailResource(() => library.getAlbum(id));
   const album = $derived(detail.value);
   const canControl = $derived(connection.status === 'connected');
-  let menu = $state<QueueTarget | null>(null);
+  let menu = $state<TrackMenuTarget | null>(null);
 
   $effect(() => {
     // A reconnect gives a failed load another chance.
@@ -128,7 +128,7 @@
   {/each}
 {/if}
 
-<QueueMenu target={menu} onclose={() => (menu = null)} />
+<TrackMenu target={menu} onclose={() => (menu = null)} />
 
 <style>
   .topbar {

@@ -7,8 +7,12 @@ description = "Vite dev server; proxies Kodi at KODI_URL (default http://localho
 run = "npm run dev"
 
 [tasks.test]
-description = "Unit + component tests"
-run = "npm test"
+description = "Unit, component and helper tests"
+run = ["npm test", "mise run test:addon"]
+
+[tasks."test:addon"]
+description = "Helper script tests (pytest via uv)"
+run = "uv run --with pytest pytest -q tests/addon"
 
 [tasks.check]
 description = "svelte-check + TypeScript"

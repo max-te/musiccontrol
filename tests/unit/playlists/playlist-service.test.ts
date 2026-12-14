@@ -1,0 +1,412 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { KodiApi } from '../../../src/lib/kodi/api/api';
+import {
+  MUSICCONTROL_ADDON_ID,
+  MUSIC_PLAYLIST_DIR,
+  type HelperEntry,
+  type HelperErrorCode,
+  type HelperReply,
+  type KodiSong,
+} from '../../../src/lib/kodi/api/types';
+import { JsonRpcClient } from '../../../src/lib/kodi/rpc/client';
+import { kodiAlbumId, kodiTrackId } from '../../../src/lib/library/ids';
+import type { Track } from '../../../src/lib/library/types';
+import {
+  PlaylistHelperError,
+  PlaylistTimeoutError,
+  PlaylistTooLargeError,
+} from '../../../src/lib/playlists/errors';
+import { toDetail } from '../../../src/lib/playlists/mappers';
+import { PlaylistService } from '../../../src/lib/playlists/playlist-service';
+import { RecentPlaylists } from '../../../src/lib/playlists/recent-playlists.svelte';
+import { FakeRpc } from '../../helpers/fake-rpc';
+import { FakeTransport } from '../../helpers/fake-transport';
+
+function song(songid: number): KodiSong {
+  return {
+    songid,
+    label: `T${songid}`,
+    title: `T${songid}`,
+    displayartist: 'X',
+    albumid: 1,
+    album: 'A',
+    track: songid,
+    disc: 1,
+    duration: 60,
+    thumbnail: '',
+  };
+}
+
+function track(songid: number): Track {
+  return {
+    id: kodiTrackId(songid),
+    title: `T${songid}`,
+    displayArtist: 'X',
+    albumId: kodiAlbumId(1),
+    albumTitle: 'A',
+    disc: 1,
+    trackNumber: songid,
+    duration: 60,
+  };
+}
+
+function songEntry(songid: number): HelperEntry {
+  return { file: `/m/${songid}.mp3`, song: song(songid) };
+}
+
+type Failure = { command: string; error: HelperErrorCode };
+
+/** In-memory stand-in for addon/playlists.py. */
+class FakeHelper {
+  readonly playlists = new Map<string, HelperEntry[]>();
+  failure: Failure | null = null;
+
+  reply(params: readonly string[]): HelperReply {
+    const [command = '', request = '', ...encoded] = params;
+    const args = encoded.map(decodeURIComponent);
+    if (this.failure?.command === command) return { request, ok: false, error: this.failure.error };
+    const ok = (changed: string[], entries?: HelperEntry[]): HelperReply =>
+      entries ? { request, ok: true, changed, entries } : { request, ok: true, changed };
+    const fail = (error: HelperErrorCode): HelperReply => ({ request, ok: false, error });
+    const [name = '', ...rest] = args;
+    switch (command) {
+      case 'read': {
+        const entries = this.playlists.get(name);
+        return entries ? ok([], entries) : fail('not_found');
+      }
+      case 'create':
+        if (this.playlists.has(name)) return fail('exists');
+        return this.#save(name, rest, ok);
+      case 'save':
+        return this.#save(name, rest, ok);
+      case 'rename': {
+        const [to = ''] = rest;
+        const entries = this.playlists.get(name);
+        if (!entries) return fail('not_found');
+        if (this.playlists.has(to)) return fail('exists');
+        this.playlists.delete(name);
+        this.playlists.set(to, entries);
+        return ok([name, to]);
+      }
+      case 'delete':
+        this.playlists.delete(name);
+        return ok([name]);
+      default:
+        return fail('failed');
+    }
+  }
+
+  #save(
+    name: string,
+    entries: readonly string[],
+    ok: (changed: string[], entries: HelperEntry[]) => HelperReply,
+  ): HelperReply {
+    const written = entries.map((entry): HelperEntry => {
+      if (entry.startsWith('song:')) return songEntry(Number(entry.slice('song:'.length)));
+      return { file: entry.slice('file:'.length), song: null };
+    });
+    this.playlists.set(name, written);
+    return ok([name], written);
+  }
+}
+
+function setup(options: { silent?: boolean; timeoutMs?: number } = {}) {
+  const rpc = new FakeRpc();
+  const helper = new FakeHelper();
+  const emitReply = (data: HelperReply, sender = MUSICCONTROL_ADDON_ID) =>
+    rpc.emit('Other.playlists', data, sender);
+  rpc.respond('Addons.ExecuteAddon', (params: Record<string, unknown> | undefined) => {
+    const args = params?.['params'] as string[];
+    if (!options.silent) {
+      const reply = helper.reply(args);
+      queueMicrotask(() => emitReply(reply));
+    }
+    return 'OK';
+  });
+  rpc.respond('Files.GetDirectory', () => ({
+    files: [...helper.playlists.keys()].map((name) => ({
+      file: `${MUSIC_PLAYLIST_DIR}${name}.m3u`,
+      filetype: 'directory',
+      label: `${name}.m3u`,
+    })),
+  }));
+  let next = 0;
+  const recent = new RecentPlaylists();
+  const service = new PlaylistService(new KodiApi(rpc), {
+    recent,
+    requestId: () => `r${++next}`,
+    ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+  });
+  return { rpc, helper, recent, service, emitReply };
+}
+
+const helperCalls = (rpc: FakeRpc) =>
+  rpc.calls
+    .filter((call) => call.method === 'Addons.ExecuteAddon')
+    .map((call) => call.params?.['params'] as string[]);
+
+const commands = (rpc: FakeRpc) => helperCalls(rpc).map(([command]) => command);
+
+const songIds = (entries: readonly HelperEntry[] | undefined) =>
+  entries?.map((entry) => entry.song?.songid ?? entry.file);
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('PlaylistService reading', () => {
+  it('list returns sorted names', async () => {
+    const { helper, service } = setup();
+    helper.playlists.set('B', []);
+    helper.playlists.set('a', []);
+    expect(await service.list()).toEqual(['a', 'B']);
+  });
+
+  it('get maps the read reply', async () => {
+    const { rpc, helper, service } = setup();
+    helper.playlists.set('P', [songEntry(1), songEntry(2)]);
+    expect(await service.get('P')).toEqual(toDetail('P', [songEntry(1), songEntry(2)]));
+    expect(rpc.calls).toEqual([
+      {
+        method: 'Addons.ExecuteAddon',
+        params: { addonid: MUSICCONTROL_ADDON_ID, params: ['read', 'r1', 'P'] },
+      },
+    ]);
+  });
+
+  it('get of a missing playlist rejects with not_found', async () => {
+    const { service } = setup();
+    const error = await service.get('P').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(PlaylistHelperError);
+    expect((error as PlaylistHelperError).code).toBe('not_found');
+  });
+});
+
+describe('PlaylistService arguments', () => {
+  it('percent-encodes arguments so Kodi cannot split them at commas', async () => {
+    const { rpc, helper, service } = setup();
+    helper.playlists.set('Rock, Pop 100%', [{ file: '/x/A, B.mp3', song: null }]);
+    expect(await service.add('Rock, Pop 100%', [track(2)])).toBe(1);
+    expect(helperCalls(rpc)).toEqual([
+      ['read', 'r1', 'Rock%2C%20Pop%20100%25'],
+      ['save', 'r2', 'Rock%2C%20Pop%20100%25', 'file:/x/A%2C%20B.mp3', 'song:2'],
+    ]);
+    expect(helper.playlists.get('Rock, Pop 100%')).toEqual([
+      { file: '/x/A, B.mp3', song: null },
+      songEntry(2),
+    ]);
+  });
+});
+
+describe('PlaylistService.add', () => {
+  it('add appends new songs and skips present ones', async () => {
+    const { rpc, helper, recent, service } = setup();
+    helper.playlists.set('P', [songEntry(1)]);
+    expect(await service.add('P', [track(1), track(2), track(2)])).toBe(1);
+    expect(helperCalls(rpc)).toEqual([
+      ['read', 'r1', 'P'],
+      ['save', 'r2', 'P', 'song:1', 'song:2'],
+    ]);
+    expect(recent.names).toEqual(['P']);
+  });
+
+  it('add with nothing new sends no save and touches nothing', async () => {
+    const { rpc, helper, recent, service } = setup();
+    helper.playlists.set('P', [songEntry(1)]);
+    expect(await service.add('P', [track(1)])).toBe(0);
+    expect(commands(rpc)).toEqual(['read']);
+    expect(recent.names).toEqual([]);
+  });
+
+  it('serializes concurrent adds', async () => {
+    const { helper, service } = setup();
+    helper.playlists.set('P', [songEntry(1)]);
+    await Promise.all([service.add('P', [track(2)]), service.add('P', [track(3)])]);
+    expect(songIds(helper.playlists.get('P'))).toEqual([1, 2, 3]);
+  });
+
+  it('add to a missing playlist', async () => {
+    const { rpc, service } = setup();
+    const error = await service.add('P', [track(1)]).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(PlaylistHelperError);
+    expect((error as PlaylistHelperError).code).toBe('not_found');
+    expect(commands(rpc)).toEqual(['read']);
+  });
+
+  it('keeps entries that are not in the library', async () => {
+    const { rpc, helper, service } = setup();
+    helper.playlists.set('P', [songEntry(1), { file: '/x/weg.mp3', song: null }]);
+    await service.add('P', [track(2)]);
+    expect(helperCalls(rpc)[1]).toEqual(['save', 'r2', 'P', 'song:1', 'file:/x/weg.mp3', 'song:2']);
+  });
+});
+
+describe('PlaylistService edits', () => {
+  it('removes only the given occurrence', async () => {
+    const { rpc, helper, recent, service } = setup();
+    helper.playlists.set('P', [songEntry(1), songEntry(2), songEntry(1)]);
+    await service.remove('P', 2);
+    expect(helperCalls(rpc)[1]).toEqual(['save', 'r2', 'P', 'song:1', 'song:2']);
+    expect(recent.names).toEqual(['P']);
+  });
+
+  it('move reorders', async () => {
+    const { rpc, helper, recent, service } = setup();
+    helper.playlists.set('P', [songEntry(1), songEntry(2), songEntry(3)]);
+    await service.move('P', 0, 2);
+    expect(helperCalls(rpc)[1]).toEqual(['save', 'r2', 'P', 'song:2', 'song:3', 'song:1']);
+    expect(recent.names).toEqual(['P']);
+  });
+
+  it('refuses positions outside the playlist without saving', async () => {
+    const { rpc, helper, service } = setup();
+    helper.playlists.set('P', [songEntry(1), songEntry(2)]);
+    await expect(service.remove('P', 2)).rejects.toBeInstanceOf(RangeError);
+    await expect(service.move('P', 0, 5)).rejects.toBeInstanceOf(RangeError);
+    expect(commands(rpc)).toEqual(['read', 'read']);
+  });
+
+  it('create sends create and touches recent', async () => {
+    const { rpc, helper, recent, service } = setup();
+    await service.create('P', [track(1), track(2)]);
+    expect(helperCalls(rpc)).toEqual([['create', 'r1', 'P', 'song:1', 'song:2']]);
+    expect(songIds(helper.playlists.get('P'))).toEqual([1, 2]);
+    expect(recent.names).toEqual(['P']);
+  });
+
+  it('rename and delete update recent', async () => {
+    const { rpc, recent, service } = setup();
+    await service.create('P', [track(1)]);
+    await service.rename('P', 'Q');
+    expect(recent.names).toEqual(['Q']);
+    await service.delete('Q');
+    expect(recent.names).toEqual([]);
+    expect(helperCalls(rpc).slice(1)).toEqual([
+      ['rename', 'r2', 'P', 'Q'],
+      ['delete', 'r3', 'Q'],
+    ]);
+  });
+
+  it('failed edits leave recent alone', async () => {
+    const { helper, recent, service } = setup();
+    helper.playlists.set('P', [songEntry(1)]);
+    helper.failure = { command: 'save', error: 'failed' };
+    const error = await service.add('P', [track(2)]).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(PlaylistHelperError);
+    expect((error as PlaylistHelperError).code).toBe('failed');
+    expect(recent.names).toEqual([]);
+  });
+});
+
+describe('PlaylistService replies', () => {
+  it('ignores replies with other request ids', async () => {
+    const { service, emitReply } = setup({ silent: true });
+    service.start();
+    const listener = vi.fn();
+    service.onChange(listener);
+    let settled = false;
+    const detail = service.get('P').finally(() => (settled = true));
+    await tick();
+    emitReply({ request: 'other', ok: true, changed: ['X'] });
+    await tick();
+    expect(settled).toBe(false);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(['X']);
+    emitReply({ request: 'r1', ok: true, changed: [], entries: [songEntry(1)] });
+    expect(await detail).toEqual(toDetail('P', [songEntry(1)]));
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
+  it('ignores replies from other senders', async () => {
+    const { service, emitReply } = setup({ silent: true });
+    service.start();
+    const listener = vi.fn();
+    service.onChange(listener);
+    let settled = false;
+    const detail = service.get('P').finally(() => (settled = true));
+    await tick();
+    emitReply({ request: 'r1', ok: true, changed: ['X'], entries: [] }, 'someone.else');
+    await tick();
+    expect(settled).toBe(false);
+    expect(listener).not.toHaveBeenCalled();
+    emitReply({ request: 'r1', ok: true, changed: [], entries: [songEntry(1)] });
+    expect(await detail).toEqual(toDetail('P', [songEntry(1)]));
+  });
+
+  it('calls onChange listeners once for its own edits', async () => {
+    const { helper, service } = setup();
+    service.start();
+    const listener = vi.fn();
+    service.onChange(listener);
+    helper.playlists.set('P', [songEntry(1)]);
+    await service.add('P', [track(2)]);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(['P']);
+  });
+
+  it('rejects after the timeout', async () => {
+    vi.useFakeTimers();
+    const { service } = setup({ silent: true });
+    const detail = service.get('P');
+    const rejected = expect(detail).rejects.toBeInstanceOf(PlaylistTimeoutError);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await rejected;
+  });
+
+  it('rejects and unsubscribes when sending fails', async () => {
+    const { rpc, service } = setup();
+    const disconnected = new Error('WebSocket closed');
+    let subscribed = -1;
+    rpc.respond('Addons.ExecuteAddon', () => {
+      subscribed = rpc.handlerCount('Other.playlists');
+      throw disconnected;
+    });
+    await expect(service.get('P')).rejects.toBe(disconnected);
+    expect(subscribed).toBe(1);
+    expect(rpc.handlerCount('Other.playlists')).toBe(0);
+  });
+
+  it('refuses oversized requests before sending', async () => {
+    const { rpc, helper, service } = setup();
+    helper.playlists.set('P', [songEntry(1)]);
+    const tracks = Array.from({ length: 10_000 }, (_, i) => track(i + 2));
+    await expect(service.add('P', tracks)).rejects.toBeInstanceOf(PlaylistTooLargeError);
+    expect(commands(rpc)).toEqual(['read']);
+  });
+
+  it('stop unsubscribes', async () => {
+    const { service, emitReply } = setup();
+    const stop = service.start();
+    const listener = vi.fn();
+    service.onChange(listener);
+    stop();
+    emitReply({ request: 'other', ok: true, changed: ['X'] });
+    await tick();
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe('PlaylistService over the JSON-RPC client', () => {
+  it('get resolves from a raw Other.playlists frame', async () => {
+    const transport = new FakeTransport();
+    const client = new JsonRpcClient();
+    client.attach(transport);
+    const requests: string[] = [];
+    transport.autoRespond = (message) => {
+      if (message.method !== 'Addons.ExecuteAddon') return undefined;
+      const [, request = ''] = (message.params as { params: string[] }).params;
+      requests.push(request);
+      const data = { request, ok: true, changed: [], entries: [songEntry(1)] };
+      const frame = {
+        jsonrpc: '2.0',
+        method: 'Other.playlists',
+        params: { sender: 'webinterface.musiccontrol', data },
+      };
+      queueMicrotask(() => transport.raw(JSON.stringify(frame)));
+      return 'OK';
+    };
+    const service = new PlaylistService(new KodiApi(client), { recent: new RecentPlaylists() });
+    expect(await service.get('P')).toEqual(toDetail('P', [songEntry(1)]));
+    expect(requests).toEqual([expect.stringMatching(/^[0-9a-f]{16}$/)]);
+  });
+});

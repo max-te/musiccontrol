@@ -11,6 +11,11 @@ describe('renderAddonXml', () => {
     expect(xml).toContain('version="1.2.3"');
     expect(xml).not.toContain('@VERSION@');
     expect(xml).toContain('point="xbmc.webinterface"');
+    expect(xml).toContain('<import addon="xbmc.python" version="3.0.0"/>');
+    expect(xml).toContain('<extension point="xbmc.python.script" library="playlists.py"/>');
+    expect(xml.indexOf('point="xbmc.webinterface"')).toBeLessThan(
+      xml.indexOf('point="xbmc.python.script"'),
+    );
   });
 
   it('rejects non-semver versions (Kodi requires x.y.z)', () => {

@@ -18,7 +18,7 @@
   import { randomStartIndex } from './album-view';
   import { sortAlbums } from './albums-grid';
   import { DetailResource } from './detail-resource.svelte';
-  import QueueMenu, { type QueueTarget } from './QueueMenu.svelte';
+  import TrackMenu, { type TrackMenuTarget } from './TrackMenu.svelte';
 
   let { id }: { id: ArtistId } = $props();
 
@@ -28,7 +28,7 @@
   const ownAlbums = $derived(detail.value ? sortAlbums(detail.value.albums, 'artist') : []);
   const others = $derived(detail.value ? appearsOn(detail.value) : []);
   const canControl = $derived(connection.status === 'connected');
-  let menu = $state<QueueTarget | null>(null);
+  let menu = $state<TrackMenuTarget | null>(null);
 
   $effect(() => {
     if (connection.status === 'connected') untrack(() => detail.clearError());
@@ -149,7 +149,7 @@
   {/if}
 {/if}
 
-<QueueMenu target={menu} onclose={() => (menu = null)} />
+<TrackMenu target={menu} onclose={() => (menu = null)} />
 
 <style>
   .topbar {

@@ -5,7 +5,8 @@
   import type { SheetAction } from './action-sheet';
   import Cover from './Cover.svelte';
   import IconButton from './IconButton.svelte';
-  import { dropIndex, moved, type QueueRow } from './queue-list';
+  import { DragReorder } from './drag-reorder.svelte';
+  import type { QueueRow } from './queue-list';
 
   let {
     rows,
@@ -21,49 +22,11 @@
     onmove: (from: number, to: number) => void;
   } = $props();
 
-  type Drag = {
-    /** Key of the dragged row: identity, not list position. */
-    key: string;
-    startY: number;
-    dy: number;
-    rowHeight: number;
-    pointerId: number;
-  };
-  let drag = $state<Drag | null>(null);
   /** Key of the row whose menu is open. */
   let menuFor = $state<string | null>(null);
 
   const positionOf = (key: string) => rows.findIndex((row) => row.key === key);
-  const dragActive = $derived(drag !== null);
-  const dragFrom = $derived(drag ? positionOf(drag.key) : -1);
-  const dragTo = $derived(
-    drag && dragFrom > 0
-      ? dropIndex(dragFrom, drag.dy, drag.rowHeight, 1, rows.length - 1)
-      : dragFrom,
-  );
-  const shown = $derived(drag && dragFrom > 0 ? moved(rows, dragFrom, dragTo) : rows);
   const menuPosition = $derived(menuFor === null ? -1 : positionOf(menuFor));
-
-  // The dragged row vanished or became the playing song, or the list got disabled.
-  $effect(() => {
-    if (drag && (dragFrom < 1 || disabled)) drag = null;
-  });
-  $effect(() => {
-    if (menuFor !== null && menuPosition < 1) menuFor = null;
-  });
-
-  // Window listeners carry the drag even if the handle loses (or never gets) pointer capture.
-  $effect(() => {
-    if (!dragActive) return;
-    window.addEventListener('pointermove', moveDrag);
-    window.addEventListener('pointerup', endDrag);
-    window.addEventListener('pointercancel', cancelDrag);
-    return () => {
-      window.removeEventListener('pointermove', moveDrag);
-      window.removeEventListener('pointerup', endDrag);
-      window.removeEventListener('pointercancel', cancelDrag);
-    };
-  });
 
   function commitMove(from: number, to: number) {
     const source = rows[from];
@@ -71,38 +34,16 @@
     if (source && target && from !== to) onmove(source.index, target.index);
   }
 
-  function startDrag(event: PointerEvent, row: QueueRow) {
-    if (disabled || event.button > 0) return;
-    const handle = event.currentTarget as HTMLElement;
-    const item = handle.closest('li');
-    if (!item) return;
-    event.preventDefault();
-    handle.setPointerCapture?.(event.pointerId);
-    drag = {
-      key: row.key,
-      startY: event.clientY,
-      dy: 0,
-      rowHeight: item.getBoundingClientRect().height,
-      pointerId: event.pointerId,
-    };
-  }
+  const reorder = new DragReorder({
+    rows: () => rows,
+    first: 1,
+    disabled: () => disabled,
+    onmove: commitMove,
+  });
 
-  function moveDrag(event: PointerEvent) {
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    drag = { ...drag, dy: event.clientY - drag.startY };
-  }
-
-  function endDrag(event: PointerEvent) {
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    const from = dragFrom;
-    const to = dragTo;
-    drag = null;
-    if (from > 0) commitMove(from, to);
-  }
-
-  function cancelDrag(event: PointerEvent) {
-    if (drag && event.pointerId === drag.pointerId) drag = null;
-  }
+  $effect(() => {
+    if (menuFor !== null && menuPosition < 1) menuFor = null;
+  });
 
   /** Runs a menu action against the row's position at selection time (the sheet closes first). */
   function withRow(key: string, action: (position: number) => void) {
@@ -148,14 +89,11 @@
 {/snippet}
 
 <ol class="queue">
-  {#each shown as row, position (row.key)}
-    {@const isDragged = drag !== null && row.key === drag.key}
+  {#each reorder.shown as row, position (row.key)}
     <li
       class:current={position === 0}
-      class:dragging={isDragged}
-      style:transform={isDragged && drag
-        ? `translateY(${drag.dy - (dragTo - dragFrom) * drag.rowHeight}px)`
-        : undefined}
+      class:dragging={reorder.isDragging(row.key)}
+      style:transform={reorder.offset(row.key)}
     >
       {#if position === 0}
         <div class="jump" aria-current="true">{@render content(row)}</div>
@@ -171,7 +109,7 @@
           aria-hidden="true"
           title={m.queue_reorder()}
           data-no-sheet-drag
-          onpointerdown={(event) => startDrag(event, row)}
+          onpointerdown={(event) => reorder.start(event, row.key)}
         >
           <GripVertical />
         </span>

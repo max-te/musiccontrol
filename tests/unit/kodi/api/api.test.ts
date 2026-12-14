@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { KodiApi, LIBRARY_STAMPS } from '../../../../src/lib/kodi/api/api';
 import { fromKodiTime, toKodiTime } from '../../../../src/lib/kodi/api/types';
+import { KodiRpcError } from '../../../../src/lib/kodi/rpc/errors';
 import { FakeRpc } from '../../../helpers/fake-rpc';
 
 describe('Kodi time conversion', () => {
@@ -87,6 +88,18 @@ describe('KodiApi requests', () => {
       (a) => a.setPartyMode(0, false),
       'Player.SetPartymode',
       { playerid: 0, partymode: false },
+    ],
+    [
+      'executeAddon',
+      (a) => a.executeAddon('webinterface.musiccontrol', ['read', 'r1', 'X']),
+      'Addons.ExecuteAddon',
+      { addonid: 'webinterface.musiccontrol', params: ['read', 'r1', 'X'] },
+    ],
+    [
+      'getPlaylistFiles',
+      (a) => a.getPlaylistFiles(),
+      'Files.GetDirectory',
+      { directory: 'special://profile/playlists/music/', media: 'music' },
     ],
     ['clean', (a) => a.cleanAudioLibrary(), 'AudioLibrary.Clean', { showdialogs: false }],
   ];
@@ -248,7 +261,7 @@ describe('KodiApi responses', () => {
     const handler = vi.fn();
     new KodiApi(rpc).on('Application.OnVolumeChanged', handler);
     rpc.emit('Application.OnVolumeChanged', { volume: 50, muted: false });
-    expect(handler).toHaveBeenCalledWith({ volume: 50, muted: false });
+    expect(handler).toHaveBeenCalledWith({ volume: 50, muted: false }, 'xbmc');
   });
 });
 
@@ -448,5 +461,35 @@ describe('KodiApi mirror downloads', () => {
       sort: { method: 'none' },
       limits: { start: 2000, end: 4000 },
     });
+  });
+});
+
+describe('KodiApi.getPlaylistFiles', () => {
+  const directory = 'special://profile/playlists/music/';
+
+  it('keeps .m3u files of both filetypes', async () => {
+    const rpc = new FakeRpc().respond('Files.GetDirectory', {
+      files: [
+        { file: `${directory}A.m3u`, filetype: 'directory', label: 'A' },
+        { file: `${directory}B.M3U`, filetype: 'file', label: 'B' },
+        { file: `${directory}notes.txt`, filetype: 'file', label: 'notes' },
+      ],
+    });
+    const files = await new KodiApi(rpc).getPlaylistFiles();
+    expect(files.map((f) => f.label)).toEqual(['A', 'B']);
+  });
+
+  it('treats a missing folder as empty', async () => {
+    const rpc = new FakeRpc().respond('Files.GetDirectory', () => {
+      throw new KodiRpcError('Files.GetDirectory', -32602, 'Invalid params.');
+    });
+    expect(await new KodiApi(rpc).getPlaylistFiles()).toEqual([]);
+  });
+
+  it('rethrows other errors', async () => {
+    const rpc = new FakeRpc().respond('Files.GetDirectory', () => {
+      throw new KodiRpcError('Files.GetDirectory', -32603, 'Internal error.');
+    });
+    await expect(new KodiApi(rpc).getPlaylistFiles()).rejects.toThrow(KodiRpcError);
   });
 });

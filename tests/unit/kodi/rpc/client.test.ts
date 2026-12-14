@@ -90,11 +90,11 @@ describe('JsonRpcClient', () => {
     expect(client.transportKind).toBe('websocket');
   });
 
-  it('dispatches notifications to subscribers with params.data', () => {
+  it('dispatches notifications to subscribers with params.data and params.sender', () => {
     const handler = vi.fn();
     client.on('Player.OnPause', handler);
     transport.notify('Player.OnPause', { player: { playerid: 0, speed: 0 } });
-    expect(handler).toHaveBeenCalledWith({ player: { playerid: 0, speed: 0 } });
+    expect(handler).toHaveBeenCalledWith({ player: { playerid: 0, speed: 0 } }, 'xbmc');
   });
 
   it('stops dispatching after unsubscribe', () => {

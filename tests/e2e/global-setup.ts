@@ -22,6 +22,15 @@ export default async function globalSetup(): Promise<void> {
       'Sample library is out of date. Run: mise run sample:generate, restart Kodi (mise run kodi:down && mise run kodi:up sample), then mise run kodi:scan',
     );
   }
+  const { addon } = (await rpc('Addons.GetAddonDetails', {
+    addonid: 'webinterface.musiccontrol',
+    properties: ['dependencies'],
+  })) as { addon: { dependencies: { addonid: string }[] } };
+  if (!addon.dependencies.some((dependency) => dependency.addonid === 'xbmc.python')) {
+    throw new Error(
+      'Rebuild and restart Kodi so it loads the playlist helper: mise run build && mise run kodi:down && mise run kodi:up sample',
+    );
+  }
   // Start every run from a stopped player.
   const players = (await rpc('Player.GetActivePlayers')) as { playerid: number }[];
   for (const player of players) await rpc('Player.Stop', { playerid: player.playerid });

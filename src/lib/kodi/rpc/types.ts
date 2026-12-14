@@ -16,5 +16,5 @@ export interface Transport {
 
 export interface RpcCaller {
   call<T = unknown>(method: string, params?: Record<string, unknown>): Promise<T>;
-  on(method: string, handler: (data: unknown) => void): () => void;
+  on(method: string, handler: (data: unknown, sender?: string) => void): () => void;
 }

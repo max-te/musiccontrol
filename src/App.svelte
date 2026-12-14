@@ -1,6 +1,12 @@
 <script lang="ts">
   import './ui/tokens.css';
-  import { Disc3, MicVocal, Search as SearchIcon, Settings as SettingsIcon } from '@lucide/svelte';
+  import {
+    Disc3,
+    ListMusic,
+    MicVocal,
+    Search as SearchIcon,
+    Settings as SettingsIcon,
+  } from '@lucide/svelte';
   import { onDestroy } from 'svelte';
   import { setServices } from './app/context';
   import { createServices } from './app/services';
@@ -13,6 +19,8 @@
   import Artists from './routes/Artists.svelte';
   import Genre from './routes/Genre.svelte';
   import NowPlaying from './routes/NowPlaying.svelte';
+  import Playlist from './routes/Playlist.svelte';
+  import Playlists from './routes/Playlists.svelte';
   import Search from './routes/Search.svelte';
   import Settings from './routes/Settings.svelte';
   import ConnectionBanner from './ui/ConnectionBanner.svelte';
@@ -52,6 +60,12 @@
       active: route.name === 'artists' || route.name === 'artist',
     },
     {
+      href: hrefFor({ name: 'playlists' }),
+      label: m.nav_playlists(),
+      icon: ListMusic,
+      active: route.name === 'playlists' || route.name === 'playlist',
+    },
+    {
       href: hrefFor({ name: 'search', query: search.query }),
       label: m.nav_search(),
       icon: SearchIcon,
@@ -83,6 +97,12 @@
   {:else if route.name === 'artist'}
     {#key route.id}
       <Artist id={route.id} />
+    {/key}
+  {:else if route.name === 'playlists'}
+    <Playlists />
+  {:else if route.name === 'playlist'}
+    {#key route.playlist}
+      <Playlist name={route.playlist} />
     {/key}
   {:else if route.name === 'search'}
     <Search query={route.query} />

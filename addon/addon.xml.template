@@ -2,8 +2,10 @@
 <addon id="webinterface.musiccontrol" version="@VERSION@" name="MusicControl" provider-name="Max Teegen">
   <requires>
     <import addon="xbmc.json" version="6.0.0"/>
+    <import addon="xbmc.python" version="3.0.0"/>
   </requires>
   <extension point="xbmc.webinterface"/>
+  <extension point="xbmc.python.script" library="playlists.py"/>
   <extension point="xbmc.addon.metadata">
     <summary lang="de_DE">Touch-freundliche Musik-Weboberfläche</summary>
     <summary lang="en_GB">Touch-friendly music web interface</summary>
