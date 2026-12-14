@@ -4,6 +4,7 @@
   import { getServices } from '../app/context';
   import { m } from '../lib/i18n';
   import { hrefFor } from '../lib/router/router.svelte';
+  import LibrarySectionTitle from './LibrarySectionTitle.svelte';
   import { runPlaylistCommand } from './playlist-command';
   import PlaylistNameDialog from './PlaylistNameDialog.svelte';
 
@@ -28,7 +29,7 @@
 </script>
 
 <header>
-  <h1>{m.nav_playlists()}</h1>
+  <LibrarySectionTitle title={m.nav_playlists()} />
   {#if live}
     <button
       type="button"
@@ -84,10 +85,6 @@
     justify-content: space-between;
     gap: var(--space-3);
     margin-bottom: var(--space-4);
-  }
-  h1 {
-    margin: 0;
-    font-size: var(--text-xl);
   }
   .list {
     margin: 0;

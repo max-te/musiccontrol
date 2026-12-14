@@ -1,9 +1,7 @@
 <script lang="ts">
   import './ui/tokens.css';
   import {
-    Disc3,
-    ListMusic,
-    MicVocal,
+    Library as LibraryIcon,
     Search as SearchIcon,
     Settings as SettingsIcon,
   } from '@lucide/svelte';
@@ -12,12 +10,13 @@
   import { createServices } from './app/services';
   import { placeholderFor } from './lib/artwork/artwork';
   import { m } from './lib/i18n';
-  import { hrefFor } from './lib/router/router.svelte';
+  import { hrefFor, type Route } from './lib/router/router.svelte';
   import Album from './routes/Album.svelte';
   import Albums from './routes/Albums.svelte';
   import Artist from './routes/Artist.svelte';
   import Artists from './routes/Artists.svelte';
   import Genre from './routes/Genre.svelte';
+  import Library from './routes/Library.svelte';
   import NowPlaying from './routes/NowPlaying.svelte';
   import Playlist from './routes/Playlist.svelte';
   import Playlists from './routes/Playlists.svelte';
@@ -46,24 +45,22 @@
     void withErrorToast(() => queueService.startPartyMode(), m.toast_playback_failed());
   }
 
+  const libraryRoutes = new Set<Route['name']>([
+    'library',
+    'albums',
+    'album',
+    'artists',
+    'artist',
+    'playlists',
+    'playlist',
+  ]);
+
   const tabs = $derived([
     {
-      href: hrefFor({ name: 'albums' }),
-      label: m.nav_albums(),
-      icon: Disc3,
-      active: route.name === 'albums' || route.name === 'album',
-    },
-    {
-      href: hrefFor({ name: 'artists' }),
-      label: m.nav_artists(),
-      icon: MicVocal,
-      active: route.name === 'artists' || route.name === 'artist',
-    },
-    {
-      href: hrefFor({ name: 'playlists' }),
-      label: m.nav_playlists(),
-      icon: ListMusic,
-      active: route.name === 'playlists' || route.name === 'playlist',
+      href: hrefFor({ name: 'library' }),
+      label: m.nav_library(),
+      icon: LibraryIcon,
+      active: libraryRoutes.has(route.name),
     },
     {
       href: hrefFor({ name: 'search', query: search.query }),
@@ -88,6 +85,8 @@
       onretry={() => connection.retryNow()}
       settingsHref={hrefFor({ name: 'settings' })}
     />
+  {:else if route.name === 'albums'}
+    <Albums />
   {:else if route.name === 'album'}
     {#key route.id}
       <Album id={route.id} />
@@ -113,7 +112,7 @@
   {:else if route.name === 'settings'}
     <Settings />
   {:else}
-    <Albums />
+    <Library />
   {/if}
 </main>
 
