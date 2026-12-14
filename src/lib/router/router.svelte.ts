@@ -73,23 +73,57 @@ export function hrefFor(route: Route): string {
   }
 }
 
+/** Fired on the window when another history entry becomes current. */
+export const ENTRY_CHANGE_EVENT = 'mc:entrychange';
+
+function isPlainLeftClick(event: MouseEvent): boolean {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
+
+/**
+ * Hash routes, changed only through the History API. An iOS home-screen app reloads the page after
+ * a fragment navigation, which also adds a second history entry. Taps on in-app links and assignments
+ * to location.hash are fragment navigations. pushState is not a navigation, so the router uses it.
+ */
 export class Router {
   route = $state<Route>({ name: 'albums' });
 
   readonly #window: Window;
-  readonly #onHashChange = () => {
-    this.route = parseHash(this.#window.location.hash);
+  /** The hash of the shown route, so popstate and hashchange for one traversal count once. */
+  #shownHash: string;
+
+  readonly #onLocationChange = () => {
+    if (this.#window.location.hash === this.#shownHash) return;
+    this.#show(parseHash(this.#window.location.hash));
+  };
+
+  readonly #onClick = (event: MouseEvent) => {
+    if (event.defaultPrevented || !isPlainLeftClick(event)) return;
+    const link = event.target instanceof Element ? event.target.closest('a') : null;
+    if (!link || link.hasAttribute('target') || link.hasAttribute('download')) return;
+    const href = link.getAttribute('href');
+    if (!href?.startsWith('#')) return;
+    event.preventDefault();
+    this.navigate(parseHash(href));
   };
 
   constructor(win: Window = window) {
     this.#window = win;
+    this.#shownHash = win.location.hash;
     this.route = parseHash(win.location.hash);
-    win.addEventListener('hashchange', this.#onHashChange);
+    win.addEventListener('popstate', this.#onLocationChange);
+    win.addEventListener('hashchange', this.#onLocationChange);
+    win.document.addEventListener('click', this.#onClick);
   }
 
   navigate(route: Route): void {
-    this.#window.location.hash = hrefFor(route);
-    this.route = route;
+    const href = hrefFor(route);
+    if (href === this.#window.location.hash) {
+      this.route = route;
+      return;
+    }
+    this.#window.history.pushState(null, '', href);
+    this.#show(route);
   }
 
   /** Like navigate(), without a new history entry (used while typing a search query). */
@@ -99,10 +133,19 @@ export class Router {
     } catch {
       // WebKit throws SecurityError after ~100 replaceState calls in a short window; the URL just lags.
     }
+    this.#shownHash = this.#window.location.hash;
     this.route = route;
   }
 
   destroy(): void {
-    this.#window.removeEventListener('hashchange', this.#onHashChange);
+    this.#window.removeEventListener('popstate', this.#onLocationChange);
+    this.#window.removeEventListener('hashchange', this.#onLocationChange);
+    this.#window.document.removeEventListener('click', this.#onClick);
+  }
+
+  #show(route: Route): void {
+    this.#shownHash = this.#window.location.hash;
+    this.route = route;
+    this.#window.dispatchEvent(new Event(ENTRY_CHANGE_EVENT));
   }
 }

@@ -1,3 +1,5 @@
+import { ENTRY_CHANGE_EVENT } from './router.svelte';
+
 /** How long a restore keeps retrying while the restored page is still too short (lists still rendering). */
 const RESTORE_TIMEOUT_MS = 1000;
 
@@ -11,7 +13,7 @@ function newKey(): string {
 /**
  * Scroll position per history entry: a new entry (tapping a link) starts at the top, going back or
  * forward returns to where that entry was left. Browsers do this unreliably for hash routes whose
- * content is replaced on hashchange, so restoration is switched to manual.
+ * content is replaced on each route change, so restoration is switched to manual.
  *
  * Each entry is tagged with a key in history.state; an entry without one is new. Router.replace()
  * keeps the state, so typing a search query stays on the same entry.
@@ -68,17 +70,17 @@ export function startScrollMemory(win: Window = window): () => void {
     frame = win.requestAnimationFrame(step);
   }
 
-  function onHashChange() {
+  function onEntryChange() {
     const { key, isNew } = tagCurrentEntry();
     current = key;
     scrollTo(isNew ? 0 : (positions.get(key) ?? 0));
   }
 
   win.addEventListener('scroll', onScroll, { passive: true });
-  win.addEventListener('hashchange', onHashChange);
+  win.addEventListener(ENTRY_CHANGE_EVENT, onEntryChange);
   return () => {
     restoring?.cancel();
     win.removeEventListener('scroll', onScroll);
-    win.removeEventListener('hashchange', onHashChange);
+    win.removeEventListener(ENTRY_CHANGE_EVENT, onEntryChange);
   };
 }

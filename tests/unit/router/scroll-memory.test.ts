@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { startScrollMemory } from '../../../src/lib/router/scroll-memory';
+import { ENTRY_CHANGE_EVENT } from '../../../src/lib/router/router.svelte';
 
 /** A window with a history stack, a page height that limits scrolling, and manually run frames. */
 class FakeWindow extends EventTarget {
@@ -58,17 +59,17 @@ class FakeWindow extends EventTarget {
     this.#entries = this.#entries.slice(0, this.#index + 1);
     this.#entries.push({ state: null });
     this.#index++;
-    this.dispatchEvent(new Event('hashchange'));
+    this.dispatchEvent(new Event(ENTRY_CHANGE_EVENT));
   }
 
   back() {
     this.#index--;
-    this.dispatchEvent(new Event('hashchange'));
+    this.dispatchEvent(new Event(ENTRY_CHANGE_EVENT));
   }
 
   forward() {
     this.#index++;
-    this.dispatchEvent(new Event('hashchange'));
+    this.dispatchEvent(new Event(ENTRY_CHANGE_EVENT));
   }
 }
 

@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { kodiAlbumId, kodiArtistId, kodiGenreId } from '../../../src/lib/library/ids';
-import { hrefFor, parseHash, Router } from '../../../src/lib/router/router.svelte';
+import {
+  ENTRY_CHANGE_EVENT,
+  hrefFor,
+  parseHash,
+  Router,
+} from '../../../src/lib/router/router.svelte';
 
 describe('parseHash', () => {
   it.each([
@@ -67,6 +72,87 @@ describe('Router', () => {
     router.navigate({ name: 'album', id: kodiAlbumId(3) });
     expect(window.location.hash).toBe('#/album/k%3A3');
     expect(router.route).toEqual({ name: 'album', id: 'k:3' });
+  });
+
+  it('navigate() pushes a history entry instead of a fragment navigation', () => {
+    router = new Router(window);
+    const before = window.history.length;
+    let hashChanges = 0;
+    const countHashChange = () => hashChanges++;
+    window.addEventListener('hashchange', countHashChange);
+    try {
+      router.navigate({ name: 'artists' });
+      expect(window.history.length).toBe(before + 1);
+      router.navigate({ name: 'artists' });
+      expect(window.history.length).toBe(before + 1);
+    } finally {
+      window.removeEventListener('hashchange', countHashChange);
+    }
+    expect(hashChanges).toBe(0);
+  });
+
+  it('announces each new history entry once', () => {
+    router = new Router(window);
+    let entryChanges = 0;
+    const countEntryChange = () => entryChanges++;
+    window.addEventListener(ENTRY_CHANGE_EVENT, countEntryChange);
+    try {
+      router.navigate({ name: 'settings' });
+      router.navigate({ name: 'settings' });
+      router.replace({ name: 'search', query: 'a' });
+      expect(entryChanges).toBe(1);
+
+      // Going back: the browser fires popstate and then hashchange for the same traversal.
+      window.history.replaceState(null, '', '#/albums');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      expect(router.route).toEqual({ name: 'albums' });
+      expect(entryChanges).toBe(2);
+    } finally {
+      window.removeEventListener(ENTRY_CHANGE_EVENT, countEntryChange);
+    }
+  });
+
+  describe('tapping a link', () => {
+    /** Returns whether the router took over the click. jsdom then never follows the link. */
+    function tap(link: HTMLElement, init: MouseEventInit = {}): boolean {
+      let claimed = false;
+      const recordAndCancel = (event: Event) => {
+        claimed = event.defaultPrevented;
+        event.preventDefault();
+      };
+      window.addEventListener('click', recordAndCancel, { once: true });
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+      return claimed;
+    }
+
+    function addLink(attributes: Record<string, string>): HTMLAnchorElement {
+      const link = document.createElement('a');
+      for (const [name, value] of Object.entries(attributes)) link.setAttribute(name, value);
+      link.append(document.createElement('span'));
+      document.body.append(link);
+      return link;
+    }
+
+    afterEach(() => document.body.replaceChildren());
+
+    it('routes an in-app link through the History API', () => {
+      router = new Router(window);
+      const link = addLink({ href: '#/artist/k%3A7' });
+      const before = window.history.length;
+      expect(tap(link.firstElementChild as HTMLElement)).toBe(true);
+      expect(router.route).toEqual({ name: 'artist', id: 'k:7' });
+      expect(window.location.hash).toBe('#/artist/k%3A7');
+      expect(window.history.length).toBe(before + 1);
+    });
+
+    it('leaves other links and modified clicks to the browser', () => {
+      router = new Router(window);
+      expect(tap(addLink({ href: 'https://kodi.tv/' }))).toBe(false);
+      expect(tap(addLink({ href: '#/settings', target: '_blank' }))).toBe(false);
+      expect(tap(addLink({ href: '#/settings' }), { metaKey: true })).toBe(false);
+      expect(router.route).toEqual({ name: 'albums' });
+    });
   });
 
   it('replace() updates hash and route without a new history entry', () => {
