@@ -28,11 +28,12 @@ def check_name(raw: str) -> str:
     return name
 
 
-def path_of(folder: str, name: str) -> str:
-    return os.path.join(folder, name + ".m3u")
+def path_of(folder: str, name: str) -> bytes:
+    # bytes, because Kodi's Python has an ASCII filesystem encoding
+    return os.path.join(folder.encode("utf-8"), (name + ".m3u").encode("utf-8"))
 
 
-def read_paths(path: str) -> list[str]:
+def read_paths(path: bytes) -> list[str]:
     try:
         with open(path, encoding="utf-8") as handle:
             lines = [line.strip() for line in handle]
@@ -53,7 +54,7 @@ def look_up_entry(file: str, rpc: Callable[[str, dict], dict]) -> dict:
     return {"file": file, "song": song}
 
 
-def read_entries(path: str, rpc: Callable[[str, dict], dict]) -> list[dict]:
+def read_entries(path: bytes, rpc: Callable[[str, dict], dict]) -> list[dict]:
     return [look_up_entry(file, rpc) for file in read_paths(path)]
 
 
@@ -70,9 +71,9 @@ def resolve_entry(entry: str, rpc: Callable[[str, dict], dict]) -> str:
     raise ValueError(f"bad entry: {entry}")
 
 
-def write_playlist(folder: str, path: str, files: list[str]) -> None:
+def write_playlist(path: bytes, files: list[str]) -> None:
     content = "#EXTM3U\n" + "".join(f"{file}\n" for file in files)
-    temporary = tempfile.NamedTemporaryFile(dir=folder, suffix=".tmp", delete=False, mode="w", encoding="utf-8")
+    temporary = tempfile.NamedTemporaryFile(dir=os.path.dirname(path), suffix=b".tmp", delete=False, mode="w", encoding="utf-8")
     try:
         with temporary:
             temporary.write(content)
@@ -88,7 +89,7 @@ def save(folder: str, name: str, entries: list[str], rpc: Callable[[str, dict], 
     if must_be_new and os.path.exists(path):
         raise PlaylistError("exists")
     files = [resolve_entry(entry, rpc) for entry in entries]
-    write_playlist(folder, path, files)
+    write_playlist(path, files)
     return {"changed": [name], "entries": read_entries(path, rpc)}
 
 
@@ -150,7 +151,7 @@ def main() -> None:
     import xbmcvfs
 
     folder = xbmcvfs.translatePath("special://profile/playlists/music/")
-    os.makedirs(folder, exist_ok=True)
+    os.makedirs(folder.encode("utf-8"), exist_ok=True)
 
     def rpc(method: str, params: dict) -> dict:
         response = json.loads(xbmc.executeJSONRPC(json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})))

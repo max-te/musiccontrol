@@ -1,4 +1,6 @@
 import os
+import subprocess
+import sys
 
 import pytest
 
@@ -185,3 +187,46 @@ def test_file_outside_library_gives_no_song(tmp_path, details):
     assert reply["ok"] is True
     assert reply["entries"][0]["song"]["songid"] == 1
     assert reply["entries"][1] == {"file": "/x/new.mp3", "song": None}
+
+
+SUBPROCESS_SCRIPT = """
+import sys
+import playlists
+
+assert sys.getfilesystemencoding().lower() in ("ascii", "ansi_x3.4-1968"), sys.getfilesystemencoding()
+folder = sys.argv[1]
+name = "Sonntagsfr\\u00fchst\\u00fcck"
+renamed = "Fr\\u00fchst\\u00fcck & Co"
+
+
+def rpc(method, params):
+    if method == "AudioLibrary.GetSongDetails":
+        return {"songdetails": {"songid": 1, "file": "/music/a/01.mp3"}}
+    raise playlists.RpcError("not in library")
+
+
+def call(*argv):
+    replies = []
+    playlists.handle(list(argv), folder, rpc, replies.append, print)
+    return replies[0]
+
+
+assert call("save", "r1", name, "song:1")["ok"] is True
+assert call("read", "r2", name)["entries"][0]["file"] == "/music/a/01.mp3"
+assert call("rename", "r3", name, renamed)["changed"] == [name, renamed]
+assert call("delete", "r4", renamed)["ok"] is True
+print("done")
+"""
+
+
+def test_non_ascii_names_work_under_ascii_filesystem_encoding(tmp_path):
+    env = {"PATH": os.environ.get("PATH", ""), "LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
+    addon = os.path.dirname(playlists.__file__)
+    result = subprocess.run(
+        [sys.executable, "-c", SUBPROCESS_SCRIPT, str(tmp_path)],
+        env={**env, "PYTHONPATH": addon},
+        capture_output=True,
+        text=True,
+    )
+    assert result.stdout.strip().endswith("done"), result.stdout + result.stderr
+    assert list(tmp_path.iterdir()) == []
