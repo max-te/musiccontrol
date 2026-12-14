@@ -169,8 +169,14 @@
     }
   }
 
+  /**
+   * Goes back to the list entry instead of replacing this one. A replace would leave two list
+   * entries in a row, so the list's back arrow would land on the same page and do nothing.
+   */
   async function deletePlaylist() {
-    if (await save(() => playlistService.delete(name))) router.replace({ name: 'playlists' });
+    if (!(await save(() => playlistService.delete(name)))) return;
+    if (history.length > 1) history.back();
+    else router.replace({ name: 'playlists' });
   }
 
   // Each action captures its values: ActionSheet calls onclose (clearing menuFor) before onselect.
