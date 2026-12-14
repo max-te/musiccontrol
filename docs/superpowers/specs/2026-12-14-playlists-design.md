@@ -85,6 +85,9 @@ method that saves a playlist or writes a file.
   connection (code 1006), which the app would treat as a connection loss.
 - Python in the Kodi container writes files as ASCII unless told otherwise. The helper must open files with
   `encoding="utf-8"`.
+- **Deviation – file names:** Kodi's embedded Python also uses ASCII for file names, so saving a playlist
+  named with an umlaut failed with `UnicodeEncodeError`. The helper passes UTF-8-encoded `bytes` paths to
+  every file operation (open, exists, replace, rename, remove, the temporary file's folder).
 - `Files.GetDirectory` on the playlist folder lists every `.m3u` file, with `filetype: "directory"` when
   Kodi can open it as a playlist and `filetype: "file"` otherwise. Names with umlauts, `&`, `#`, `%` and `?`
   are listed and read correctly.
@@ -245,6 +248,9 @@ exception, logs it with `xbmc.log` and replies `failed`, so a missing reply mean
 - The app sends song ids rather than paths because of Kodi's request size limit (§3): an id costs about
   eight bytes in the request, a path about a hundred. This fits several thousand songs into one call,
   where paths would stop near 600.
+- **Deviation – `create <id> <name> <entry>…`:** an added command that works like `save` but replies
+  `exists` when the playlist already exists, so "Neue Playlist…" never replaces a playlist of the same
+  name made on the other device.
 - `rename <id> <old> <new>` renames the file. It replies `exists` when `<new>` exists and `not_found` when
   `<old>` does not.
 - `delete <id> <name>` deletes the file. Deleting a missing file succeeds, so a repeated tap does no harm.
@@ -263,6 +269,10 @@ exception, logs it with `xbmc.log` and replies `failed`, so a missing reply mean
   keeping entries with the `.m3u` extension of either `filetype` (§3). A missing folder counts as no
   playlists.
 - Notification type `Other.playlists` with params `{ sender: string; data: HelperReply }`.
+- **Deviation – notification sender:** the RPC client hands notification handlers only `params.data`.
+  It now passes the notification's `sender` as a second argument (`handler(data, sender)`), so
+  `Other.playlists` is typed `HelperReply` and `PlaylistService` checks the sender argument. Existing
+  one-argument handlers are unaffected.
 
 ### 5.3 `PlaylistService` (`src/lib/playlists/playlist-service.ts`)
 
@@ -342,3 +352,17 @@ Record outcomes as deviations in this spec:
 - How long `read` and `save` take on the Pi for a few hundred songs (one `Files.GetFileDetails` per entry),
   so the 10 s timeout fits.
 - The same behaviour on LibreELEC 12 on the real Pi, in particular the file encoding.
+
+### Outcomes (dockerized Kodi 21, 2026-12-14)
+
+- **Open:** the measurements on the real Pi (`read` and `save` for a few hundred songs, umlauts in names on
+  LibreELEC 12) are still to do. `REPLY_TIMEOUT_MS` stays at 10 s until then.
+- The file name encoding (§3), the `create` command (§5.1) and the notification sender (§5.2) are recorded
+  as deviations where they apply.
+- **Deviation – stale positions:** `remove` and `move` reject a position outside the current playlist with
+  a `RangeError` and send no `save`, because a position from a page that the other device has since
+  shortened would otherwise save a wrong list. The page shows the generic save error and reloads.
+- **Observed – drag right after an edit:** every confirmed edit broadcasts, and the open playlist page
+  reloads, which gives its rows new keys. A drag started while that reload is in flight (within a few
+  hundred milliseconds of the previous edit) is dropped: the row snaps back and nothing is saved. The E2E
+  test reloads the page before its drag for that reason.

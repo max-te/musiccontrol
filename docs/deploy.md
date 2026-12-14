@@ -27,6 +27,11 @@ mise run package    # → webinterface.musiccontrol-<version>.zip
 Install the new zip the same way (Install from zip file). Kodi replaces the old version.
 Then reload the home-screen app (close and reopen it).
 
+**Updating to 0.5.0 (saved playlists):** install the zip once, or restart Kodi after
+`mise run deploy`. Version 0.5.0 changes `addon.xml` (it adds the playlist helper script), and Kodi
+reads `addon.xml` only at startup. Until then the Playlisten tab cannot load, because the helper
+does not run.
+
 ## Verification on the Pi (do this for the first install and after Kodi updates)
 
 | Check                              | Expected                                          |
