@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { ChevronLeft, Ellipsis, Play, Shuffle } from '@lucide/svelte';
+  import { Ellipsis, Play, Shuffle } from '@lucide/svelte';
   import { getServices } from '../app/context';
   import { m, trackCount } from '../lib/i18n';
   import { PlaylistHelperError } from '../lib/playlists/errors';
@@ -14,6 +14,7 @@
   import { moved } from '../ui/queue-list';
   import { withErrorToast } from '../ui/toasts.svelte';
   import { randomStartIndex } from './album-view';
+  import BackButton from './BackButton.svelte';
   import { DetailResource } from './detail-resource.svelte';
   import { enqueueTracks } from './enqueue';
   import { onVisible } from './on-visible';
@@ -172,11 +173,6 @@
     if (await save(() => playlistService.delete(name))) router.replace({ name: 'playlists' });
   }
 
-  function back() {
-    if (history.length > 1) history.back();
-    else router.navigate({ name: 'playlists' });
-  }
-
   // Each action captures its values: ActionSheet calls onclose (clearing menuFor) before onselect.
   const headerActions = $derived.by((): SheetAction[] => {
     const list = tracks;
@@ -245,7 +241,7 @@
 </script>
 
 <div class="topbar">
-  <IconButton label={m.back()} onclick={back}><ChevronLeft /></IconButton>
+  <BackButton fallback={{ name: 'playlists' }} />
 </div>
 
 {#if !live}
