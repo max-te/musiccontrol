@@ -25,15 +25,40 @@ function detail(name: string, titles: readonly string[]): PlaylistDetail {
   const tracks = titles.map((title, i) => track(i + 1, title));
   return {
     name,
-    entries: tracks.map((t, i) => ({
+    entries: tracks.map((t) => ({
       kind: 'track',
-      key: `${i}:/m/${t.title}.mp3`,
+      key: `/m/${t.title}.mp3#0`,
       file: `/m/${t.title}.mp3`,
       track: t,
     })),
     tracks,
     totalDuration: tracks.length * 60,
   };
+}
+
+/** A promise settled from the test, for edits still waiting on Kodi. */
+function deferred() {
+  let resolve!: () => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<void>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const shownTitles = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll('.tracks .title'), (title) => title.textContent);
+
+async function chooseRowAction(title: string, action: string) {
+  await fireEvent.click(
+    screen.getByRole('button', { name: 'Weitere Aktionen', description: title }),
+  );
+  await fireEvent.click(
+    within(screen.getByRole('dialog', { name: title })).getByRole('button', { name: action }),
+  );
 }
 
 function setup(name = 'Sonntag') {
@@ -112,5 +137,94 @@ describe('Playlist', () => {
     await waitFor(() =>
       expect(stub.router.replace).toHaveBeenCalledExactlyOnceWith({ name: 'playlists' }),
     );
+  });
+
+  describe('while edits are still saving', () => {
+    it('a reload in between never reverts the list', async () => {
+      const { stub, show } = setup();
+      const first = deferred();
+      const second = deferred();
+      stub.playlistService.move
+        .mockImplementationOnce(() => first.promise)
+        .mockImplementationOnce(() => second.promise);
+      const { container } = show();
+      await screen.findByRole('button', { name: /Eins/ });
+
+      await chooseRowAction('Eins', 'Nach unten');
+      await chooseRowAction('Eins', 'Nach unten');
+      expect(stub.playlistService.move.mock.calls).toEqual([
+        ['Sonntag', 0, 1],
+        ['Sonntag', 1, 2],
+      ]);
+      expect(shownTitles(container)).toEqual(['Zwei', 'Drei', 'Eins']);
+
+      // Kodi has stored the first move only.
+      stub.playlistService.get.mockResolvedValue(detail('Sonntag', ['Zwei', 'Eins', 'Drei']));
+      first.resolve();
+      stub.emitChange(['Sonntag']);
+      await flush();
+      await flush();
+      expect(shownTitles(container)).toEqual(['Zwei', 'Drei', 'Eins']);
+
+      stub.playlistService.get.mockResolvedValue(detail('Sonntag', ['Zwei', 'Drei', 'Eins']));
+      second.resolve();
+      stub.emitChange(['Sonntag']);
+      await waitFor(() => expect(stub.playlistService.get).toHaveBeenCalledTimes(2));
+      await flush();
+      expect(shownTitles(container)).toEqual(['Zwei', 'Drei', 'Eins']);
+    });
+
+    it('after a failed move it shows what Kodi stored once nothing is pending', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { stub, show } = setup();
+      const first = deferred();
+      const second = deferred();
+      stub.playlistService.move
+        .mockImplementationOnce(() => first.promise)
+        .mockImplementationOnce(() => second.promise);
+      const { container } = show();
+      await screen.findByRole('button', { name: /Eins/ });
+
+      await chooseRowAction('Eins', 'Nach unten');
+      await chooseRowAction('Eins', 'Nach unten');
+      first.reject(new PlaylistHelperError('failed'));
+      await flush();
+      await flush();
+      expect(toasts.items.map((toast) => toast.message)).toEqual([
+        'Playlist konnte nicht gespeichert werden',
+      ]);
+      expect(stub.playlistService.get).toHaveBeenCalledOnce();
+      expect(shownTitles(container)).toEqual(['Zwei', 'Drei', 'Eins']);
+
+      // Only the second move (positions 1 and 2) reached Kodi.
+      stub.playlistService.get.mockResolvedValue(detail('Sonntag', ['Eins', 'Drei', 'Zwei']));
+      second.resolve();
+      await waitFor(() => expect(shownTitles(container)).toEqual(['Eins', 'Drei', 'Zwei']));
+      expect(stub.playlistService.get).toHaveBeenCalledTimes(2);
+    });
+
+    it('drops a read that started before an edit and reads again', async () => {
+      const { stub, show } = setup();
+      const { container } = show();
+      await screen.findByRole('button', { name: /Eins/ });
+
+      let answerStaleRead!: () => void;
+      stub.playlistService.get.mockImplementationOnce(
+        () =>
+          new Promise<PlaylistDetail>((resolve) => {
+            answerStaleRead = () => resolve(detail('Sonntag', ['Eins', 'Zwei', 'Drei']));
+          }),
+      );
+      stub.emitChange(['Sonntag']);
+      await waitFor(() => expect(stub.playlistService.get).toHaveBeenCalledTimes(2));
+
+      stub.playlistService.get.mockResolvedValue(detail('Sonntag', ['Zwei', 'Eins', 'Drei']));
+      await chooseRowAction('Eins', 'Nach unten');
+      await flush();
+      answerStaleRead();
+      await waitFor(() => expect(stub.playlistService.get).toHaveBeenCalledTimes(3));
+      await flush();
+      expect(shownTitles(container)).toEqual(['Zwei', 'Eins', 'Drei']);
+    });
   });
 });

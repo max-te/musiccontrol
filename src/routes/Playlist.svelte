@@ -4,6 +4,7 @@
   import { getServices } from '../app/context';
   import { m, trackCount } from '../lib/i18n';
   import { PlaylistHelperError } from '../lib/playlists/errors';
+  import type { PlaylistDetail, PlaylistEntry } from '../lib/playlists/types';
   import { hrefFor } from '../lib/router/router.svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
   import type { SheetAction } from '../ui/action-sheet';
@@ -24,7 +25,7 @@
 
   const { playlistService, playback, queueService, player, connection, router } = getServices();
 
-  const detail = new DetailResource(() => playlistService.get(name));
+  const detail = new DetailResource(readSettled);
   const live = $derived(connection.mode !== 'http');
   const canControl = $derived(connection.status === 'connected');
   // Assigned on a move or removal, so the list changes before the save completes.
@@ -47,8 +48,26 @@
   let confirmingDelete = $state(false);
   let renaming = $state(false);
 
-  /** Set when a reload is asked for during a load, which may already be stale. */
+  /** Bumped by each optimistic edit, so a read started before it is dropped. */
+  let editEpoch = 0;
+  /** Saves not finished yet; a read ending meanwhile may lack them. */
+  let pendingSaves = 0;
+  let idle = Promise.resolve();
+  let markIdle = () => {};
+  /** Set when a reload is asked for after the current read started. */
   let reloadAgain = false;
+
+  /** Reads once no save is pending, and again if an edit came during the read. */
+  async function readSettled(): Promise<PlaylistDetail> {
+    for (;;) {
+      await idle;
+      // This read covers every reload asked for until now.
+      reloadAgain = false;
+      const epoch = editEpoch;
+      const read = await playlistService.get(name);
+      if (epoch === editEpoch && pendingSaves === 0) return read;
+    }
+  }
 
   async function reload() {
     if (connection.status !== 'connected' || !live) return;
@@ -94,22 +113,35 @@
 
   /** Runs an edit; a failure reloads, so the page shows what Kodi stored. */
   async function save(edit: () => Promise<void>): Promise<boolean> {
-    const saved = await runPlaylistCommand(async () => {
-      await edit();
-      return true;
-    });
-    if (!saved) void reload();
-    return saved === true;
+    if (pendingSaves++ === 0) idle = new Promise((resolve) => (markIdle = resolve));
+    try {
+      const saved = await runPlaylistCommand(async () => {
+        await edit();
+        return true;
+      });
+      if (!saved) void reload();
+      return saved === true;
+    } finally {
+      if (--pendingSaves === 0) markIdle();
+    }
+  }
+
+  /** Shows the edit at once and saves it in the background. */
+  function editOptimistically(next: PlaylistEntry[], edit: () => Promise<void>) {
+    editEpoch++;
+    entries = next;
+    void save(edit);
   }
 
   function move(from: number, to: number) {
-    entries = moved(entries, from, to);
-    void save(() => playlistService.move(name, from, to));
+    editOptimistically(moved(entries, from, to), () => playlistService.move(name, from, to));
   }
 
   function removeAt(position: number) {
-    entries = entries.filter((_, i) => i !== position);
-    void save(() => playlistService.remove(name, position));
+    editOptimistically(
+      entries.filter((_, i) => i !== position),
+      () => playlistService.remove(name, position),
+    );
   }
 
   async function rename(next: string) {
