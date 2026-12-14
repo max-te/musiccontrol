@@ -36,6 +36,11 @@ export class FakeRpc implements RpcCaller {
     for (const handler of this.#handlers.get(method) ?? []) handler(data, sender);
   }
 
+  /** How many handlers are subscribed to `method`. */
+  handlerCount(method: string): number {
+    return this.#handlers.get(method)?.size ?? 0;
+  }
+
   methods(): string[] {
     return this.calls.map((c) => c.method);
   }

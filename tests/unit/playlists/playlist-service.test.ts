@@ -336,6 +336,19 @@ describe('PlaylistService replies', () => {
     await rejected;
   });
 
+  it('rejects and unsubscribes when sending fails', async () => {
+    const { rpc, service } = setup();
+    const disconnected = new Error('WebSocket closed');
+    let subscribed = -1;
+    rpc.respond('Addons.ExecuteAddon', () => {
+      subscribed = rpc.handlerCount('Other.playlists');
+      throw disconnected;
+    });
+    await expect(service.get('P')).rejects.toBe(disconnected);
+    expect(subscribed).toBe(1);
+    expect(rpc.handlerCount('Other.playlists')).toBe(0);
+  });
+
   it('refuses oversized requests before sending', async () => {
     const { rpc, helper, service } = setup();
     helper.playlists.set('P', [songEntry(1)]);

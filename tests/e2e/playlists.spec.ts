@@ -9,7 +9,8 @@ const ZWEI_SEITEN = [
   'Fünfter Titel',
 ];
 
-test.beforeEach(async () => {
+/** Names of the playlist files Kodi has stored. */
+async function storedNames(): Promise<string[]> {
   let files: { file: string }[] = [];
   try {
     ({ files = [] } = (await rpc('Files.GetDirectory', {
@@ -17,12 +18,13 @@ test.beforeEach(async () => {
       media: 'music',
     })) as { files?: { file: string }[] });
   } catch {
-    // Kodi answers a missing folder with an error: no playlists to delete.
+    // Kodi answers a missing folder with an error: no playlists.
   }
-  for (const { file } of files) {
-    const name = file.slice(file.lastIndexOf('/') + 1).replace(/\.m3u$/i, '');
-    await callHelper('delete', name);
-  }
+  return files.map(({ file }) => file.slice(file.lastIndexOf('/') + 1).replace(/\.m3u$/i, ''));
+}
+
+test.beforeEach(async () => {
+  for (const name of await storedNames()) await callHelper('delete', name);
 });
 
 test.afterEach(async () => {
@@ -31,15 +33,20 @@ test.afterEach(async () => {
   await rpc('Playlist.Clear', { playlistid: 0 });
 });
 
-/** Creates a playlist with the songs of "Zwei Seiten" in album order, bypassing the UI. */
-async function createZweiSeitenPlaylist(name: string) {
+/** The songs of "Zwei Seiten" in album order, as helper arguments. */
+async function zweiSeitenSongArgs(): Promise<string[]> {
   const { songs = [] } = (await rpc('AudioLibrary.GetSongs', {
     filter: { field: 'album', operator: 'is', value: 'Zwei Seiten' },
     properties: ['disc', 'track'],
   })) as { songs?: { songid: number; disc: number; track: number }[] };
   songs.sort((a, b) => a.disc - b.disc || a.track - b.track);
   expect(songs).toHaveLength(ZWEI_SEITEN.length);
-  await callHelper('create', name, ...songs.map((song) => `song:${song.songid}`));
+  return songs.map((song) => `song:${song.songid}`);
+}
+
+/** Creates a playlist with the songs of "Zwei Seiten" in album order, bypassing the UI. */
+async function createZweiSeitenPlaylist(name: string) {
+  await callHelper('create', name, ...(await zweiSeitenSongArgs()));
 }
 
 /** Song titles as Kodi stores them in the playlist. */
@@ -280,4 +287,31 @@ test('another device sees changes without reloading', async ({ page, browser }, 
   } finally {
     await other.close();
   }
+});
+
+/** Saves, reads, renames and deletes through the helper; Kodi re-parses every argument. */
+async function roundTripName(name: string, renamed: string) {
+  const songs = await zweiSeitenSongArgs();
+  expect(await callHelper('create', name, ...songs)).toMatchObject({ ok: true, changed: [name] });
+  const reversed = [...songs].reverse();
+  expect(await callHelper('save', name, ...reversed)).toMatchObject({ ok: true, changed: [name] });
+  expect(await storedTitles(name)).toEqual([...ZWEI_SEITEN].reverse());
+  expect(await storedNames()).toEqual([name]);
+  expect(await callHelper('rename', name, renamed)).toMatchObject({
+    ok: true,
+    changed: [name, renamed],
+  });
+  expect(await storedNames()).toEqual([renamed]);
+  expect(await callHelper('delete', renamed)).toMatchObject({ ok: true, changed: [renamed] });
+  expect(await storedNames()).toEqual([]);
+}
+
+test('quotes and an ampersand in a name survive the helper', async () => {
+  await roundTripName('Pop ("alt") & Omas Hits', '"Best of" Omas Hits & Co.');
+});
+
+// Kodi 21 splits ExecuteAddon arguments at commas, although each one arrives as a JSON string.
+// The helper then gets extra arguments and refuses the command, so nothing is written.
+test.fail('a comma in a name does not survive the helper', async () => {
+  await roundTripName('Rock, Pop ("alt") & Omas Hits', 'Rock, Pop ("neu") & Omas Hits');
 });
