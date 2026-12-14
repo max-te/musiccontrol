@@ -394,7 +394,7 @@ export class KodiApi {
   }
 
   // --- volume ---
-  setVolume(volume: 'increment' | 'decrement'): Promise<unknown> {
+  setVolume(volume: 'increment' | 'decrement' | number): Promise<unknown> {
     return this.#rpc.call('Application.SetVolume', { volume });
   }
 

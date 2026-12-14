@@ -77,6 +77,10 @@ export class PlaybackService {
     else await this.#api.setVolume('decrement');
   }
 
+  async setVolume(level: number): Promise<void> {
+    await this.#api.setVolume(level);
+  }
+
   async toggleMute(): Promise<void> {
     if (this.#volumeMode === 'action') await this.#api.executeAction('mute');
     else await this.#api.setMute('toggle');

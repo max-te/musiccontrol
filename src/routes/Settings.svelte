@@ -9,12 +9,13 @@
     m,
     type LanguageChoice,
   } from '../lib/i18n';
+  import type { VolumeControlStyle } from '../lib/playback/volume-control.svelte';
   import { withErrorToast } from '../ui/toasts.svelte';
   import { mirrorStatusView } from './mirror-status';
   import { formFromOverrides, overridesFromForm } from './settings-form';
 
   const services = getServices();
-  const { connection, maintenance, mirror, mediaSession } = services;
+  const { connection, maintenance, mirror, mediaSession, volumeControl } = services;
   const mirrorView = $derived(mirrorStatusView(mirror, getLocale()));
   const mirrorBusy = $derived(mirror.status === 'checking' || mirror.status === 'syncing');
 
@@ -230,6 +231,19 @@
   {:else}
     <p class="hint">{m.settings_media_keys_unavailable()}</p>
   {/if}
+</section>
+
+<section>
+  <h2>{m.settings_volume()}</h2>
+  <select
+    aria-label={m.settings_volume()}
+    value={volumeControl.style}
+    onchange={(event) => volumeControl.setStyle(event.currentTarget.value as VolumeControlStyle)}
+  >
+    <option value="slider">{m.settings_volume_slider()}</option>
+    <option value="buttons">{m.settings_volume_buttons()}</option>
+  </select>
+  <p class="hint">{m.settings_volume_hint()}</p>
 </section>
 
 <section>

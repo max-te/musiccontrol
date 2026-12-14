@@ -159,6 +159,14 @@ describe('PlaybackService volume', () => {
     ]);
   });
 
+  it('sets an absolute level with Application.SetVolume in both modes', async () => {
+    for (const mode of ['setvolume', 'action'] as const) {
+      const { rpc, service } = setup(0, mode);
+      await service.setVolume(42);
+      expect(rpc.calls).toEqual([{ method: 'Application.SetVolume', params: { volume: 42 } }]);
+    }
+  });
+
   it('uses Input.ExecuteAction in action mode (CEC fallback)', async () => {
     const { rpc, service } = setup(0, 'action');
     await service.volumeUp();

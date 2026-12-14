@@ -54,6 +54,7 @@ describe('KodiApi requests', () => {
       'Application.SetVolume',
       { volume: 'increment' },
     ],
+    ['setVolume level', (a) => a.setVolume(42), 'Application.SetVolume', { volume: 42 }],
     ['setMute', (a) => a.setMute('toggle'), 'Application.SetMute', { mute: 'toggle' }],
     [
       'executeAction',

@@ -22,6 +22,7 @@ import { MirrorSync } from '../lib/mirror/mirror-sync.svelte';
 import { IndexedDbMirrorStore } from '../lib/mirror/store';
 import { CommandQueue } from '../lib/playback/command-queue';
 import { PlaybackService } from '../lib/playback/playback-service';
+import { VolumeControl } from '../lib/playback/volume-control.svelte';
 import { DEFAULT_VOLUME_MODE } from '../lib/playback/volume-mode';
 import { PlayerStore } from '../lib/player/player-store.svelte';
 import { QueueService } from '../lib/queue/queue-service';
@@ -38,6 +39,7 @@ export interface Services {
   genres: CachedList<GenreSummary>;
   search: SearchStore;
   playback: PlaybackService;
+  volumeControl: VolumeControl;
   player: PlayerStore;
   mediaSession: MediaSessionBridge;
   queue: QueueStore;
@@ -99,6 +101,7 @@ export function createServices(win: Window = window): Services {
     volumeMode: DEFAULT_VOLUME_MODE,
     commands,
   });
+  const volumeControl = new VolumeControl(win.localStorage);
   const queue = new QueueStore(api);
   const queueService = new QueueService(api, {
     commands,
@@ -171,6 +174,7 @@ export function createServices(win: Window = window): Services {
     playback,
     player,
     mediaSession,
+    volumeControl,
     queue,
     queueService,
     maintenance,

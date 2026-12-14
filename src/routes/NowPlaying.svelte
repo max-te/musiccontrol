@@ -32,7 +32,8 @@
 
   let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
-  const { player, playback, artwork, connection, router, queue, queueService } = getServices();
+  const { player, playback, artwork, connection, router, queue, queueService, volumeControl } =
+    getServices();
 
   let now = $state(Date.now());
   let preview = $state<number | null>(null);
@@ -55,6 +56,26 @@
   });
 
   $effect(() => () => clearTimeout(committedTimer));
+
+  // Same hold for the volume slider, until Kodi reports a new volume (or 1.5 s).
+  let committedVolume = $state.raw<{ level: number; previous: number } | null>(null);
+  let committedVolumeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function commitVolume(level: number) {
+    clearTimeout(committedVolumeTimer);
+    committedVolume = { level, previous: player.volume };
+    committedVolumeTimer = setTimeout(() => (committedVolume = null), 1500);
+    act(() => playback.setVolume(level));
+  }
+
+  $effect(() => {
+    if (committedVolume && player.volume !== committedVolume.previous) {
+      clearTimeout(committedVolumeTimer);
+      committedVolume = null;
+    }
+  });
+
+  $effect(() => () => clearTimeout(committedVolumeTimer));
 
   $effect(() => {
     if (!open) return;
@@ -282,20 +303,30 @@
         >
           <VolumeX />
         </IconButton>
-        <IconButton
-          label={m.player_volume_down()}
-          disabled={connection.status !== 'connected'}
-          onclick={() => act(() => playback.volumeDown())}
-        >
-          <Volume1 />
-        </IconButton>
-        <IconButton
-          label={m.player_volume_up()}
-          disabled={connection.status !== 'connected'}
-          onclick={() => act(() => playback.volumeUp())}
-        >
-          <Volume2 />
-        </IconButton>
+        {#if volumeControl.style === 'slider'}
+          <Slider
+            value={committedVolume?.level ?? player.volume}
+            max={100}
+            label={m.player_volume()}
+            disabled={connection.status !== 'connected'}
+            oncommit={commitVolume}
+          />
+        {:else}
+          <IconButton
+            label={m.player_volume_down()}
+            disabled={connection.status !== 'connected'}
+            onclick={() => act(() => playback.volumeDown())}
+          >
+            <Volume1 />
+          </IconButton>
+          <IconButton
+            label={m.player_volume_up()}
+            disabled={connection.status !== 'connected'}
+            onclick={() => act(() => playback.volumeUp())}
+          >
+            <Volume2 />
+          </IconButton>
+        {/if}
       </div>
     {:else}
       <p class="idle">{m.nothing_playing()}</p>
@@ -399,8 +430,7 @@
     justify-content: space-between;
   }
   .volume {
-    justify-content: center;
-    gap: var(--space-5);
+    gap: var(--space-3);
   }
   .idle {
     margin-top: 30vh;
