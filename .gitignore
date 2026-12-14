@@ -8,3 +8,4 @@ test-results/
 .env
 project.inlang/cache/
 __pycache__/
+.vitest/

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import IdleBar from '../../src/ui/IdleBar.svelte';
 
 describe('IdleBar', () => {

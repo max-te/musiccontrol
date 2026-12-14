@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import Cover from '../../src/ui/Cover.svelte';
 
 const placeholder = { initials: 'AR', hue: 200 };

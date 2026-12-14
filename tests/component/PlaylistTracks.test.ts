@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import PlaylistTracks from '../../src/ui/PlaylistTracks.svelte';
 import type { PlaylistRow } from '../../src/ui/playlist-tracks';
 

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { KodiApi } from '../../../src/lib/kodi/api/api';
 import {
   MUSICCONTROL_ADDON_ID,

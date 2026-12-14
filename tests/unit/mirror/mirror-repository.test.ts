@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import type { AlbumId, ArtistId, GenreId } from '../../../src/lib/library/ids';
 import {
   AlbumNotFoundError,

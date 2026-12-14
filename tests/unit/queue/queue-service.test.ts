@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { KodiApi } from '../../../src/lib/kodi/api/api';
 import { kodiAlbumId, kodiTrackId } from '../../../src/lib/library/ids';
 import type { Track } from '../../../src/lib/library/types';

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { SearchIndex } from '../../../src/lib/mirror/search-index';
 import type { MirrorSong } from '../../../src/lib/mirror/types';
 import { mirrorAlbum, mirrorSong, sampleRecords } from '../../helpers/mirror-records';

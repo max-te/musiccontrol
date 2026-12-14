@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { SearchStore } from '../../../src/lib/library/search-store.svelte';
 import type { SearchResults } from '../../../src/lib/library/types';
 

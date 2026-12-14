@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { describeKodi, probeKodi } from '../../../src/lib/connection/probe';
 
 const appProps = { name: 'Kodi', version: { major: 21, minor: 2, revision: '', tag: 'stable' } };

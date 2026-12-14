@@ -19,7 +19,7 @@ description = "svelte-check + TypeScript"
 run = "npm run check"
 
 [tasks.lint]
-description = "ESLint + Prettier"
+description = "Oxlint + Oxfmt"
 run = "npm run lint"
 
 [tasks.build]

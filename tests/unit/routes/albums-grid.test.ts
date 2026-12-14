@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vite-plus/test';
 import { kodiAlbumId } from '../../../src/lib/library/ids';
 import { sortKey } from '../../../src/lib/library/sort';
 import type { AlbumSummary } from '../../../src/lib/library/types';

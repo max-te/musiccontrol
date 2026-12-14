@@ -1,6 +1,6 @@
 import { Disc3, Settings } from '@lucide/svelte';
 import { render, screen } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import TabBar from '../../src/ui/TabBar.svelte';
 
 describe('TabBar', () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { dropIndex, moved } from '../../../src/ui/queue-list';
 
 describe('dropIndex', () => {
