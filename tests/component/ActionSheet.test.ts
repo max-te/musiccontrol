@@ -62,4 +62,22 @@ describe('ActionSheet', () => {
     await rerender({ open: false });
     expect(container.querySelector('dialog')).not.toHaveAttribute('open');
   });
+
+  it('renders group headings once per group', () => {
+    render(ActionSheet, {
+      open: true,
+      title: 'Playlist',
+      actions: [
+        { label: 'Eins', onselect: vi.fn() },
+        { label: 'Zwei', onselect: vi.fn(), group: 'R' },
+        { label: 'Drei', onselect: vi.fn(), group: 'R' },
+        { label: 'Vier', onselect: vi.fn(), group: 'A' },
+      ],
+      onclose: vi.fn(),
+    });
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['R', 'A']);
+    const labels = ['Eins', 'Zwei', 'Drei', 'Vier'];
+    for (const label of labels) expect(screen.getByRole('button', { name: label })).toBeVisible();
+    expect(screen.getAllByRole('button')).toHaveLength(5); // four actions + cancel
+  });
 });

@@ -50,7 +50,10 @@
   <div class="content">
     <p class="title">{title}</p>
     <ul>
-      {#each actions as action (action.label)}
+      {#each actions as action, i (action.label)}
+        {#if action.group && action.group !== actions[i - 1]?.group}
+          <li class="group"><h2>{action.group}</h2></li>
+        {/if}
         <li>
           <button type="button" disabled={action.disabled} onclick={() => choose(action)}>
             {action.label}
@@ -97,6 +100,13 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .group h2 {
+    margin: var(--space-2) 0 0;
+    padding: var(--space-1) var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--text-s);
+    font-weight: 600;
   }
   button {
     width: 100%;

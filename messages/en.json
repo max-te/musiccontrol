@@ -129,5 +129,7 @@
   "party_start": "Party mix",
   "party_active": "Party mix is on",
   "party_stop": "End",
-  "party_stop_label": "End party mix"
+  "party_stop_label": "End party mix",
+  "save": "Save",
+  "playlist_name_label": "Name"
 }

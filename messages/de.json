@@ -129,5 +129,7 @@
   "party_start": "Zufallsmix",
   "party_active": "Zufallsmix läuft",
   "party_stop": "Beenden",
-  "party_stop_label": "Zufallsmix beenden"
+  "party_stop_label": "Zufallsmix beenden",
+  "save": "Speichern",
+  "playlist_name_label": "Name"
 }
