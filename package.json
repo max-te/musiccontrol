@@ -3,6 +3,7 @@
   "version": "0.6.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev": "vp dev",
     "build": "vp build && node scripts/write-addon-xml.mjs",
@@ -38,8 +39,5 @@
   "dependencies": {
     "@leeoniya/ufuzzy": "^1.0.19",
     "@lucide/svelte": "^1.77.0"
-  },
-  "overrides": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000"
   }
 }

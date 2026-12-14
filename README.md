@@ -18,8 +18,8 @@ webinterface addon. Design: `docs/superpowers/specs/`.
 Requirements: [mise](https://mise.jdx.dev), Docker with compose, ffmpeg.
 
 ```sh
-mise install                 # node + uv
-npm install
+mise install                 # node + pnpm + uv
+pnpm install
 mise run sample:generate     # messy sample MP3 library → tools/sample-library/out
 mise run kodi:up sample      # Kodi 21 in Docker on :8080 / :9090
 mise run kodi:scan           # scan library (and enable the addon if dist/ is built)

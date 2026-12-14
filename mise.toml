@@ -1,5 +1,6 @@
 [tools]
 node = "26"
+pnpm = "12"
 uv = "latest"
 
 [env]
@@ -7,11 +8,11 @@ _.path = ["{{config_root}}/node_modules/.bin"]
 
 [tasks.dev]
 description = "Vite dev server; proxies Kodi at KODI_URL (default http://localhost:8080)"
-run = "npm run dev"
+run = "pnpm run dev"
 
 [tasks.test]
 description = "Unit, component and helper tests"
-run = ["npm test", "mise run test:addon"]
+run = ["pnpm test", "mise run test:addon"]
 
 [tasks."test:addon"]
 description = "Helper script tests (pytest via uv)"
@@ -19,15 +20,15 @@ run = "uv run --with pytest pytest -q tests/addon"
 
 [tasks.check]
 description = "svelte-check + TypeScript"
-run = "npm run check"
+run = "pnpm run check"
 
 [tasks.lint]
 description = "Oxlint + Oxfmt"
-run = "npm run lint"
+run = "pnpm run lint"
 
 [tasks.build]
 description = "Production build into dist/"
-run = "npm run build"
+run = "pnpm run build"
 
 [tasks."sample:generate"]
 description = "Generate the messy sample MP3 library into tools/sample-library/out"
@@ -60,16 +61,16 @@ run = "uv run tools/icons/generate.py"
 
 [tasks.package]
 description = "Build and zip the Kodi addon"
-run = "npm run build && node scripts/package.mjs"
+run = "pnpm run build && node scripts/package.mjs"
 
 [tasks.deploy]
 description = "Build and copy dist/ onto the CoreELEC/LibreELEC box over ssh (target: arg or KODI_SSH in .env)"
 usage = 'arg "[target]" help="user@host, defaults to KODI_SSH"'
-run = 'npm run build && scripts/deploy.sh ${usage_target:-}'
+run = 'pnpm run build && scripts/deploy.sh ${usage_target:-}'
 
 [tasks."test:e2e"]
 description = "Playwright E2E (WebKit iPhone + iPad) against dockerized Kodi (sample profile)"
-run = "npx playwright test"
+run = "pnpm exec playwright test"
 
 [tasks."test:e2e:docker"]
 description = "Same as test:e2e, but WebKit runs in the official Playwright container (for hosts without WebKit deps)"
@@ -77,4 +78,4 @@ run = "scripts/e2e-docker.sh"
 
 [tasks."test:parity"]
 description = "Compare the library mirror with live Kodi answers (needs dockerized Kodi, sample profile)"
-run = "npm run test:parity"
+run = "pnpm run test:parity"
