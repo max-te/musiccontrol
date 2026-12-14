@@ -64,6 +64,13 @@ def test_save_writes_m3u_and_replies_entries(tmp_path):
     }
 
 
+def test_arguments_are_percent_decoded(tmp_path):
+    name = 'Rock, Pop ("alt") 100%'
+    reply = run(tmp_path, "save", "r1", "Rock%2C%20Pop%20(%22alt%22)%20100%25", "song:3", "file:/x/A%2C%20B.mp3")
+    assert read(tmp_path, name) == "#EXTM3U\n/music/b/01 Come Together.mp3\n/x/A, B.mp3\n"
+    assert reply["changed"] == [name]
+
+
 def test_read_single_song_playlist(tmp_path):
     run(tmp_path, "save", "r1", "One", "song:3")
     reply = run(tmp_path, "read", "r2", "One")

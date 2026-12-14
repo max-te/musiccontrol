@@ -6,6 +6,7 @@ import sys
 import tempfile
 import traceback
 from collections.abc import Callable
+from urllib.parse import unquote
 
 SENDER = "webinterface.musiccontrol"
 SONG_PROPERTIES = ["title", "displayartist", "albumid", "album", "track", "disc", "duration", "thumbnail"]
@@ -136,7 +137,9 @@ def handle(
     try:
         if len(argv) < 2:
             raise ValueError("missing command or request id")
-        result = run_command(argv[0], argv[2:], folder, rpc)
+        # Arguments arrive percent-encoded, because Kodi splits ExecuteAddon arguments at commas.
+        args = [unquote(arg) for arg in argv[2:]]
+        result = run_command(argv[0], args, folder, rpc)
         reply = {"request": request, "ok": True, **result}
     except PlaylistError as error:
         reply = {"request": request, "ok": False, "error": error.code}

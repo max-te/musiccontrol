@@ -98,6 +98,15 @@ export function withTimeout(promise, ms, what) {
 }
 
 /**
+ * Encodes a helper argument like the app's PlaylistService does, because Kodi splits
+ * ExecuteAddon arguments at commas.
+ * @param {string} argument
+ */
+function encodeArgument(argument) {
+  return encodeURIComponent(argument).replaceAll('%3A', ':').replaceAll('%2F', '/');
+}
+
+/**
  * Run the playlist helper and resolve with the data of its matching `Other.playlists` reply.
  * @param {string} command
  * @param {...string} args
@@ -115,7 +124,10 @@ export async function callHelper(command, ...args) {
         jsonrpc: '2.0',
         id: nextId++,
         method: 'Addons.ExecuteAddon',
-        params: { addonid: 'webinterface.musiccontrol', params: [command, request, ...args] },
+        params: {
+          addonid: 'webinterface.musiccontrol',
+          params: [command, request, ...args.map(encodeArgument)],
+        },
       }),
     );
     return await withTimeout(reply, 10_000, `playlist helper reply to "${command}"`);

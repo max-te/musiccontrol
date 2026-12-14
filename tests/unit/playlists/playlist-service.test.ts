@@ -62,7 +62,8 @@ class FakeHelper {
   failure: Failure | null = null;
 
   reply(params: readonly string[]): HelperReply {
-    const [command = '', request = '', ...args] = params;
+    const [command = '', request = '', ...encoded] = params;
+    const args = encoded.map(decodeURIComponent);
     if (this.failure?.command === command) return { request, ok: false, error: this.failure.error };
     const ok = (changed: string[], entries?: HelperEntry[]): HelperReply =>
       entries ? { request, ok: true, changed, entries } : { request, ok: true, changed };
@@ -180,6 +181,22 @@ describe('PlaylistService reading', () => {
     const error = await service.get('P').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(PlaylistHelperError);
     expect((error as PlaylistHelperError).code).toBe('not_found');
+  });
+});
+
+describe('PlaylistService arguments', () => {
+  it('percent-encodes arguments so Kodi cannot split them at commas', async () => {
+    const { rpc, helper, service } = setup();
+    helper.playlists.set('Rock, Pop 100%', [{ file: '/x/A, B.mp3', song: null }]);
+    expect(await service.add('Rock, Pop 100%', [track(2)])).toBe(1);
+    expect(helperCalls(rpc)).toEqual([
+      ['read', 'r1', 'Rock%2C%20Pop%20100%25'],
+      ['save', 'r2', 'Rock%2C%20Pop%20100%25', 'file:/x/A%2C%20B.mp3', 'song:2'],
+    ]);
+    expect(helper.playlists.get('Rock, Pop 100%')).toEqual([
+      { file: '/x/A, B.mp3', song: null },
+      songEntry(2),
+    ]);
   });
 });
 

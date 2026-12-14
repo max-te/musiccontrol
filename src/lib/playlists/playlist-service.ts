@@ -123,7 +123,7 @@ export class PlaylistService {
   /** Runs a helper command and waits for the broadcast reply carrying its request id. */
   async #call(command: string, args: readonly string[]): Promise<OkReply> {
     const request = this.#requestId();
-    const params = [command, request, ...args];
+    const params = [command, request, ...args.map(encodeArgument)];
     if (new TextEncoder().encode(JSON.stringify(params)).length > MAX_REQUEST_BYTES) {
       throw new PlaylistTooLargeError();
     }
@@ -157,6 +157,11 @@ function songArgs(tracks: readonly Track[]): string[] {
 
 function songArg(track: Track): string {
   return `song:${songIdsOf([track])[0]}`;
+}
+
+/** Percent-encodes a helper argument, because Kodi splits ExecuteAddon arguments at commas. */
+function encodeArgument(argument: string): string {
+  return encodeURIComponent(argument).replaceAll('%3A', ':').replaceAll('%2F', '/');
 }
 
 function checkPosition(args: readonly string[], position: number): void {

@@ -310,8 +310,7 @@ test('quotes and an ampersand in a name survive the helper', async () => {
   await roundTripName('Pop ("alt") & Omas Hits', '"Best of" Omas Hits & Co.');
 });
 
-// Kodi 21 splits ExecuteAddon arguments at commas, although each one arrives as a JSON string.
-// The helper then gets extra arguments and refuses the command, so nothing is written.
-test.fail('a comma in a name does not survive the helper', async () => {
-  await roundTripName('Rock, Pop ("alt") & Omas Hits', 'Rock, Pop ("neu") & Omas Hits');
+// Kodi 21 splits ExecuteAddon arguments at commas, so the arguments travel percent-encoded.
+test('a comma and a percent sign in a name survive the helper', async () => {
+  await roundTripName('Rock, Pop ("alt") & Omas Hits', 'Rock, Pop 100% ("neu")');
 });

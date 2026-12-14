@@ -218,6 +218,10 @@ the "Add to playlist…" action is disabled.
 `params: [command, requestId, …arguments]` (the script sees them as `sys.argv[1:]`). `requestId` is a random
 string chosen by the app.
 
+**Deviation – encoded arguments:** Kodi 21 splits ExecuteAddon arguments at commas, so the app
+percent-encodes each argument (`encodeURIComponent`, with `:` and `/` left readable) and the script decodes
+it with `urllib.parse.unquote`. Names and file paths with commas, `%` and quotes then arrive intact.
+
 **Reply.** When the command has finished, the script calls `JSONRPC.NotifyAll` with
 `sender: "webinterface.musiccontrol"`, `message: "playlists"` and the reply as `data`. Every WebSocket
 client receives it as the notification `Other.playlists`:
@@ -357,8 +361,8 @@ Record outcomes as deviations in this spec:
 
 - **Open:** the measurements on the real Pi (`read` and `save` for a few hundred songs, umlauts in names on
   LibreELEC 12) are still to do. `REPLY_TIMEOUT_MS` stays at 10 s until then.
-- The file name encoding (§3), the `create` command (§5.1) and the notification sender (§5.2) are recorded
-  as deviations where they apply.
+- The file name encoding (§3), the `create` command and the encoded arguments (§5.1) and the notification
+  sender (§5.2) are recorded as deviations where they apply.
 - **Deviation – stale positions:** `remove` and `move` reject a position outside the current playlist with
   a `RangeError` and send no `save`, because a position from a page that the other device has since
   shortened would otherwise save a wrong list. The page shows the generic save error and reloads.
