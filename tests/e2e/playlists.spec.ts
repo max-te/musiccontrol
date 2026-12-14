@@ -174,10 +174,6 @@ test('reorder, remove, rename and delete', async ({ page }) => {
   await expect.poll(() => trackTitles(page)).toEqual(afterMove);
   await expect.poll(() => storedTitles('Sonntagsfrühstück')).toEqual(afterMove);
 
-  // Reload so the drag starts on a settled list; the broadcast reload re-keys the rows.
-  await page.reload();
-  await expect.poll(() => trackTitles(page)).toEqual(afterMove);
-
   // Drag Zweiter Titel down two rows by its handle.
   const handle = rows.filter({ hasText: 'Zweiter Titel' }).locator('.handle');
   const box = (await handle.boundingBox())!;

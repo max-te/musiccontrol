@@ -78,14 +78,14 @@ describe('PlaylistTracks', () => {
     render(PlaylistTracks, {
       rows: [
         {
-          key: '0:/music/Abbey Road/01 Come Together.mp3',
+          key: '/music/Abbey Road/01 Come Together.mp3#0',
           title: 'Come Together',
           artist: 'The Beatles',
           duration: 259,
           available: true,
         },
         {
-          key: '1:/music/Abbey Road/02 Something.mp3',
+          key: '/music/Abbey Road/02 Something.mp3#0',
           title: 'Something',
           artist: 'The Beatles',
           duration: 183,

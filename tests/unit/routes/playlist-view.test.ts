@@ -28,9 +28,9 @@ function track(id: number): Track {
 }
 
 const entries: PlaylistEntry[] = [
-  { kind: 'track', key: '0:/m/a.mp3', file: '/m/a.mp3', track: track(1) },
-  { kind: 'missing', key: '1:/x/weg.mp3', file: '/x/weg.mp3', label: 'weg.mp3' },
-  { kind: 'track', key: '2:/m/b.mp3', file: '/m/b.mp3', track: track(2) },
+  { kind: 'track', key: '/m/a.mp3#0', file: '/m/a.mp3', track: track(1) },
+  { kind: 'missing', key: '/x/weg.mp3#0', file: '/x/weg.mp3', label: 'weg.mp3' },
+  { kind: 'track', key: '/m/b.mp3#0', file: '/m/b.mp3', track: track(2) },
 ];
 
 describe('playlistErrorMessage', () => {
@@ -68,7 +68,7 @@ describe('nameProblemMessage', () => {
 describe('playlistRows', () => {
   it('shows a track with its title, artist and duration', () => {
     expect(playlistRows(entries, 'Nicht in der Bibliothek')[0]).toEqual({
-      key: '0:/m/a.mp3',
+      key: '/m/a.mp3#0',
       title: 'Titel 1',
       artist: 'ABBA',
       duration: 90,
@@ -78,7 +78,7 @@ describe('playlistRows', () => {
 
   it('shows a missing entry by its file name, unavailable', () => {
     expect(playlistRows(entries, 'Nicht in der Bibliothek')[1]).toEqual({
-      key: '1:/x/weg.mp3',
+      key: '/x/weg.mp3#0',
       title: 'weg.mp3',
       artist: 'Nicht in der Bibliothek',
       duration: 0,

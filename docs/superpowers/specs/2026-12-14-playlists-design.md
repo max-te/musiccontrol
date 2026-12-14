@@ -362,7 +362,5 @@ Record outcomes as deviations in this spec:
 - **Deviation – stale positions:** `remove` and `move` reject a position outside the current playlist with
   a `RangeError` and send no `save`, because a position from a page that the other device has since
   shortened would otherwise save a wrong list. The page shows the generic save error and reloads.
-- **Observed – drag right after an edit:** every confirmed edit broadcasts, and the open playlist page
-  reloads, which gives its rows new keys. A drag started while that reload is in flight (within a few
-  hundred milliseconds of the previous edit) is dropped: the row snaps back and nothing is saved. The E2E
-  test reloads the page before its drag for that reason.
+- **Deviation – row keys:** a playlist row's key is its file plus its occurrence (`/m/a.mp3#0`), not its
+  position, so a reload during a drag keeps the dragged row.

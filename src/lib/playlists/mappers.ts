@@ -3,9 +3,13 @@ import { mapTrack } from '../library/mappers';
 import { baseName } from './names';
 import type { PlaylistDetail, PlaylistEntry } from './types';
 
+/** Keys are file plus occurrence, so they survive reorders and reloads during a drag. */
 export function mapHelperEntries(entries: readonly HelperEntry[]): PlaylistEntry[] {
-  return entries.map(({ file, song }, position): PlaylistEntry => {
-    const key = `${position}:${file}`;
+  const seen = new Map<string, number>();
+  return entries.map(({ file, song }): PlaylistEntry => {
+    const occurrence = seen.get(file) ?? 0;
+    seen.set(file, occurrence + 1);
+    const key = `${file}#${occurrence}`;
     return song
       ? { kind: 'track', key, file, track: mapTrack(song) }
       : { kind: 'missing', key, file, label: baseName(file) };
