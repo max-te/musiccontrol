@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { ChevronLeft, Ellipsis, Play, Shuffle } from '@lucide/svelte';
+  import { Ellipsis, Play, Shuffle } from '@lucide/svelte';
   import { getServices } from '../app/context';
   import { placeholderFor } from '../lib/artwork/artwork';
   import { m } from '../lib/i18n';
@@ -17,12 +17,13 @@
   import AlbumGrid from './AlbumGrid.svelte';
   import { randomStartIndex } from './album-view';
   import { sortAlbums } from './albums-grid';
+  import BackButton from './BackButton.svelte';
   import { DetailResource } from './detail-resource.svelte';
   import TrackMenu, { type TrackMenuTarget } from './TrackMenu.svelte';
 
   let { id }: { id: ArtistId } = $props();
 
-  const { library, playback, player, artwork, connection, router } = getServices();
+  const { library, playback, player, artwork, connection } = getServices();
 
   const detail = new DetailResource(() => library.getArtist(id));
   const ownAlbums = $derived(detail.value ? sortAlbums(detail.value.albums, 'artist') : []);
@@ -51,15 +52,10 @@
   function playTrack(track: Track) {
     void withErrorToast(() => playInAlbum(library, playback, track), m.toast_playback_failed());
   }
-
-  function back() {
-    if (history.length > 1) history.back();
-    else router.navigate({ name: 'artists' });
-  }
 </script>
 
 <div class="topbar">
-  <IconButton label={m.back()} onclick={back}><ChevronLeft /></IconButton>
+  <BackButton fallback={{ name: 'artists' }} />
 </div>
 
 {#if detail.error instanceof ArtistNotFoundError}

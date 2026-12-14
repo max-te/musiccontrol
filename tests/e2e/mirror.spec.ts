@@ -40,7 +40,7 @@ test('a typo search finds the song once the library is on the device', async ({ 
 test('after a reload the album grid comes from the device', async ({ page }) => {
   await waitForMirror(page);
   const sent = recordRequests(page);
-  await page.goto('/#/');
+  await page.goto('/#/albums');
   await page.reload();
   await expect(page.getByRole('link', { name: /Arrival/ })).toBeVisible();
   // Counting albums for the change check is fine; loading the album list is not.

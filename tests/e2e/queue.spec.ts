@@ -8,7 +8,7 @@ test.afterEach(async () => {
 });
 
 async function playZweiSeiten(page: Page, title = 'Erster Titel') {
-  await page.goto('/');
+  await page.goto('/#/albums');
   await page.getByRole('link', { name: /Zwei Seiten/ }).click();
   await page
     .getByRole('main')

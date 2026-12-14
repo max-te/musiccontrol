@@ -8,7 +8,7 @@ test.afterEach(async () => {
 });
 
 test('play a track from a multi-disc album and control it in Now Playing', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/albums');
 
   await page.getByRole('link', { name: /Zwei Seiten/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Zwei Seiten' })).toBeVisible();
@@ -61,7 +61,7 @@ test('play a track from a multi-disc album and control it in Now Playing', async
 });
 
 test('album grid shows the sample library and the A–Z order', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/albums');
   const titles = page.locator('ul.grid li .title');
   await expect(titles.first()).toHaveText('20 Jahre Bravo Hits');
   await expect(page.getByRole('link', { name: /Ohne Cover/ })).toBeVisible();

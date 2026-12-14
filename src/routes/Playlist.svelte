@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { ChevronLeft, Ellipsis, Play, Shuffle } from '@lucide/svelte';
+  import { Ellipsis, Play, Shuffle } from '@lucide/svelte';
   import { getServices } from '../app/context';
   import { m, trackCount } from '../lib/i18n';
   import { PlaylistHelperError } from '../lib/playlists/errors';
@@ -14,6 +14,7 @@
   import { moved } from '../ui/queue-list';
   import { withErrorToast } from '../ui/toasts.svelte';
   import { randomStartIndex } from './album-view';
+  import BackButton from './BackButton.svelte';
   import { DetailResource } from './detail-resource.svelte';
   import { enqueueTracks } from './enqueue';
   import { onVisible } from './on-visible';
@@ -168,13 +169,14 @@
     }
   }
 
+  /**
+   * Goes back to the list entry instead of replacing this one. A replace would leave two list
+   * entries in a row, so the list's back arrow would land on the same page and do nothing.
+   */
   async function deletePlaylist() {
-    if (await save(() => playlistService.delete(name))) router.replace({ name: 'playlists' });
-  }
-
-  function back() {
+    if (!(await save(() => playlistService.delete(name)))) return;
     if (history.length > 1) history.back();
-    else router.navigate({ name: 'playlists' });
+    else router.replace({ name: 'playlists' });
   }
 
   // Each action captures its values: ActionSheet calls onclose (clearing menuFor) before onselect.
@@ -245,7 +247,7 @@
 </script>
 
 <div class="topbar">
-  <IconButton label={m.back()} onclick={back}><ChevronLeft /></IconButton>
+  <BackButton fallback={{ name: 'playlists' }} />
 </div>
 
 {#if !live}

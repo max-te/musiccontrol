@@ -124,19 +124,36 @@ describe('Playlist', () => {
     await waitFor(() => expect(stub.playlistService.get).toHaveBeenCalledTimes(2));
   });
 
-  it('deletes after confirmation and returns to the list', async () => {
-    const { stub, show } = setup();
-    show();
+  async function deleteSonntag() {
     await screen.findByRole('button', { name: /Eins/ });
     await fireEvent.click(screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!);
     const menu = screen.getByRole('dialog', { name: 'Sonntag' });
     await fireEvent.click(within(menu).getByRole('button', { name: 'Löschen' }));
     const confirm = screen.getByRole('dialog', { name: '„Sonntag“ löschen?' });
     await fireEvent.click(within(confirm).getByRole('button', { name: 'Löschen' }));
+  }
+
+  it('deletes after confirmation and goes back to the list it came from', async () => {
+    vi.spyOn(history, 'length', 'get').mockReturnValue(3);
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    const { stub, show } = setup();
+    show();
+    await deleteSonntag();
     expect(stub.playlistService.delete).toHaveBeenCalledExactlyOnceWith('Sonntag');
+    await waitFor(() => expect(back).toHaveBeenCalledOnce());
+    expect(stub.router.replace).not.toHaveBeenCalled();
+  });
+
+  it('deletes and replaces the page with the list when there is no history', async () => {
+    vi.spyOn(history, 'length', 'get').mockReturnValue(1);
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    const { stub, show } = setup();
+    show();
+    await deleteSonntag();
     await waitFor(() =>
       expect(stub.router.replace).toHaveBeenCalledExactlyOnceWith({ name: 'playlists' }),
     );
+    expect(back).not.toHaveBeenCalled();
   });
 
   describe('while edits are still saving', () => {

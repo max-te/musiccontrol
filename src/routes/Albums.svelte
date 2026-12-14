@@ -14,6 +14,7 @@
     type AlbumSort,
   } from './albums-grid';
   import AlbumGrid from './AlbumGrid.svelte';
+  import LibrarySectionTitle from './LibrarySectionTitle.svelte';
 
   const { albums, connection, queueService } = getServices();
 
@@ -39,7 +40,7 @@
 </script>
 
 <header>
-  <h1>{m.albums_title()}</h1>
+  <LibrarySectionTitle title={m.albums_title()} />
   <div class="sort" role="group" aria-label={m.albums_sort_label()}>
     <button type="button" aria-pressed={sort === 'title'} onclick={() => setSort('title')}>
       {m.albums_sort_title()}
@@ -93,10 +94,6 @@
     justify-content: space-between;
     gap: var(--space-3);
     margin-bottom: var(--space-4);
-  }
-  h1 {
-    margin: 0;
-    font-size: var(--text-xl);
   }
   .sort {
     display: flex;

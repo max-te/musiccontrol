@@ -133,6 +133,7 @@
   "save": "Save",
   "playlist_name_label": "Name",
   "nav_playlists": "Playlists",
+  "nav_library": "Library",
   "playlists_new": "New playlist",
   "playlists_empty": "No playlists yet",
   "playlists_load_error": "The playlists could not be loaded.",

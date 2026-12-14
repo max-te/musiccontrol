@@ -9,13 +9,14 @@ import {
 
 describe('parseHash', () => {
   it.each([
-    ['', { name: 'albums' }],
-    ['#/', { name: 'albums' }],
+    ['', { name: 'library' }],
+    ['#/', { name: 'library' }],
+    ['#/library', { name: 'library' }],
     ['#/albums', { name: 'albums' }],
     ['#/settings', { name: 'settings' }],
     ['#/album/k%3A12', { name: 'album', id: 'k:12' }],
     ['#/album/k:12', { name: 'album', id: 'k:12' }],
-    ['#/album/garbage', { name: 'albums' }],
+    ['#/album/garbage', { name: 'library' }],
     ['#/artists', { name: 'artists' }],
     ['#/artist/k%3A7', { name: 'artist', id: 'k:7' }],
     ['#/artist/garbage', { name: 'artists' }],
@@ -24,10 +25,10 @@ describe('parseHash', () => {
     ['#/search?q=abba', { name: 'search', query: 'abba' }],
     ['#/search?q=sin%C3%A9ad%20o', { name: 'search', query: 'sinéad o' }],
     ['#/search?q=', { name: 'search', query: '' }],
-    ['#/artists/x', { name: 'albums' }],
+    ['#/artists/x', { name: 'library' }],
     ['#/genre/k%3A2', { name: 'genre', id: 'k:2' }],
     ['#/genre/nope', { name: 'search', query: '' }],
-    ['#/nope', { name: 'albums' }],
+    ['#/nope', { name: 'library' }],
   ])('%s', (hash, route) => {
     expect(parseHash(hash)).toEqual(route);
   });
@@ -40,6 +41,11 @@ describe('hrefFor', () => {
     expect(parseHash(hrefFor(route))).toEqual(route);
     expect(hrefFor({ name: 'albums' })).toBe('#/albums');
     expect(hrefFor({ name: 'settings' })).toBe('#/settings');
+  });
+
+  it('encodes the library route', () => {
+    expect(hrefFor({ name: 'library' })).toBe('#/library');
+    expect(parseHash(hrefFor({ name: 'library' }))).toEqual({ name: 'library' });
   });
 
   it('encodes new routes', () => {
@@ -175,7 +181,7 @@ describe('Router', () => {
       expect(tap(addLink({ href: 'https://kodi.tv/' }))).toBe(false);
       expect(tap(addLink({ href: '#/settings', target: '_blank' }))).toBe(false);
       expect(tap(addLink({ href: '#/settings' }), { metaKey: true })).toBe(false);
-      expect(router.route).toEqual({ name: 'albums' });
+      expect(router.route).toEqual({ name: 'library' });
     });
   });
 

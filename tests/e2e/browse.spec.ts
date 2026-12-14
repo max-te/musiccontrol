@@ -40,7 +40,7 @@ test('artist page separates own albums from songs on samplers', async ({ page })
 test('album and Now Playing link to the artist page', async ({ page }) => {
   const artistHeading = page.getByRole('heading', { level: 1, name: /^abba$/i });
 
-  await page.goto('/');
+  await page.goto('/#/albums');
   await page.getByRole('link', { name: /Arrival/ }).click();
   await page.getByRole('main').getByRole('button', { name: 'ABBA', exact: true }).click();
   await expect(artistHeading).toBeVisible();
@@ -70,7 +70,7 @@ test('genre tile opens the albums of that genre', async ({ page }) => {
   );
 });
 
-test('the five tabs fit an iPhone SE without horizontal overflow', async ({ page }) => {
+test('the three tabs fit an iPhone SE without horizontal overflow', async ({ page }) => {
   await page.goto('/#/search?q=ab');
   await expect(page.getByRole('heading', { name: 'Interpreten' })).toBeVisible();
   const width = page.viewportSize()!.width;
@@ -79,7 +79,7 @@ test('the five tabs fit an iPhone SE without horizontal overflow', async ({ page
   );
   // The tab bar is position: fixed and so does not count in scrollWidth; check each tab's box.
   const tabs = page.getByRole('navigation').getByRole('link');
-  await expect(tabs).toHaveCount(5);
+  await expect(tabs).toHaveCount(3);
   for (const tab of await tabs.all()) {
     const box = (await tab.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -89,7 +89,7 @@ test('the five tabs fit an iPhone SE without horizontal overflow', async ({ page
 
 test('an album opens at the top and going back returns to the scrolled grid', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 420 });
-  await page.goto('/');
+  await page.goto('/#/albums');
   const tile = page.getByRole('link', { name: /Zwei Seiten/ });
   await expect(tile).toBeAttached();
   // Mobile WebKit has no mouse wheel; scrollTo fires the same scroll events as a swipe.
@@ -111,4 +111,28 @@ test('an album opens at the top and going back returns to the scrolled grid', as
   await page.goBack();
   await expect(tile).toBeVisible();
   await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(Math.round(leftAt));
+});
+
+test('the app opens on the library page and each row leads to its section', async ({ page }) => {
+  await page.goto('/');
+  const main = page.getByRole('main');
+  const libraryHeading = page.getByRole('heading', { level: 1, name: 'Mediathek' });
+  await expect(libraryHeading).toBeVisible();
+  for (const section of ['Alben', 'Interpreten', 'Playlisten']) {
+    await main.getByRole('link', { name: section, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: section })).toBeVisible();
+    await main.getByRole('button', { name: 'Zurück' }).click();
+    await expect(libraryHeading).toBeVisible();
+  }
+});
+
+test('the library tab stays lit on detail pages and returns to the library page', async ({
+  page,
+}) => {
+  await page.goto('/#/albums');
+  await page.getByRole('link', { name: /Arrival/ }).click();
+  const tab = page.getByRole('navigation').getByRole('link', { name: 'Mediathek' });
+  await expect(tab).toHaveAttribute('aria-current', 'page');
+  await tab.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mediathek' })).toBeVisible();
 });

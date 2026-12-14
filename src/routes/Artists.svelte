@@ -7,6 +7,7 @@
   import AlphabetScrubber from '../ui/AlphabetScrubber.svelte';
   import MediaRow from '../ui/MediaRow.svelte';
   import { artistDomId, artistLetterAnchors, sortArtists } from './artists-list';
+  import LibrarySectionTitle from './LibrarySectionTitle.svelte';
 
   const { artists, artwork, connection } = getServices();
 
@@ -24,7 +25,9 @@
   }
 </script>
 
-<h1>{m.artists_title()}</h1>
+<header>
+  <LibrarySectionTitle title={m.artists_title()} />
+</header>
 
 {#if artists.error && !artists.items}
   <div class="message">
@@ -57,9 +60,8 @@
 {/if}
 
 <style>
-  h1 {
-    margin: 0 0 var(--space-4);
-    font-size: var(--text-xl);
+  header {
+    margin-bottom: var(--space-4);
   }
   .list {
     margin: 0;
