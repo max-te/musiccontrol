@@ -2,6 +2,9 @@
 node = "26"
 uv = "latest"
 
+[env]
+_.path = ["{{config_root}}/node_modules/.bin"]
+
 [tasks.dev]
 description = "Vite dev server; proxies Kodi at KODI_URL (default http://localhost:8080)"
 run = "npm run dev"
