@@ -24,6 +24,8 @@ import { CommandQueue } from '../lib/playback/command-queue';
 import { PlaybackService } from '../lib/playback/playback-service';
 import { VolumeControl } from '../lib/playback/volume-control.svelte';
 import { DEFAULT_VOLUME_MODE } from '../lib/playback/volume-mode';
+import { PlaylistService } from '../lib/playlists/playlist-service';
+import { RecentPlaylists } from '../lib/playlists/recent-playlists.svelte';
 import { PlayerStore } from '../lib/player/player-store.svelte';
 import { QueueService } from '../lib/queue/queue-service';
 import { QueueStore } from '../lib/queue/queue-store.svelte';
@@ -44,6 +46,9 @@ export interface Services {
   mediaSession: MediaSessionBridge;
   queue: QueueStore;
   queueService: QueueService;
+  playlistService: PlaylistService;
+  playlists: CachedList<string>;
+  recentPlaylists: RecentPlaylists;
   maintenance: LibraryMaintenanceStore;
   router: Router;
   endpoints: Endpoints;
@@ -112,6 +117,9 @@ export function createServices(win: Window = window): Services {
       void player.resync().catch(logBackground('Player resync'));
     },
   });
+  const recentPlaylists = new RecentPlaylists();
+  const playlistService = new PlaylistService(api, { recent: recentPlaylists });
+  const playlists = new CachedList(() => playlistService.list());
   const router = new Router(win);
   const artwork = (ref: ArtworkRef | undefined) =>
     ref ? artworkUrl(ref, endpoints.httpBase) : undefined;
@@ -124,6 +132,8 @@ export function createServices(win: Window = window): Services {
   const stops = [
     startScrollMemory(win),
     player.start(),
+    playlistService.start(),
+    playlistService.onChange(() => void playlists.refreshIfLoaded()),
     mediaSession.start(),
     maintenance.start(),
     maintenance.onJobFinished(() => {
@@ -153,11 +163,15 @@ export function createServices(win: Window = window): Services {
         .catch(logBackground('Maintenance resync'));
       void search.run();
       void mirror.check();
+      void playlists.refreshIfLoaded();
     }),
   ];
 
   const onVisibility = () => {
-    if (win.document.visibilityState === 'visible') void connection.checkAlive();
+    if (win.document.visibilityState === 'visible') {
+      void connection.checkAlive();
+      void playlists.refreshIfLoaded();
+    }
   };
   win.document.addEventListener('visibilitychange', onVisibility);
 
@@ -177,6 +191,9 @@ export function createServices(win: Window = window): Services {
     volumeControl,
     queue,
     queueService,
+    playlistService,
+    playlists,
+    recentPlaylists,
     maintenance,
     router,
     endpoints,
