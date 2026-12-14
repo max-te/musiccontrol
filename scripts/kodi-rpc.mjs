@@ -78,3 +78,43 @@ export function withTimeout(promise, ms, what) {
     clearTimeout(timer),
   );
 }
+
+/**
+ * Run the playlist helper and resolve with the data of its matching `Other.playlists` reply.
+ * @param {string} command
+ * @param {...string} args
+ * @returns {Promise<any>}
+ */
+export async function callHelper(command, ...args) {
+  const request = Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+  const ws = new WebSocket(WS_URL);
+  try {
+    await new Promise((resolve, reject) => {
+      ws.addEventListener('open', resolve, { once: true });
+      ws.addEventListener('error', () => reject(new Error(`WebSocket ${WS_URL} failed`)), {
+        once: true,
+      });
+    });
+    const reply = new Promise((resolve) => {
+      ws.addEventListener('message', (event) => {
+        const message = JSON.parse(String(event.data));
+        if (message.method === 'Other.playlists' && message.params?.data?.request === request) {
+          resolve(message.params.data);
+        }
+      });
+    });
+    ws.send(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: nextId++,
+        method: 'Addons.ExecuteAddon',
+        params: { addonid: 'webinterface.musiccontrol', params: [command, request, ...args] },
+      }),
+    );
+    return await withTimeout(reply, 10_000, `playlist helper reply to "${command}"`);
+  } finally {
+    ws.close();
+  }
+}
