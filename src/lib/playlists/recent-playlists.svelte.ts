@@ -8,8 +8,10 @@ export class RecentPlaylists {
     this.names = [name, ...this.names.filter((n) => n !== name)].slice(0, RECENT_LIMIT);
   }
 
+  /** Keeps the position of `from`; an older `to` entry is dropped, so no name appears twice. */
   rename(from: string, to: string): void {
-    this.names = this.names.map((n) => (n === from ? to : n));
+    if (from === to || !this.names.includes(from)) return;
+    this.names = this.names.filter((n) => n !== to).map((n) => (n === from ? to : n));
   }
 
   forget(name: string): void {

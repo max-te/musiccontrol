@@ -227,4 +227,37 @@ describe('Playlist', () => {
       expect(shownTitles(container)).toEqual(['Zwei', 'Eins', 'Drei']);
     });
   });
+
+  describe('row menu', () => {
+    it('acts on its row after a reload moved it', async () => {
+      const { stub, show } = setup();
+      show();
+      await screen.findByRole('button', { name: /Eins/ });
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Weitere Aktionen', description: 'Zwei' }),
+      );
+      stub.playlistService.get.mockResolvedValue(detail('Sonntag', ['Zwei', 'Eins', 'Drei']));
+      stub.emitChange(['Sonntag']);
+      await waitFor(() => expect(stub.playlistService.get).toHaveBeenCalledTimes(2));
+      await flush();
+
+      const menu = screen.getByRole('dialog', { name: 'Zwei' });
+      await fireEvent.click(within(menu).getByRole('button', { name: 'Aus Playlist entfernen' }));
+      expect(stub.playlistService.remove).toHaveBeenCalledExactlyOnceWith('Sonntag', 0);
+    });
+
+    it('closes when a reload removed its row', async () => {
+      const { stub, show } = setup();
+      const { container } = show();
+      await screen.findByRole('button', { name: /Eins/ });
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Weitere Aktionen', description: 'Zwei' }),
+      );
+      expect(container.ownerDocument.querySelector('dialog[open]')).not.toBeNull();
+      stub.playlistService.get.mockResolvedValue(detail('Sonntag', ['Eins', 'Drei']));
+      stub.emitChange(['Sonntag']);
+      await waitFor(() => expect(shownTitles(container)).toEqual(['Eins', 'Drei']));
+      expect(container.ownerDocument.querySelector('dialog[open]')).toBeNull();
+    });
+  });
 });

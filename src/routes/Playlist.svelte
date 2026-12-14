@@ -44,7 +44,9 @@
   );
 
   let headerMenuOpen = $state(false);
-  let rowMenu = $state<number | null>(null);
+  /** Key of the row whose menu is open; a reload may move the row. */
+  let menuFor = $state<string | null>(null);
+  const menuPosition = $derived(menuFor === null ? -1 : positionOf(menuFor));
   let confirmingDelete = $state(false);
   let renaming = $state(false);
 
@@ -144,6 +146,20 @@
     );
   }
 
+  function positionOf(key: string): number {
+    return entries.findIndex((entry) => entry.key === key);
+  }
+
+  $effect(() => {
+    if (menuFor !== null && menuPosition < 0) menuFor = null;
+  });
+
+  /** Runs a menu action at the row's position when chosen (the sheet closes first). */
+  function withRow(key: string, action: (position: number) => void) {
+    const position = positionOf(key);
+    if (position >= 0) action(position);
+  }
+
   async function rename(next: string) {
     renaming = false;
     if (next === name) return;
@@ -161,7 +177,7 @@
     else router.navigate({ name: 'playlists' });
   }
 
-  // Each action captures its values: ActionSheet calls onclose (clearing rowMenu) before onselect.
+  // Each action captures its values: ActionSheet calls onclose (clearing menuFor) before onselect.
   const headerActions = $derived.by((): SheetAction[] => {
     const list = tracks;
     const noTracks = !canControl || list.length === 0;
@@ -186,8 +202,9 @@
   });
 
   const rowActions = $derived.by((): SheetAction[] => {
-    if (rowMenu === null) return [];
-    const position = rowMenu;
+    const key = menuFor;
+    const position = menuPosition;
+    if (key === null || position < 0) return [];
     const entry = entries[position];
     const list = entry?.kind === 'track' ? [entry.track] : [];
     const noTrack = !canControl || list.length === 0;
@@ -205,14 +222,24 @@
       {
         label: m.queue_move_up(),
         disabled: !canControl || position === 0,
-        onselect: () => move(position, position - 1),
+        onselect: () =>
+          withRow(key, (p) => {
+            if (p > 0) move(p, p - 1);
+          }),
       },
       {
         label: m.queue_move_down(),
         disabled: !canControl || position === entries.length - 1,
-        onselect: () => move(position, position + 1),
+        onselect: () =>
+          withRow(key, (p) => {
+            if (p < entries.length - 1) move(p, p + 1);
+          }),
       },
-      { label: m.playlist_remove(), disabled: !canControl, onselect: () => removeAt(position) },
+      {
+        label: m.playlist_remove(),
+        disabled: !canControl,
+        onselect: () => withRow(key, removeAt),
+      },
     ];
   });
 </script>
@@ -281,7 +308,7 @@
       disabled={!canControl}
       {playingKey}
       onplay={playAt}
-      onmore={(position) => (rowMenu = position)}
+      onmore={(position) => (menuFor = entries[position]?.key ?? null)}
       onmove={move}
     />
   {/if}
@@ -294,10 +321,10 @@
   onclose={() => (headerMenuOpen = false)}
 />
 <ActionSheet
-  open={rowMenu !== null}
-  title={rowMenu === null ? '' : (rows[rowMenu]?.title ?? '')}
+  open={menuPosition >= 0}
+  title={rows[menuPosition]?.title ?? ''}
   actions={rowActions}
-  onclose={() => (rowMenu = null)}
+  onclose={() => (menuFor = null)}
 />
 <ActionSheet
   open={confirmingDelete}

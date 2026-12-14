@@ -5,6 +5,7 @@ import type { Services } from '../../src/app/services';
 import { CachedList } from '../../src/lib/library/cached-list.svelte';
 import { RecentPlaylists } from '../../src/lib/playlists/recent-playlists.svelte';
 import ServicesHost from './ServicesHost.svelte';
+import { StubConnection } from './stub-connection.svelte';
 
 /** The members the playlist screens use; everything else is left out. */
 export function stubServices() {
@@ -24,7 +25,7 @@ export function stubServices() {
     }),
   };
   const stub = {
-    connection: { status: 'connected', mode: 'websocket' },
+    connection: new StubConnection(),
     playlistService,
     playlists: new CachedList(() => playlistService.list()),
     recentPlaylists: new RecentPlaylists(),

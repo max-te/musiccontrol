@@ -18,6 +18,14 @@ describe('RecentPlaylists', () => {
     expect(recent.names).toEqual(['A', 'X']);
   });
 
+  it('rename onto a remembered name keeps that name once', () => {
+    const recent = new RecentPlaylists();
+    recent.touch('B');
+    recent.touch('A');
+    recent.rename('B', 'A');
+    expect(recent.names).toEqual(['A']);
+  });
+
   it('forget removes a name', () => {
     const recent = new RecentPlaylists();
     recent.touch('A');

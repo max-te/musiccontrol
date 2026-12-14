@@ -13,7 +13,8 @@
 
   let { target, onclose }: { target: TrackMenuTarget | null; onclose: () => void } = $props();
 
-  const { playlistService, playlists, recentPlaylists } = getServices();
+  const { playlistService, playlists, recentPlaylists, connection } = getServices();
+  const disabled = $derived(connection.status !== 'connected' || connection.mode !== 'websocket');
   // Kept apart from target, which is cleared before the name dialog is answered.
   let creatingFor = $state<readonly Track[] | null>(null);
 
@@ -47,10 +48,19 @@
     const entry = (name: string, group: string | undefined): SheetAction => ({
       label: name,
       group,
+      disabled,
       onselect: () => void addTo(name, tracks),
     });
+    const create: SheetAction = {
+      label: m.playlists_new_menu(),
+      disabled,
+      onselect: () => (creatingFor = tracks),
+    };
+    if (playlists.items === null && playlists.error) {
+      return [create, { label: m.playlists_load_error(), disabled: true, onselect: () => {} }];
+    }
     return [
-      { label: m.playlists_new_menu(), onselect: () => (creatingFor = tracks) },
+      create,
       ...recent.map((name) => entry(name, grouped ? m.playlist_recent() : undefined)),
       ...rest.map((name) => entry(name, grouped ? m.playlist_all() : undefined)),
     ];

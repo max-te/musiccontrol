@@ -6,7 +6,10 @@ import type { PlaylistRow } from '../ui/playlist-tracks';
 
 export function playlistErrorMessage(error: unknown): string {
   if (error instanceof PlaylistTooLargeError) return m.toast_playlist_too_large();
-  if (error instanceof PlaylistHelperError && error.code === 'not_found') return m.playlist_gone();
+  if (error instanceof PlaylistHelperError) {
+    if (error.code === 'not_found') return m.playlist_gone();
+    if (error.code === 'exists') return m.playlist_name_taken();
+  }
   return m.toast_playlist_failed();
 }
 

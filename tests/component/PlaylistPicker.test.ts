@@ -1,3 +1,4 @@
+import { flushSync } from 'svelte';
 import { screen, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { kodiAlbumId, kodiTrackId } from '../../src/lib/library/ids';
@@ -19,9 +20,9 @@ const tracks: Track[] = [
   },
 ];
 
-function setup(recent: string[]) {
+function setup(recent: string[], list: () => Promise<string[]> = async () => ['A', 'B', 'C']) {
   const stub = stubServices();
-  stub.playlistService.list.mockResolvedValue(['A', 'B', 'C']);
+  stub.playlistService.list.mockImplementation(list);
   stub.recentPlaylists.names = recent;
   renderWithServices(stub.services, PlaylistPicker, {
     target: { title: 'Waterloo', tracks },
@@ -59,9 +60,29 @@ describe('PlaylistPicker', () => {
   it('reports songs already present', async () => {
     const stub = setup([]);
     stub.playlistService.add.mockResolvedValue(0);
-    screen.getByRole('button', { name: 'Neue Playlist…' });
     (await screen.findByRole('button', { name: 'B' })).click();
     await waitFor(() => expect(toasts.items.map((t) => t.message)).toEqual(['Schon in „B“']));
     expect(stub.playlistService.add).toHaveBeenCalledWith('B', tracks);
+  });
+
+  it('disables every entry when the connection drops while open', async () => {
+    const stub = setup([]);
+    await screen.findByRole('button', { name: 'C' });
+    flushSync(() => (stub.connection.status = 'reconnecting'));
+    for (const name of ['Neue Playlist…', 'A', 'B', 'C']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+  });
+
+  it('says when the playlists could not be loaded', async () => {
+    setup([], () => Promise.reject(new Error('timeout')));
+    const error = await screen.findByRole('button', {
+      name: 'Die Playlisten konnten nicht geladen werden.',
+    });
+    expect(error).toBeDisabled();
+    expect(buttonNames()).toEqual([
+      'Neue Playlist…',
+      'Die Playlisten konnten nicht geladen werden.',
+    ]);
   });
 });

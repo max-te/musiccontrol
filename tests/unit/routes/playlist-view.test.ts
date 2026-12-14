@@ -44,6 +44,12 @@ describe('playlistErrorMessage', () => {
     );
   });
 
+  it('says a name that already exists is taken', () => {
+    expect(playlistErrorMessage(new PlaylistHelperError('exists'))).toBe(
+      'Es gibt schon eine Playlist mit diesem Namen.',
+    );
+  });
+
   it('reports anything else as a failed save', () => {
     for (const error of [
       new PlaylistHelperError('failed'),
