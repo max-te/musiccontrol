@@ -8,6 +8,7 @@ import {
 } from '../library/ids';
 
 export type Route =
+  | { name: 'library' }
   | { name: 'albums' }
   | { name: 'album'; id: AlbumId }
   | { name: 'artists' }
@@ -35,6 +36,8 @@ export function parseHash(hash: string): Route {
   const [name, rawId, ...rest] = path.split('/').filter(Boolean);
 
   if (rawId === undefined) {
+    if (name === 'library') return { name: 'library' };
+    if (name === 'albums') return { name: 'albums' };
     if (name === 'settings') return { name: 'settings' };
     if (name === 'artists') return { name: 'artists' };
     if (name === 'playlists' || name === 'playlist') return { name: 'playlists' };
@@ -57,11 +60,13 @@ export function parseHash(hash: string): Route {
       return id ? { name: 'genre', id } : { name: 'search', query: '' };
     }
   }
-  return { name: 'albums' };
+  return { name: 'library' };
 }
 
 export function hrefFor(route: Route): string {
   switch (route.name) {
+    case 'library':
+      return '#/library';
     case 'albums':
       return '#/albums';
     case 'album':
@@ -96,7 +101,7 @@ function isPlainLeftClick(event: MouseEvent): boolean {
  * to location.hash are fragment navigations. pushState is not a navigation, so the router uses it.
  */
 export class Router {
-  route = $state<Route>({ name: 'albums' });
+  route = $state<Route>({ name: 'library' });
 
   readonly #window: Window;
   /** The hash of the shown route, so popstate and hashchange for one traversal count once. */
