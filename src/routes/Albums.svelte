@@ -1,10 +1,8 @@
 <script lang="ts">
-  import { Dices } from '@lucide/svelte';
   import { untrack } from 'svelte';
   import { getServices } from '../app/context';
   import { m } from '../lib/i18n';
   import AlphabetScrubber from '../ui/AlphabetScrubber.svelte';
-  import { withErrorToast } from '../ui/toasts.svelte';
   import {
     letterAnchors,
     loadSort,
@@ -16,7 +14,7 @@
   import AlbumGrid from './AlbumGrid.svelte';
   import LibrarySectionTitle from './LibrarySectionTitle.svelte';
 
-  const { albums, connection, queueService } = getServices();
+  const { albums, connection } = getServices();
 
   let sort = $state<AlbumSort>(loadSort(localStorage));
   const sorted = $derived(albums.items ? sortAlbums(albums.items, sort) : []);
@@ -49,16 +47,6 @@
       {m.albums_sort_artist()}
     </button>
   </div>
-  <button
-    type="button"
-    class="button"
-    disabled={connection.status !== 'connected'}
-    onclick={() =>
-      void withErrorToast(() => queueService.startPartyMode(), m.toast_playback_failed())}
-  >
-    <Dices size={20} aria-hidden="true" />
-    {m.party_start()}
-  </button>
 </header>
 
 {#if albums.error && !albums.items}

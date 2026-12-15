@@ -22,6 +22,7 @@
   import Playlists from './routes/Playlists.svelte';
   import Search from './routes/Search.svelte';
   import Settings from './routes/Settings.svelte';
+  import ShelfPage from './routes/ShelfPage.svelte';
   import ConnectionBanner from './ui/ConnectionBanner.svelte';
   import IdleBar from './ui/IdleBar.svelte';
   import MiniPlayer from './ui/MiniPlayer.svelte';
@@ -47,6 +48,7 @@
 
   const libraryRoutes = new Set<Route['name']>([
     'library',
+    'shelf',
     'albums',
     'album',
     'artists',
@@ -85,6 +87,10 @@
       onretry={() => connection.retryNow()}
       settingsHref={hrefFor({ name: 'settings' })}
     />
+  {:else if route.name === 'shelf'}
+    {#key route.shelf}
+      <ShelfPage shelf={route.shelf} />
+    {/key}
   {:else if route.name === 'albums'}
     <Albums />
   {:else if route.name === 'album'}

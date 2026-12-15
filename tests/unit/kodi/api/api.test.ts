@@ -278,6 +278,55 @@ const SONG_PROPS = [
 ];
 const ARTIST_SORT = { method: 'artist', ignorearticle: true };
 
+describe('KodiApi shelves', () => {
+  const ALBUM_FIELDS = ['title', 'displayartist', 'year', 'thumbnail', 'compilation', 'artistid'];
+  const LIMITS = { start: 0, end: 12 };
+  const cases: Array<[string, (api: KodiApi) => Promise<unknown>, string, unknown]> = [
+    [
+      'getRecentlyPlayedAlbums',
+      (a) => a.getRecentlyPlayedAlbums(12),
+      'AudioLibrary.GetRecentlyPlayedAlbums',
+      { properties: [...ALBUM_FIELDS, 'lastplayed'], limits: LIMITS },
+    ],
+    [
+      'getRecentlyAddedAlbums',
+      (a) => a.getRecentlyAddedAlbums(12),
+      'AudioLibrary.GetRecentlyAddedAlbums',
+      { properties: ALBUM_FIELDS, limits: LIMITS },
+    ],
+    [
+      'getMostPlayedAlbums',
+      (a) => a.getMostPlayedAlbums(12),
+      'AudioLibrary.GetAlbums',
+      {
+        properties: [...ALBUM_FIELDS, 'playcount'],
+        sort: { method: 'playcount', order: 'descending' },
+        limits: LIMITS,
+      },
+    ],
+    [
+      'getRandomAlbums',
+      (a) => a.getRandomAlbums(12),
+      'AudioLibrary.GetAlbums',
+      { properties: ALBUM_FIELDS, sort: { method: 'random' }, limits: LIMITS },
+    ],
+  ];
+
+  it.each(cases)(
+    '%s asks Kodi for the shelf and unwraps the albums',
+    async (_, run, method, params) => {
+      const rpc = new FakeRpc().respond(method, { albums: [{ albumid: 1 }] });
+      await expect(run(new KodiApi(rpc))).resolves.toEqual([{ albumid: 1 }]);
+      expect(rpc.calls[0]).toEqual({ method, params });
+    },
+  );
+
+  it('getRandomAlbums returns [] for an empty library (Kodi omits the key)', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetAlbums', {});
+    await expect(new KodiApi(rpc).getRandomAlbums(12)).resolves.toEqual([]);
+  });
+});
+
 describe('KodiApi artists and genres', () => {
   it('getArtists lists song artists too, sorted ignoring articles', async () => {
     const rpc = new FakeRpc().respond('AudioLibrary.GetArtists', { artists: [{ artistid: 1 }] });

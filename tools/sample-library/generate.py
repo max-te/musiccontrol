@@ -14,11 +14,13 @@ import argparse
 import colorsys
 import hashlib
 import io
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import yaml
@@ -26,6 +28,9 @@ from mutagen.id3 import APIC, ID3, TALB, TCMP, TCON, TDRC, TIT2, TPE1, TPE2, TPO
 from PIL import Image, ImageDraw
 
 TRACK_SECONDS = 60
+
+
+FIRST_ADDED = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
 
 
 def silent_mp3(path: Path, seconds: int) -> None:
@@ -108,7 +113,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         template = Path(tmp) / "silence.mp3"
         silent_mp3(template, TRACK_SECONDS)
-        for album in spec["albums"]:
+        for index, album in enumerate(spec["albums"]):
             folder = args.out / safe_name(album.get("title") or album["folder"])
             folder.mkdir()
             cover = cover_jpeg(album["title"]) if album.get("cover", True) and album.get("title") else None
@@ -119,6 +124,9 @@ def main() -> int:
                     path = folder / f"{prefix} {safe_name(track['title'])}.mp3"
                     shutil.copyfile(template, path)
                     write_tags(path, album, track, number, len(tracks), disc_number, len(discs), cover)
+                    # Kodi dates songs by file time, so later albums in the spec count as added later.
+                    added = (FIRST_ADDED + timedelta(days=index)).timestamp()
+                    os.utime(path, (added, added))
                     count += 1
 
     print(f"Wrote {count} tracks in {len(spec['albums'])} albums to {args.out}")

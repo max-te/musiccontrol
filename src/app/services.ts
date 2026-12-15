@@ -14,6 +14,14 @@ import { CachedList } from '../lib/library/cached-list.svelte';
 import { KodiLiveRepository } from '../lib/library/kodi-live-repository';
 import { LibraryMaintenanceStore } from '../lib/library/maintenance.svelte';
 import { SEARCH_DELAY_MS, SearchStore } from '../lib/library/search-store.svelte';
+import {
+  HISTORY_SHELVES,
+  loadShelf,
+  SEE_ALL_LIMIT,
+  SHELF_LIMIT,
+  type HistoryShelf,
+  type Shelf,
+} from '../lib/library/shelves';
 import type { AlbumSummary, ArtistSummary, GenreSummary } from '../lib/library/types';
 import { FallbackRepository, settleWithin } from '../lib/mirror/fallback-repository.svelte';
 import { MediaSessionBridge } from '../lib/media-session/media-session.svelte';
@@ -39,6 +47,10 @@ export interface Services {
   albums: CachedList<AlbumSummary>;
   artists: CachedList<ArtistSummary>;
   genres: CachedList<GenreSummary>;
+  /** The Library page shelves. */
+  shelves: Record<Shelf, CachedList<AlbumSummary>>;
+  /** The longer lists on the see-all pages. */
+  shelfPages: Record<HistoryShelf, CachedList<AlbumSummary>>;
   search: SearchStore;
   playback: PlaybackService;
   volumeControl: VolumeControl;
@@ -95,6 +107,17 @@ export function createServices(win: Window = window): Services {
   const albums = new CachedList(() => library.getAlbums());
   const artists = new CachedList(() => library.getArtists());
   const genres = new CachedList(() => library.getGenres());
+  const shelfList = (shelf: Shelf, limit: number) =>
+    new CachedList(() => loadShelf(api, shelf, limit));
+  const shelves = {
+    played: shelfList('played', SHELF_LIMIT),
+    added: shelfList('added', SHELF_LIMIT),
+    top: shelfList('top', SHELF_LIMIT),
+    random: shelfList('random', SHELF_LIMIT),
+  };
+  const shelfPages = Object.fromEntries(
+    HISTORY_SHELVES.map((shelf) => [shelf, shelfList(shelf, SEE_ALL_LIMIT)]),
+  ) as Record<HistoryShelf, CachedList<AlbumSummary>>;
   const search = new SearchStore(library, {
     isConnected: () => connection.status === 'connected',
     delayMs: () => (library.source === 'mirror' ? 0 : SEARCH_DELAY_MS),
@@ -138,6 +161,10 @@ export function createServices(win: Window = window): Services {
     maintenance.start(),
     maintenance.onJobFinished(() => {
       void mirror.check();
+      // Shelves always come from Kodi, so they refresh whatever the library source is.
+      for (const list of [...Object.values(shelves), ...Object.values(shelfPages)]) {
+        void list.refreshIfLoaded();
+      }
       // With a mirror, the lists refresh when the new snapshot arrives (below). A mirror that can no
       // longer be saved keeps answering as of its last sync until the app is reopened (spec §8).
       if (library.source === 'live') {
@@ -184,6 +211,8 @@ export function createServices(win: Window = window): Services {
     albums,
     artists,
     genres,
+    shelves,
+    shelfPages,
     search,
     playback,
     player,

@@ -3,11 +3,19 @@ import type { Component } from 'svelte';
 import { vi } from 'vite-plus/test';
 import type { Services } from '../../src/app/services';
 import { CachedList } from '../../src/lib/library/cached-list.svelte';
+import type { AlbumSummary } from '../../src/lib/library/types';
 import { RecentPlaylists } from '../../src/lib/playlists/recent-playlists.svelte';
 import ServicesHost from './ServicesHost.svelte';
 import { StubConnection } from './stub-connection.svelte';
+import { StubPlayer } from './stub-player.svelte';
 
-/** The members the playlist screens use; everything else is left out. */
+/** A shelf list whose loader resolves to no albums until a test replaces it. */
+function shelfList() {
+  const load = vi.fn(async (): Promise<AlbumSummary[]> => []);
+  return Object.assign(new CachedList(load), { load });
+}
+
+/** The members the screens under test use; everything else is left out. */
 export function stubServices() {
   const changeListeners = new Set<(names: readonly string[]) => void>();
   const playlistService = {
@@ -30,9 +38,25 @@ export function stubServices() {
     playlists: new CachedList(() => playlistService.list()),
     recentPlaylists: new RecentPlaylists(),
     playback: { playTracks: vi.fn(async () => {}) },
-    queueService: { playNext: vi.fn(async () => {}), addToQueue: vi.fn(async () => {}) },
-    player: { item: null },
+    queueService: {
+      playNext: vi.fn(async () => {}),
+      addToQueue: vi.fn(async () => {}),
+      startPartyMode: vi.fn(async () => {}),
+    },
+    player: new StubPlayer(),
+    shelves: {
+      played: shelfList(),
+      added: shelfList(),
+      top: shelfList(),
+      random: shelfList(),
+    },
+    shelfPages: {
+      played: shelfList(),
+      added: shelfList(),
+      top: shelfList(),
+    },
     router: { navigate: vi.fn(), replace: vi.fn() },
+    artwork: () => undefined,
   };
   return {
     ...stub,

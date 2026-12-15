@@ -136,3 +136,45 @@ test('the library tab stays lit on detail pages and returns to the library page'
   await tab.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Mediathek' })).toBeVisible();
 });
+
+test('library shelves open albums and their see-all pages', async ({ page }) => {
+  await page.goto('/');
+  const libraryHeading = page.getByRole('heading', { level: 1, name: 'Mediathek' });
+  const added = page.getByRole('region', { name: 'Neu hinzugefügt' });
+  // The sample generator dates each album a day after the one before it in library.yaml.
+  await expect(added.getByRole('listitem').first()).toContainText('Ohne Cover');
+  await expect(page.getByRole('region', { name: 'Zufällige Alben' })).toBeVisible();
+
+  const firstAlbum = added.getByRole('listitem').first().getByRole('link');
+  const albumTitle = (await firstAlbum.locator('.title').textContent())!;
+  await firstAlbum.click();
+  await expect(page.getByRole('heading', { level: 1, name: albumTitle })).toBeVisible();
+  await page.goBack();
+  await expect(libraryHeading).toBeVisible();
+
+  await added.getByRole('link', { name: 'Alle anzeigen' }).click();
+  await expect(page).toHaveURL(/#\/library\/added$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Neu hinzugefügt' })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('link', { name: new RegExp(albumTitle) }),
+  ).toBeVisible();
+  await page.getByRole('main').getByRole('button', { name: 'Zurück' }).click();
+  await expect(libraryHeading).toBeVisible();
+});
+
+test('a shelf row is where it was left after going back', async ({ page }) => {
+  await page.goto('/');
+  const row = page.getByRole('region', { name: 'Neu hinzugefügt' }).getByRole('list');
+  const scrollLeft = () => row.evaluate((element) => Math.round(element.scrollLeft));
+  await expect(row.getByRole('listitem')).toHaveCount(9);
+  const tile = row.getByRole('listitem').last().getByRole('link');
+  // Clicking scrolls the tile into view first, so measure the row after that.
+  await tile.scrollIntoViewIfNeeded();
+  const left = await scrollLeft();
+  expect(left).toBeGreaterThan(0);
+
+  await tile.click();
+  await expect(page).toHaveURL(/#\/album\//);
+  await page.goBack();
+  await expect.poll(scrollLeft).toBe(left);
+});

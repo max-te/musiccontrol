@@ -40,6 +40,10 @@ export type KodiAlbum = {
   artistid?: number[];
   /** Album artist names, parallel to artistid; only present when requested. */
   artist?: string[];
+  /** Only present when requested. */
+  playcount?: number;
+  /** Kodi date-time string, empty when never played; only present when requested. */
+  lastplayed?: string;
 };
 
 export type KodiArtist = {

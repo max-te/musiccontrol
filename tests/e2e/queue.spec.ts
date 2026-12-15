@@ -138,3 +138,23 @@ test('party mode from the idle bar, then end it', async ({ page }) => {
   await expect(sheet.getByText('Zufallsmix läuft')).toBeHidden();
   await expect(mini).toBeVisible();
 });
+
+test('party mode from the random albums shelf; the albums page no longer offers it', async ({
+  page,
+}) => {
+  await page.goto('/#/albums');
+  await expect(page.getByRole('heading', { level: 1, name: 'Alben' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: 'Zufallsmix' })).toHaveCount(0);
+
+  await page.goto('/#/library');
+  const random = page.getByRole('region', { name: 'Zufällige Alben' });
+  await random.getByRole('button', { name: 'Zufallsmix' }).click();
+  const mini = page.getByRole('region', { name: 'Läuft gerade' });
+  await expect(mini).toBeVisible();
+
+  await mini.locator('button.open').click();
+  const sheet = page.getByRole('dialog', { name: 'Läuft gerade' });
+  await expect(sheet.getByText('Zufallsmix läuft')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Zufallsmix beenden' }).click();
+  await expect(sheet.getByText('Zufallsmix läuft')).toBeHidden();
+});
