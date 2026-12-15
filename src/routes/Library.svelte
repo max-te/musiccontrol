@@ -68,6 +68,7 @@
     title={historyTitles[shelf]}
     list={shelves[shelf]}
     seeAllHref={hrefFor({ name: 'shelf', shelf })}
+    rememberScrollAs={shelf}
   />
 {/each}
 

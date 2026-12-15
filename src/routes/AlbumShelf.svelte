@@ -6,6 +6,7 @@
   import type { CachedList } from '../lib/library/cached-list.svelte';
   import type { AlbumSummary } from '../lib/library/types';
   import { hrefFor } from '../lib/router/router.svelte';
+  import { rememberedRowScroll, rememberRowScroll } from '../lib/router/scroll-memory';
   import AlbumTile from '../ui/AlbumTile.svelte';
 
   let {
@@ -13,6 +14,7 @@
     list,
     seeAllHref,
     keepHeader = false,
+    rememberScrollAs,
     actions,
   }: {
     title: string;
@@ -20,11 +22,22 @@
     seeAllHref?: string;
     /** Keep the header when loading fails, because its actions do not need the list. */
     keepHeader?: boolean;
+    /** Names the row so Back returns to where it was scrolled. */
+    rememberScrollAs?: string;
     actions?: Snippet;
   } = $props();
 
   const { artwork } = getServices();
   const headingId = $props.id();
+  let row = $state<HTMLUListElement>();
+
+  $effect(() => {
+    if (row && rememberScrollAs) row.scrollLeft = rememberedRowScroll(rememberScrollAs);
+  });
+
+  function onRowScroll() {
+    if (row && rememberScrollAs) rememberRowScroll(rememberScrollAs, row.scrollLeft);
+  }
 
   const loading = $derived(list.items === null && list.error === null);
   const failed = $derived(list.items === null && list.error !== null);
@@ -58,7 +71,7 @@
         {/each}
       </div>
     {:else if list.items}
-      <ul class="row">
+      <ul class="row" bind:this={row} onscroll={onRowScroll}>
         {#each list.items as album (album.id)}
           <li class="slot">
             <AlbumTile

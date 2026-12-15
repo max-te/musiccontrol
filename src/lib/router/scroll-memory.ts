@@ -5,6 +5,23 @@ const RESTORE_TIMEOUT_MS = 1000;
 
 type EntryState = { scrollKey?: string } | null;
 
+const keyOf = (state: unknown) => (state as EntryState)?.scrollKey;
+
+/** Horizontal positions of named rows, per history entry. */
+const rowPositions = new Map<string, number>();
+
+/** Remembers how far the named row is scrolled on the current history entry. */
+export function rememberRowScroll(row: string, left: number, win: Window = window): void {
+  const key = keyOf(win.history.state);
+  if (key) rowPositions.set(`${key}\n${row}`, left);
+}
+
+/** Where the named row was left on the current history entry; 0 when it was not scrolled. */
+export function rememberedRowScroll(row: string, win: Window = window): number {
+  const key = keyOf(win.history.state);
+  return (key && rowPositions.get(`${key}\n${row}`)) || 0;
+}
+
 function newKey(): string {
   // Not crypto.randomUUID(): it needs a secure context, and Kodi serves the app over plain HTTP.
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -22,14 +39,12 @@ export function startScrollMemory(win: Window = window): () => void {
   const positions = new Map<string, number>();
   let restoring: { cancel: () => void } | null = null;
 
-  const keyOf = (state: unknown) => (state as EntryState)?.scrollKey;
-
   function tagCurrentEntry(): { key: string; isNew: boolean } {
     const existing = keyOf(win.history.state);
     if (existing) return { key: existing, isNew: false };
     const key = newKey();
     try {
-      win.history.replaceState({ ...(win.history.state ?? {}), scrollKey: key }, '');
+      win.history.replaceState({ ...win.history.state, scrollKey: key }, '');
     } catch {
       // WebKit throttles replaceState; this entry just won't be restorable.
     }

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/svelte';
+import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { flushSync } from 'svelte';
 import { describe, expect, it } from 'vite-plus/test';
@@ -80,6 +80,25 @@ describe('Library', () => {
       '#/library/added',
       '#/library/top',
     ]);
+  });
+
+  it('returns the history shelves, not random albums, to where they were scrolled', async () => {
+    history.replaceState({ scrollKey: 'library-entry' }, '');
+    const rows = () =>
+      ['Neu hinzugefügt', 'Zufällige Alben'].map((name) =>
+        within(screen.getByRole('region', { name })).getByRole('list'),
+      );
+    const first = renderWithServices(setup().services, Library, {});
+    await screen.findAllByRole('link', { name: /Arrival/ });
+    for (const row of rows()) {
+      row.scrollLeft = 240;
+      await fireEvent.scroll(row);
+    }
+    first.unmount();
+
+    renderWithServices(setup().services, Library, {});
+    await screen.findAllByRole('link', { name: /Arrival/ });
+    expect(rows().map((row) => row.scrollLeft)).toEqual([240, 0]);
   });
 
   it('starts party mode from the random albums shelf', async () => {

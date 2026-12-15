@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/svelte';
+import { fireEvent, screen, within } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it } from 'vite-plus/test';
 import { kodiAlbumId } from '../../src/lib/library/ids';
@@ -82,5 +82,44 @@ describe('AlbumShelf', () => {
     renderShelf({ items: [arrival], error: null }, { actions });
     const header = screen.getByRole('heading', { level: 2 }).parentElement!;
     expect(within(header).getByRole('button', { name: 'Mix' })).toBeVisible();
+  });
+
+  describe('scroll position', () => {
+    const rowOf = () =>
+      within(screen.getByRole('region', { name: 'Zuletzt gespielt' })).getByRole('list');
+
+    function scrollRow(left: number) {
+      const row = rowOf();
+      row.scrollLeft = left;
+      void fireEvent.scroll(row);
+    }
+
+    it('returns to where the row was left on the same history entry', () => {
+      history.replaceState({ scrollKey: 'entry-a' }, '');
+      const first = renderShelf({ items: [arrival], error: null }, { rememberScrollAs: 'played' });
+      scrollRow(240);
+      first.unmount();
+      renderShelf({ items: [arrival], error: null }, { rememberScrollAs: 'played' });
+      expect(rowOf().scrollLeft).toBe(240);
+    });
+
+    it('starts at the first album on another history entry', () => {
+      history.replaceState({ scrollKey: 'entry-b' }, '');
+      const first = renderShelf({ items: [arrival], error: null }, { rememberScrollAs: 'played' });
+      scrollRow(240);
+      first.unmount();
+      history.replaceState({ scrollKey: 'entry-c' }, '');
+      renderShelf({ items: [arrival], error: null }, { rememberScrollAs: 'played' });
+      expect(rowOf().scrollLeft).toBe(0);
+    });
+
+    it('forgets the position of a row without an id', () => {
+      history.replaceState({ scrollKey: 'entry-d' }, '');
+      const first = renderShelf({ items: [arrival], error: null });
+      scrollRow(240);
+      first.unmount();
+      renderShelf({ items: [arrival], error: null });
+      expect(rowOf().scrollLeft).toBe(0);
+    });
   });
 });
