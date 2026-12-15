@@ -54,9 +54,11 @@ export class PlaylistService {
 
   /** `onProgress` receives the playlist so far while the helper looks up its songs. */
   async get(name: string, onProgress?: (detail: PlaylistDetail) => void): Promise<PlaylistDetail> {
-    let entries: PlaylistEntry[] = [];
+    // Null until the paths arrive, so a lost paths message never shows an empty playlist.
+    let entries: PlaylistEntry[] | null = null;
     const reply = await this.#call('read', [name], (progress) => {
       if (progress.files) entries = pendingEntries(progress.files);
+      if (!entries) return;
       if (progress.entries) entries = fillEntries(entries, progress.offset ?? 0, progress.entries);
       onProgress?.(detailOf(name, entries));
     });

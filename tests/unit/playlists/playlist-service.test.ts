@@ -254,6 +254,17 @@ describe('PlaylistService reading', () => {
     expect(onProgress).not.toHaveBeenCalled();
   });
 
+  it('reports no snapshot before the paths arrive', async () => {
+    const { service, emitReply } = setup({ silent: true });
+    const entry = songEntry(1);
+    const onProgress = vi.fn();
+    const read = service.get('P', onProgress);
+    emitReply({ request: 'r1', ok: true, partial: true, changed: [], offset: 0, entries: [entry] });
+    expect(onProgress).not.toHaveBeenCalled();
+    emitReply({ request: 'r1', ok: true, changed: [], entries: [entry] });
+    await expect(read).resolves.toEqual(toDetail('P', [entry]));
+  });
+
   it('resolves without progress', async () => {
     const { helper, service } = setup();
     helper.playlists.set('P', [songEntry(1)]);
