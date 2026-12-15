@@ -47,7 +47,11 @@
     {#if loading}
       <div class="row" aria-hidden="true">
         {#each { length: 4 } as _, index (index)}
-          <div class="slot" data-placeholder><div class="placeholder"></div></div>
+          <div class="slot" data-placeholder>
+            <div class="placeholder"></div>
+            <span class="line title" data-placeholder-line>&nbsp;</span>
+            <span class="line artist" data-placeholder-line>&nbsp;</span>
+          </div>
         {/each}
       </div>
     {:else if list.items}
@@ -116,9 +120,28 @@
     width: 120px;
     scroll-snap-align: start;
   }
+  /* Same box as AlbumTile, so the row keeps its height when the albums arrive */
+  [data-placeholder] {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
   .placeholder {
     aspect-ratio: 1;
     border-radius: var(--radius-m);
     background: var(--color-surface-2);
+  }
+  .line {
+    width: 70%;
+    border-radius: var(--radius-s);
+    background: var(--color-surface);
+  }
+  .line.title {
+    margin-top: var(--space-1);
+    font-weight: 600;
+  }
+  .line.artist {
+    width: 50%;
+    font-size: var(--text-s);
   }
 </style>

@@ -30,6 +30,13 @@ describe('AlbumShelf', () => {
     expect(screen.queryByRole('link', { name: /Arrival/ })).toBeNull();
   });
 
+  it('gives placeholders a title and an artist line, like a real tile', () => {
+    const { container } = renderShelf({ items: null, error: null });
+    for (const slot of container.querySelectorAll('[data-placeholder]')) {
+      expect(slot.querySelectorAll('[data-placeholder-line]')).toHaveLength(2);
+    }
+  });
+
   it('shows the albums as links to their pages', () => {
     renderShelf({ items: [arrival], error: null });
     const shelf = screen.getByRole('region', { name: 'Zuletzt gespielt' });

@@ -105,6 +105,29 @@ describe('Library', () => {
     await waitFor(() => expect(loads(stub)).toEqual({ played: 1, added: 1, top: 1, random: 1 }));
   });
 
+  it('keeps the random albums across a reconnect but reloads the history shelves', async () => {
+    const stub = setup();
+    renderWithServices(stub.services, Library, {});
+    await waitFor(() => expect(loads(stub)).toEqual({ played: 1, added: 1, top: 1, random: 1 }));
+    stub.connection.status = 'reconnecting';
+    flushSync();
+    stub.connection.status = 'connected';
+    flushSync();
+    await waitFor(() => expect(loads(stub)).toEqual({ played: 2, added: 2, top: 2, random: 1 }));
+  });
+
+  it('retries failed random albums after a reconnect', async () => {
+    const stub = setup();
+    stub.shelves.random.load.mockRejectedValueOnce(new Error('offline'));
+    renderWithServices(stub.services, Library, {});
+    await screen.findByText('Einige Listen konnten nicht geladen werden.');
+    stub.connection.status = 'reconnecting';
+    flushSync();
+    stub.connection.status = 'connected';
+    flushSync();
+    await waitFor(() => expect(stub.shelves.random.load).toHaveBeenCalledTimes(2));
+  });
+
   it('reloads the play-history shelves when the track changes, not on every player update', async () => {
     const stub = setup();
     stub.player.item = playing(1);

@@ -32,6 +32,13 @@
     player,
     lists: () => allShelves,
     history: () => [shelves.played, shelves.top],
+    // Random albums change only when the page is shown, unless they failed to load.
+    reconnect: () => [
+      shelves.played,
+      shelves.added,
+      shelves.top,
+      ...(shelves.random.items ? [] : [shelves.random]),
+    ],
   });
 
   function startParty() {
