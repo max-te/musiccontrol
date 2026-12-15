@@ -53,15 +53,18 @@ def read(folder, name):
     return (folder / f"{name}.m3u").read_text(encoding="utf-8")
 
 
-def test_save_writes_m3u_and_replies_entries(tmp_path):
-    reply = run(tmp_path, "save", "r1", NAME, "song:3", "file:/x/weg.mp3")
+@pytest.mark.parametrize("command", ["save", "create"])
+def test_save_writes_m3u_without_reading_it_back(tmp_path, command):
+    methods = []
+
+    def rpc(method, params):
+        methods.append(method)
+        return fake_rpc(method, params)
+
+    reply = run(tmp_path, command, "r1", NAME, "song:3", "file:/x/weg.mp3", rpc=rpc)
     assert read(tmp_path, NAME) == "#EXTM3U\n/music/b/01 Come Together.mp3\n/x/weg.mp3\n"
-    assert reply == {
-        "request": "r1",
-        "ok": True,
-        "changed": [NAME],
-        "entries": [COME_TOGETHER, {"file": "/x/weg.mp3", "song": None}],
-    }
+    assert reply == {"request": "r1", "ok": True, "changed": [NAME]}
+    assert methods == ["AudioLibrary.GetSongDetails"]
 
 
 def test_arguments_are_percent_decoded(tmp_path):

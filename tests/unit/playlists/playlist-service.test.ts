@@ -110,14 +110,14 @@ class FakeHelper {
   #save(
     name: string,
     entries: readonly string[],
-    ok: (changed: string[], entries: HelperEntry[]) => HelperReply,
+    ok: (changed: string[]) => HelperReply,
   ): HelperReply {
     const written = entries.map((entry): HelperEntry => {
       if (entry.startsWith('song:')) return songEntry(Number(entry.slice('song:'.length)));
       return { file: entry.slice('file:'.length), song: null };
     });
     this.playlists.set(name, written);
-    return ok([name], written);
+    return ok([name]);
   }
 }
 

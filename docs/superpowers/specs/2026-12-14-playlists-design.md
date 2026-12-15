@@ -247,8 +247,10 @@ exception, logs it with `xbmc.log` and replies `failed`, so a missing reply mean
   in the library (kept from the current file). The script resolves song ids to paths with
   `AudioLibrary.GetSongDetails` (property `file`). If any id does not resolve, it writes nothing and
   replies `unknown_song`. It writes to a temporary file in the same folder and renames it over the target,
-  so a crash never leaves half a file. The reply carries the `entries` read back from the written file, so
-  the app can show the result without another round trip.
+  so a crash never leaves half a file.
+  **Deviation – no read-back:** the reply carries no `entries`. Reading the written file back cost one
+  `Files.GetFileDetails` per entry, and the app never used the result, because it reloads the playlist
+  on the change broadcast anyway.
 - The app sends song ids rather than paths because of Kodi's request size limit (§3): an id costs about
   eight bytes in the request, a path about a hundred. This fits several thousand songs into one call,
   where paths would stop near 600.

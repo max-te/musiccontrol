@@ -91,7 +91,7 @@ def save(folder: str, name: str, entries: list[str], rpc: Callable[[str, dict], 
         raise PlaylistError("exists")
     files = [resolve_entry(entry, rpc) for entry in entries]
     write_playlist(path, files)
-    return {"changed": [name], "entries": read_entries(path, rpc)}
+    return {"changed": [name]}
 
 
 def position_in(files: list[str], raw: str) -> int:
