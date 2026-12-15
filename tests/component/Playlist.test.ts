@@ -304,6 +304,40 @@ describe('Playlist', () => {
       expect(screen.getByRole('button', { name: 'Abspielen' })).toBeEnabled();
     });
 
+    it('keeps every row filled when a reorder is reloaded', async () => {
+      const { stub, show } = setup();
+      const { container } = show();
+      await screen.findByRole('button', { name: /Eins/ });
+      await chooseRowAction('Eins', 'Nach unten');
+      await flush();
+      expect(shownTitles(container)).toEqual(['Zwei', 'Eins', 'Drei']);
+
+      stub.playlistService.get.mockImplementation((_name: string, onProgress?: OnProgress) => {
+        onProgress?.(loading(detail('Sonntag', ['Zwei', 'Eins', 'Drei']), 0));
+        return new Promise<PlaylistDetail>(() => {});
+      });
+      stub.emitChange(['Sonntag']);
+      await waitFor(() => expect(stub.playlistService.get).toHaveBeenCalledTimes(2));
+      await flush();
+      expect(shownTitles(container)).toEqual(['Zwei', 'Eins', 'Drei']);
+      expect(screen.queryByText('Wird geladen …')).toBeNull();
+    });
+
+    it('shows the load error with Retry when a read fails after progress', async () => {
+      const { stub, show } = setup();
+      stub.playlistService.get.mockImplementation(
+        async (_name: string, onProgress?: OnProgress) => {
+          onProgress?.(loading(detail('Sonntag', ['Eins', 'Zwei', 'Drei']), 1));
+          await flush();
+          throw new Error('down');
+        },
+      );
+      const { container } = show();
+      await screen.findByText('Die Playlist konnte nicht geladen werden.');
+      expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeEnabled();
+      expect(shownTitles(container)).toEqual([]);
+    });
+
     it('does not show progress from a read that overlapped an edit', async () => {
       const { stub, show } = setup();
       const { container } = show();
