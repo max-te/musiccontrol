@@ -24,7 +24,6 @@
   import Settings from './routes/Settings.svelte';
   import ShelfPage from './routes/ShelfPage.svelte';
   import ConnectionBanner from './ui/ConnectionBanner.svelte';
-  import IdleBar from './ui/IdleBar.svelte';
   import MiniPlayer from './ui/MiniPlayer.svelte';
   import OfflineCard from './ui/OfflineCard.svelte';
   import TabBar from './ui/TabBar.svelte';
@@ -35,16 +34,10 @@
   setServices(services);
   onDestroy(services.stop);
 
-  const { connection, player, playback, router, artwork, search, queueService } = services;
+  const { connection, player, playback, router, artwork, search } = services;
   let nowPlayingOpen = $state(false);
   const route = $derived(router.route);
   const showOffline = $derived(connection.status === 'offline' && route.name !== 'settings');
-
-  const showIdleBar = $derived(player.item === null && connection.status === 'connected');
-
-  function startParty() {
-    void withErrorToast(() => queueService.startPartyMode(), m.toast_playback_failed());
-  }
 
   const libraryRoutes = new Set<Route['name']>([
     'library',
@@ -81,7 +74,7 @@
 
 <ConnectionBanner status={connection.status} />
 
-<main class:with-player={player.item !== null || showIdleBar}>
+<main class:with-player={player.item !== null}>
   {#if showOffline}
     <OfflineCard
       onretry={() => connection.retryNow()}
@@ -134,8 +127,6 @@
       ontoggle={() => void withErrorToast(() => playback.togglePause(), m.toast_action_failed())}
       onopen={() => (nowPlayingOpen = true)}
     />
-  {:else if showIdleBar}
-    <IdleBar onparty={startParty} />
   {/if}
   <TabBar {tabs} />
 </div>
