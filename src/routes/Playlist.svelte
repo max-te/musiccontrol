@@ -269,7 +269,7 @@
 {:else if detail.value}
   <header>
     <h1>{name}</h1>
-    <p class="meta">{trackCount(entries.length)} · {formatDuration(totalDuration)}</p>
+    <p class="meta">{trackCount(entries.length)}{' · '}{formatDuration(totalDuration)}</p>
     <div class="actions">
       <button
         type="button"
