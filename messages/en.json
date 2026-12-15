@@ -160,5 +160,12 @@
   "playlist_recent": "Recently edited",
   "playlist_all": "All playlists",
   "toast_playlist_added": "Added to \"{name}\"",
-  "toast_playlist_already": "Already in \"{name}\""
+  "toast_playlist_already": "Already in \"{name}\"",
+  "shelf_played": "Recently played",
+  "shelf_added": "Recently added",
+  "shelf_top": "Most played",
+  "shelf_random": "Random albums",
+  "shelf_see_all": "See all",
+  "shelves_load_error": "Some lists could not be loaded.",
+  "shelf_empty": "No albums yet."
 }

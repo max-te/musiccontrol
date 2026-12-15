@@ -33,6 +33,7 @@ export function stubServices() {
     queueService: { playNext: vi.fn(async () => {}), addToQueue: vi.fn(async () => {}) },
     player: { item: null },
     router: { navigate: vi.fn(), replace: vi.fn() },
+    artwork: () => undefined,
   };
   return {
     ...stub,
