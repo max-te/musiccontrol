@@ -59,8 +59,6 @@ this boundary.
 - [ ] If the change touches the Kodi API layer or the library mirror, run `mise run test:parity`
       against dockerized Kodi.
 
-<!--VITE PLUS START-->
-
 # Using Vite+, the Unified Toolchain for the Web
 
 This project is using Vite+, a unified toolchain built on top of Vite, Rolldown, Vitest, tsdown, Oxlint, Oxfmt, and Vite Task. Vite+ is distinct from Vite, and it invokes Vite through `vp dev` and `vp build`. Run `vp help` to print a list of commands and `vp <command> --help` for information about a specific command.
@@ -77,5 +75,3 @@ Run `vp toolchain` to show versions and relationships in the active Vite+
 release. Add a tool name to select part of the graph. For example, run
 `vp toolchain vite`. Use `vp why <package>` to show the package-manager
 dependency graph.
-
-<!--VITE PLUS END-->
