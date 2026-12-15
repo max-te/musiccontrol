@@ -241,7 +241,8 @@ exception, logs it with `xbmc.log` and replies `failed`, so a missing reply mean
 - `read <id> <name>` replies with the playlist's `entries`, in file order. The script reads the `.m3u`
   itself (skipping `#` lines) and looks up each path with `Files.GetFileDetails` (`media: "music"`,
   `SONG_PROPERTIES`) through `xbmc.executeJSONRPC`; a failed lookup gives `song: null`. A missing file
-  gives `not_found`.
+  gives `not_found`. **Deviation – progress:** `read` sends progress messages before its reply; see the
+  [streaming read design](2026-12-15-streaming-playlist-read-design.md).
 - `save <id> <name> <entry>…` writes `<name>.m3u` with an `#EXTM3U` header and one path per line, creating
   or replacing it. An entry is `song:<songid>` for a library song or `file:<path>` for an entry that is not
   in the library (kept from the current file). The script resolves song ids to paths with

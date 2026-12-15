@@ -130,6 +130,7 @@ export class PlaylistService {
       // Subscribe before sending, so a fast reply is not missed.
       const unsubscribe = this.#api.on('Other.playlists', (reply, sender) => {
         if (sender !== MUSICCONTROL_ADDON_ID || reply.request !== request) return;
+        if ('partial' in reply) return;
         settle();
         if (reply.ok) resolve(reply);
         else reject(new PlaylistHelperError(reply.error));

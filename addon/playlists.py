@@ -10,6 +10,8 @@ from urllib.parse import unquote
 
 SENDER = "webinterface.musiccontrol"
 SONG_PROPERTIES = ["title", "displayartist", "albumid", "album", "track", "disc", "duration", "thumbnail"]
+# Entries looked up between two progress messages of a read.
+PROGRESS_BATCH = 25
 
 
 class RpcError(Exception):
@@ -55,8 +57,16 @@ def look_up_entry(file: str, rpc: Callable[[str, dict], dict]) -> dict:
     return {"file": file, "song": song}
 
 
-def read_entries(path: bytes, rpc: Callable[[str, dict], dict]) -> list[dict]:
-    return [look_up_entry(file, rpc) for file in read_paths(path)]
+def read_entries(path: bytes, rpc: Callable[[str, dict], dict], progress: Callable[[dict], None]) -> list[dict]:
+    """Looks up every entry, reporting the paths first and then each batch of looked-up entries."""
+    files = read_paths(path)
+    progress({"files": files})
+    entries: list[dict] = []
+    for start in range(0, len(files), PROGRESS_BATCH):
+        batch = [look_up_entry(file, rpc) for file in files[start : start + PROGRESS_BATCH]]
+        progress({"offset": start, "entries": batch})
+        entries.extend(batch)
+    return entries
 
 
 def resolve_entry(entry: str, rpc: Callable[[str, dict], dict]) -> str:
@@ -140,9 +150,15 @@ def delete(folder: str, name: str) -> dict:
     return {"changed": [name]}
 
 
-def run_command(command: str, args: list[str], folder: str, rpc: Callable[[str, dict], dict]) -> dict:
+def run_command(
+    command: str,
+    args: list[str],
+    folder: str,
+    rpc: Callable[[str, dict], dict],
+    progress: Callable[[dict], None],
+) -> dict:
     if command == "read" and len(args) == 1:
-        return {"changed": [], "entries": read_entries(path_of(folder, check_name(args[0])), rpc)}
+        return {"changed": [], "entries": read_entries(path_of(folder, check_name(args[0])), rpc, progress)}
     if command in ("create", "save") and len(args) >= 1:
         return save(folder, check_name(args[0]), args[1:], rpc, must_be_new=command == "create")
     if command == "rename" and len(args) == 2:
@@ -170,7 +186,10 @@ def handle(
             raise ValueError("missing command or request id")
         # Arguments arrive percent-encoded, because Kodi splits ExecuteAddon arguments at commas.
         args = [unquote(arg) for arg in argv[2:]]
-        result = run_command(argv[0], args, folder, rpc)
+        def progress(body: dict) -> None:
+            notify({"request": request, "ok": True, "partial": True, "changed": [], **body})
+
+        result = run_command(argv[0], args, folder, rpc, progress)
         reply = {"request": request, "ok": True, **result}
     except PlaylistError as error:
         reply = {"request": request, "ok": False, "error": error.code}

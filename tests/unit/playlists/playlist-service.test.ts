@@ -5,6 +5,7 @@ import {
   MUSIC_PLAYLIST_DIR,
   type HelperEntry,
   type HelperErrorCode,
+  type HelperProgress,
   type HelperReply,
   type KodiSong,
 } from '../../../src/lib/kodi/api/types';
@@ -124,7 +125,7 @@ class FakeHelper {
 function setup(options: { silent?: boolean; timeoutMs?: number } = {}) {
   const rpc = new FakeRpc();
   const helper = new FakeHelper();
-  const emitReply = (data: HelperReply, sender = MUSICCONTROL_ADDON_ID) =>
+  const emitReply = (data: HelperReply | HelperProgress, sender = MUSICCONTROL_ADDON_ID) =>
     rpc.emit('Other.playlists', data, sender);
   rpc.respond('Addons.ExecuteAddon', (params: Record<string, unknown> | undefined) => {
     const args = params?.['params'] as string[];
@@ -185,6 +186,15 @@ describe('PlaylistService reading', () => {
         params: { addonid: MUSICCONTROL_ADDON_ID, params: ['read', 'r1', 'P'] },
       },
     ]);
+  });
+
+  it('resolves with the final read reply after progress', async () => {
+    const { service, emitReply } = setup({ silent: true });
+    const read = service.get('P');
+    const entry = songEntry(1);
+    emitReply({ request: 'r1', ok: true, partial: true, changed: [], files: [entry.file] });
+    emitReply({ request: 'r1', ok: true, changed: [], entries: [entry] });
+    expect((await read).entries).toEqual(toDetail('P', [entry]).entries);
   });
 
   it('get of a missing playlist rejects with not_found', async () => {
