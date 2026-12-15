@@ -282,8 +282,11 @@
   <header>
     <h1>{name}</h1>
     <p class="meta">
-      {trackCount(entries.length)}{#if complete}
-        {' · '}{formatDuration(totalDuration)}{/if}
+      {trackCount(entries.length)}{' · '}{#if complete}
+        {formatDuration(totalDuration)}
+      {:else}
+        {m.loading()}
+      {/if}
     </p>
     <div class="actions">
       <button
