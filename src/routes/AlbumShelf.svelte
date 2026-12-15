@@ -41,7 +41,10 @@
         <div class="actions">{@render actions()}</div>
       {/if}
       {#if seeAllHref}
-        <a class="see-all" href={seeAllHref}>{m.shelf_see_all()}</a>
+        <!-- The label keeps the visible text first, so voice control finds the link by what it shows. -->
+        <a class="see-all" href={seeAllHref} aria-label={m.shelf_see_all_label({ shelf: title })}>
+          {m.shelf_see_all()}
+        </a>
       {/if}
     </div>
     {#if loading}

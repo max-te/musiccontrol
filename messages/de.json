@@ -167,5 +167,6 @@
   "shelf_random": "Zufällige Alben",
   "shelf_see_all": "Alle anzeigen",
   "shelves_load_error": "Einige Listen konnten nicht geladen werden.",
-  "shelf_empty": "Noch keine Alben."
+  "shelf_empty": "Noch keine Alben.",
+  "shelf_see_all_label": "Alle anzeigen: {shelf}"
 }

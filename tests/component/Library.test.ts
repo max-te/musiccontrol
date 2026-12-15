@@ -69,7 +69,12 @@ describe('Library', () => {
       'Meistgespielt',
       'Zufällige Alben',
     ]);
-    const seeAll = screen.getAllByRole('link', { name: 'Alle anzeigen' });
+    const seeAll = screen.getAllByRole('link', { name: /^Alle anzeigen/ });
+    expect(seeAll.map((link) => link.getAttribute('aria-label'))).toEqual([
+      'Alle anzeigen: Zuletzt gespielt',
+      'Alle anzeigen: Neu hinzugefügt',
+      'Alle anzeigen: Meistgespielt',
+    ]);
     expect(seeAll.map((link) => link.getAttribute('href'))).toEqual([
       '#/library/played',
       '#/library/added',

@@ -69,7 +69,7 @@ describe('AlbumShelf', () => {
 
   it('links to the see-all page', () => {
     renderShelf({ items: [arrival], error: null }, { seeAllHref: '#/library/played' });
-    expect(screen.getByRole('link', { name: 'Alle anzeigen' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Alle anzeigen: Zuletzt gespielt' })).toHaveAttribute(
       'href',
       '#/library/played',
     );
