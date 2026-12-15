@@ -136,3 +136,27 @@ test('the library tab stays lit on detail pages and returns to the library page'
   await tab.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Mediathek' })).toBeVisible();
 });
+
+test('library shelves open albums and their see-all pages', async ({ page }) => {
+  await page.goto('/');
+  const libraryHeading = page.getByRole('heading', { level: 1, name: 'Mediathek' });
+  const added = page.getByRole('region', { name: 'Neu hinzugefügt' });
+  await expect(added.getByRole('listitem').first()).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Zufällige Alben' })).toBeVisible();
+
+  const firstAlbum = added.getByRole('listitem').first().getByRole('link');
+  const albumTitle = (await firstAlbum.locator('.title').textContent())!;
+  await firstAlbum.click();
+  await expect(page.getByRole('heading', { level: 1, name: albumTitle })).toBeVisible();
+  await page.goBack();
+  await expect(libraryHeading).toBeVisible();
+
+  await added.getByRole('link', { name: 'Alle anzeigen' }).click();
+  await expect(page).toHaveURL(/#\/library\/added$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Neu hinzugefügt' })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('link', { name: new RegExp(albumTitle) }),
+  ).toBeVisible();
+  await page.getByRole('main').getByRole('button', { name: 'Zurück' }).click();
+  await expect(libraryHeading).toBeVisible();
+});
