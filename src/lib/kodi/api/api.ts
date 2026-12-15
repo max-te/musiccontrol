@@ -217,6 +217,40 @@ export class KodiApi {
     return result.albums ?? [];
   }
 
+  async getRecentlyPlayedAlbums(limit: number): Promise<KodiAlbum[]> {
+    const result = await this.#rpc.call<{ albums?: KodiAlbum[] }>(
+      'AudioLibrary.GetRecentlyPlayedAlbums',
+      { properties: [...ALBUM_PROPERTIES, 'lastplayed'], limits: { start: 0, end: limit } },
+    );
+    return result.albums ?? [];
+  }
+
+  async getRecentlyAddedAlbums(limit: number): Promise<KodiAlbum[]> {
+    const result = await this.#rpc.call<{ albums?: KodiAlbum[] }>(
+      'AudioLibrary.GetRecentlyAddedAlbums',
+      { properties: ALBUM_PROPERTIES, limits: { start: 0, end: limit } },
+    );
+    return result.albums ?? [];
+  }
+
+  async getMostPlayedAlbums(limit: number): Promise<KodiAlbum[]> {
+    const result = await this.#rpc.call<{ albums?: KodiAlbum[] }>('AudioLibrary.GetAlbums', {
+      properties: [...ALBUM_PROPERTIES, 'playcount'],
+      sort: { method: 'playcount', order: 'descending' },
+      limits: { start: 0, end: limit },
+    });
+    return result.albums ?? [];
+  }
+
+  async getRandomAlbums(limit: number): Promise<KodiAlbum[]> {
+    const result = await this.#rpc.call<{ albums?: KodiAlbum[] }>('AudioLibrary.GetAlbums', {
+      properties: ALBUM_PROPERTIES,
+      sort: { method: 'random' },
+      limits: { start: 0, end: limit },
+    });
+    return result.albums ?? [];
+  }
+
   async searchArtists(text: string, limit: number): Promise<KodiPage<KodiArtist>> {
     const result = await this.#rpc.call<{ artists?: KodiArtist[] } & ListResult>(
       'AudioLibrary.GetArtists',
