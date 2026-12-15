@@ -29,7 +29,9 @@
   <LibrarySectionTitle title={titles[shelf]()} />
 </header>
 
-{#if list.items && list.items.length > 0}
+{#if list.loading && !list.items}
+  <p class="loading">{m.loading()}</p>
+{:else if list.items && list.items.length > 0}
   <AlbumGrid albums={list.items} />
 {:else if list.items}
   <p class="message">{m.shelf_empty()}</p>
@@ -48,5 +50,10 @@
   }
   .message {
     color: var(--color-text-muted);
+  }
+  .loading {
+    margin-top: 20vh;
+    color: var(--color-text-muted);
+    text-align: center;
   }
 </style>

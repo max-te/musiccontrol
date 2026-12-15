@@ -37,6 +37,13 @@ describe('ShelfPage', () => {
     expect(stub.shelfPages.played.load).toHaveBeenCalledOnce();
   });
 
+  it('says it is loading until the albums arrive', async () => {
+    const stub = stubServices();
+    stub.shelfPages.played.load.mockReturnValue(new Promise(() => {}));
+    renderWithServices(stub.services, ShelfPage, { shelf: 'played' });
+    expect(await screen.findByText('Wird geladen …')).toBeVisible();
+  });
+
   it('says so when the list is empty', async () => {
     const stub = stubServices();
     renderWithServices(stub.services, ShelfPage, { shelf: 'top' });
