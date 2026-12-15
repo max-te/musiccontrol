@@ -141,7 +141,8 @@ test('library shelves open albums and their see-all pages', async ({ page }) => 
   await page.goto('/');
   const libraryHeading = page.getByRole('heading', { level: 1, name: 'Mediathek' });
   const added = page.getByRole('region', { name: 'Neu hinzugefügt' });
-  await expect(added.getByRole('listitem').first()).toBeVisible();
+  // The sample generator dates each album a day after the one before it in library.yaml.
+  await expect(added.getByRole('listitem').first()).toContainText('Ohne Cover');
   await expect(page.getByRole('region', { name: 'Zufällige Alben' })).toBeVisible();
 
   const firstAlbum = added.getByRole('listitem').first().getByRole('link');
