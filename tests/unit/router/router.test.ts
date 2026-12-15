@@ -29,6 +29,12 @@ describe('parseHash', () => {
     ['#/genre/k%3A2', { name: 'genre', id: 'k:2' }],
     ['#/genre/nope', { name: 'search', query: '' }],
     ['#/nope', { name: 'library' }],
+    ['#/library/played', { name: 'shelf', shelf: 'played' }],
+    ['#/library/added', { name: 'shelf', shelf: 'added' }],
+    ['#/library/top', { name: 'shelf', shelf: 'top' }],
+    ['#/library/random', { name: 'library' }],
+    ['#/library/foo', { name: 'library' }],
+    ['#/library/', { name: 'library' }],
   ])('%s', (hash, route) => {
     expect(parseHash(hash)).toEqual(route);
   });
@@ -46,6 +52,12 @@ describe('hrefFor', () => {
   it('encodes the library route', () => {
     expect(hrefFor({ name: 'library' })).toBe('#/library');
     expect(parseHash(hrefFor({ name: 'library' }))).toEqual({ name: 'library' });
+  });
+
+  it.each(['played', 'added', 'top'] as const)('round-trips the %s see-all page', (shelf) => {
+    const route = { name: 'shelf', shelf } as const;
+    expect(hrefFor(route)).toBe(`#/library/${shelf}`);
+    expect(parseHash(hrefFor(route))).toEqual(route);
   });
 
   it('encodes new routes', () => {

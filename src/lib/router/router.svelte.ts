@@ -6,9 +6,11 @@ import {
   type ArtistId,
   type GenreId,
 } from '../library/ids';
+import { isHistoryShelf, type HistoryShelf } from '../library/shelves';
 
 export type Route =
   | { name: 'library' }
+  | { name: 'shelf'; shelf: HistoryShelf }
   | { name: 'albums' }
   | { name: 'album'; id: AlbumId }
   | { name: 'artists' }
@@ -44,6 +46,7 @@ export function parseHash(hash: string): Route {
     if (name === 'search') return { name: 'search', query: params.get('q') ?? '' };
   } else if (rest.length === 0) {
     const decoded = decode(rawId) ?? '';
+    if (name === 'library' && isHistoryShelf(decoded)) return { name: 'shelf', shelf: decoded };
     if (name === 'album') {
       const id = parseAlbumId(decoded);
       if (id) return { name: 'album', id };
@@ -67,6 +70,8 @@ export function hrefFor(route: Route): string {
   switch (route.name) {
     case 'library':
       return '#/library';
+    case 'shelf':
+      return `#/library/${route.shelf}`;
     case 'albums':
       return '#/albums';
     case 'album':
