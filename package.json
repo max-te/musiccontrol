@@ -9,7 +9,7 @@
     "build": "vp build && node scripts/write-addon-xml.mjs",
     "preview": "vp preview",
     "test": "vp test run",
-    "test:watch": "vp test",
+    "test:watch": "vp test watch",
     "test:parity": "KODI_PARITY_URL=${KODI_URL:-http://localhost:8080} vp test run tests/integration",
     "test:e2e": "playwright test",
     "check": "svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json",
