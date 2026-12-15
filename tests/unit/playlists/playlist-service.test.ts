@@ -91,6 +91,17 @@ class FakeHelper {
       case 'delete':
         this.playlists.delete(name);
         return ok([name]);
+      case 'remove':
+      case 'move': {
+        const entries = this.playlists.get(name);
+        if (!entries) return fail('not_found');
+        const positions = rest.map(Number);
+        if (positions.some((position) => position >= entries.length)) return fail('bad_position');
+        const [from = 0, to = from] = positions;
+        const [entry] = entries.splice(from, 1);
+        if (command === 'move' && entry) entries.splice(to, 0, entry);
+        return ok([name]);
+      }
       default:
         return fail('failed');
     }
@@ -244,28 +255,34 @@ describe('PlaylistService.add', () => {
 });
 
 describe('PlaylistService edits', () => {
-  it('removes only the given occurrence', async () => {
+  it('remove leaves the edit to the helper', async () => {
     const { rpc, helper, recent, service } = setup();
     helper.playlists.set('P', [songEntry(1), songEntry(2), songEntry(1)]);
     await service.remove('P', 2);
-    expect(helperCalls(rpc)[1]).toEqual(['save', 'r2', 'P', 'song:1', 'song:2']);
+    expect(helperCalls(rpc)).toEqual([['remove', 'r1', 'P', '2']]);
+    expect(songIds(helper.playlists.get('P'))).toEqual([1, 2]);
     expect(recent.names).toEqual(['P']);
   });
 
-  it('move reorders', async () => {
+  it('move leaves the edit to the helper', async () => {
     const { rpc, helper, recent, service } = setup();
     helper.playlists.set('P', [songEntry(1), songEntry(2), songEntry(3)]);
     await service.move('P', 0, 2);
-    expect(helperCalls(rpc)[1]).toEqual(['save', 'r2', 'P', 'song:2', 'song:3', 'song:1']);
+    expect(helperCalls(rpc)).toEqual([['move', 'r1', 'P', '0', '2']]);
+    expect(songIds(helper.playlists.get('P'))).toEqual([2, 3, 1]);
     expect(recent.names).toEqual(['P']);
   });
 
-  it('refuses positions outside the playlist without saving', async () => {
-    const { rpc, helper, service } = setup();
+  it('rejects positions the helper no longer finds', async () => {
+    const { helper, recent, service } = setup();
     helper.playlists.set('P', [songEntry(1), songEntry(2)]);
-    await expect(service.remove('P', 2)).rejects.toBeInstanceOf(RangeError);
-    await expect(service.move('P', 0, 5)).rejects.toBeInstanceOf(RangeError);
-    expect(commands(rpc)).toEqual(['read', 'read']);
+    for (const edit of [() => service.remove('P', 2), () => service.move('P', 0, 5)]) {
+      const error = await edit().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(PlaylistHelperError);
+      expect((error as PlaylistHelperError).code).toBe('bad_position');
+    }
+    expect(songIds(helper.playlists.get('P'))).toEqual([1, 2]);
+    expect(recent.names).toEqual([]);
   });
 
   it('create sends create and touches recent', async () => {

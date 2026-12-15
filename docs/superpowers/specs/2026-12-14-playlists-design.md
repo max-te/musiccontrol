@@ -229,7 +229,7 @@ client receives it as the notification `Other.playlists`:
 ```ts
 type HelperReply =
   | { request: string; ok: true; changed: string[]; entries?: HelperEntry[] }
-  | { request: string; ok: false; error: 'not_found' | 'exists' | 'invalid_name' | 'unknown_song' | 'failed' };
+  | { request: string; ok: false; error: 'not_found' | 'exists' | 'invalid_name' | 'unknown_song' | 'bad_position' | 'failed' };
 type HelperEntry = { file: string; song: KodiSongDetails | null }; // null: path not in the library
 ```
 
@@ -258,6 +258,11 @@ exception, logs it with `xbmc.log` and replies `failed`, so a missing reply mean
 - `rename <id> <old> <new>` renames the file. It replies `exists` when `<new>` exists and `not_found` when
   `<old>` does not.
 - `delete <id> <name>` deletes the file. Deleting a missing file succeeds, so a repeated tap does no harm.
+- **Deviation – `remove <id> <name> <position>` and `move <id> <name> <from> <to>`:** added commands that
+  edit the paths in the file and write it back like `save`. They look up no songs, because `read` and
+  `save` cost one JSON-RPC call per entry and an edit needs only the paths. A position counts entries in
+  file order, skipping `#` lines. A position past the end replies `bad_position`; a malformed one replies
+  `failed`. The reply carries no `entries`.
 - Every command replies `invalid_name` for a name that breaks the rules of §4.4.
 - The script resolves the folder with `xbmcvfs.translatePath("special://profile/playlists/music/")`,
   creates it if missing, and opens files with `encoding="utf-8"`.
@@ -290,9 +295,10 @@ The only place that talks to the helper.
 - **Size guard.** Before sending, the service measures the serialized request. Above 60 KB it throws
   `PlaylistTooLargeError` without sending, because an oversized request makes Kodi close the WebSocket.
   At roughly eight bytes per song this allows several thousand songs, well beyond any realistic playlist.
-- **Edits** run one at a time on the service's own `CommandQueue`, separate from playback. Each edit sends
+- **Edits** run one at a time on the service's own `CommandQueue`, separate from playback. `add` sends
   `read`, computes the new entry list, and sends `save`. Reading fresh first keeps the window for lost
-  concurrent edits to a fraction of a second.
+  concurrent edits to a fraction of a second. `remove` and `move` send their own command (§5.1), so the
+  window shrinks to the moment between the helper reading and writing the file.
 - `list()`, `get(name)`, `create(name, tracks)`, `add(name, tracks)` (skips songs already present, returns
   how many it added; sends no `save` when that is zero), `remove(name, position)`,
   `move(name, from, to)`, `rename(old, new)`, `delete(name)`.
@@ -363,8 +369,8 @@ Record outcomes as deviations in this spec:
   LibreELEC 12) are still to do. `REPLY_TIMEOUT_MS` stays at 10 s until then.
 - The file name encoding (§3), the `create` command and the encoded arguments (§5.1) and the notification
   sender (§5.2) are recorded as deviations where they apply.
-- **Deviation – stale positions:** `remove` and `move` reject a position outside the current playlist with
-  a `RangeError` and send no `save`, because a position from a page that the other device has since
-  shortened would otherwise save a wrong list. The page shows the generic save error and reloads.
+- **Deviation – stale positions:** the helper rejects a `remove` or `move` position outside the current
+  playlist with `bad_position` and writes nothing, because a position from a page that the other device has
+  since shortened would otherwise save a wrong list. The page shows the generic save error and reloads.
 - **Deviation – row keys:** a playlist row's key is its file plus its occurrence (`/m/a.mp3#0`), not its
   position, so a reload during a drag keeps the dragged row.

@@ -20,7 +20,13 @@ export const MUSIC_PLAYLIST_DIR = 'special://profile/playlists/music/';
 
 export type KodiFileEntry = { file: string; filetype: 'file' | 'directory'; label: string };
 
-export type HelperErrorCode = 'not_found' | 'exists' | 'invalid_name' | 'unknown_song' | 'failed';
+export type HelperErrorCode =
+  | 'not_found'
+  | 'exists'
+  | 'invalid_name'
+  | 'unknown_song'
+  | 'bad_position'
+  | 'failed';
 export type HelperEntry = { file: string; song: KodiSong | null };
 export type HelperReply =
   | { request: string; ok: true; changed: string[]; entries?: HelperEntry[] }

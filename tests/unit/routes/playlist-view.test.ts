@@ -54,7 +54,7 @@ describe('playlistErrorMessage', () => {
     for (const error of [
       new PlaylistHelperError('failed'),
       new PlaylistTimeoutError(),
-      new RangeError('No playlist entry at position 4'),
+      new PlaylistHelperError('bad_position'),
       'weird',
     ]) {
       expect(playlistErrorMessage(error)).toBe('Playlist konnte nicht gespeichert werden');

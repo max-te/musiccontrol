@@ -94,6 +94,33 @@ def save(folder: str, name: str, entries: list[str], rpc: Callable[[str, dict], 
     return {"changed": [name], "entries": read_entries(path, rpc)}
 
 
+def position_in(files: list[str], raw: str) -> int:
+    if not raw.isdecimal():
+        raise ValueError(f"bad position: {raw}")
+    position = int(raw)
+    # The other device may have shortened the playlist since this device read it.
+    if position >= len(files):
+        raise PlaylistError("bad_position")
+    return position
+
+
+def remove(folder: str, name: str, raw_position: str) -> dict:
+    path = path_of(folder, name)
+    files = read_paths(path)
+    del files[position_in(files, raw_position)]
+    write_playlist(path, files)
+    return {"changed": [name]}
+
+
+def move(folder: str, name: str, raw_from: str, raw_to: str) -> dict:
+    path = path_of(folder, name)
+    files = read_paths(path)
+    source, target = position_in(files, raw_from), position_in(files, raw_to)
+    files.insert(target, files.pop(source))
+    write_playlist(path, files)
+    return {"changed": [name]}
+
+
 def rename(folder: str, old: str, new: str) -> dict:
     old_path = path_of(folder, old)
     new_path = path_of(folder, new)
@@ -123,6 +150,10 @@ def run_command(command: str, args: list[str], folder: str, rpc: Callable[[str, 
         return rename(folder, old, new)
     if command == "delete" and len(args) == 1:
         return delete(folder, check_name(args[0]))
+    if command == "remove" and len(args) == 2:
+        return remove(folder, check_name(args[0]), args[1])
+    if command == "move" and len(args) == 3:
+        return move(folder, check_name(args[0]), args[1], args[2])
     raise ValueError(f"bad command: {command} with {len(args)} arguments")
 
 

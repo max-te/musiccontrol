@@ -146,10 +146,58 @@ def test_delete_missing_succeeds(tmp_path):
     assert run(tmp_path, "delete", "r1", "X") == {"request": "r1", "ok": True, "changed": ["X"]}
 
 
+def no_rpc(method, _params):
+    raise AssertionError(f"unexpected call to {method}")
+
+
+def test_move_reorders_paths_without_lookups(tmp_path):
+    write(tmp_path, "X", "#EXTM3U\n/m/a.mp3\n/m/b.mp3\n/m/c.mp3\n")
+    reply = run(tmp_path, "move", "r1", "X", "0", "2", rpc=no_rpc)
+    assert reply == {"request": "r1", "ok": True, "changed": ["X"]}
+    assert read(tmp_path, "X") == "#EXTM3U\n/m/b.mp3\n/m/c.mp3\n/m/a.mp3\n"
+
+
+def test_move_counts_positions_without_comment_lines(tmp_path):
+    write(tmp_path, "X", "#EXTM3U\n#EXTINF:60,A\n/m/a.mp3\n\n#EXTINF:60,B\n/m/b.mp3\n")
+    run(tmp_path, "move", "r1", "X", "1", "0", rpc=no_rpc)
+    assert read(tmp_path, "X") == "#EXTM3U\n/m/b.mp3\n/m/a.mp3\n"
+
+
+def test_remove_drops_one_path_without_lookups(tmp_path):
+    write(tmp_path, "X", "#EXTM3U\n/m/a.mp3\n/m/b.mp3\n/m/a.mp3\n")
+    reply = run(tmp_path, "remove", "r1", "X", "2", rpc=no_rpc)
+    assert reply == {"request": "r1", "ok": True, "changed": ["X"]}
+    assert read(tmp_path, "X") == "#EXTM3U\n/m/a.mp3\n/m/b.mp3\n"
+
+
+@pytest.mark.parametrize("args", [["remove", "2"], ["move", "2", "0"], ["move", "0", "2"]])
+def test_position_beyond_playlist_replies_bad_position(tmp_path, args):
+    write(tmp_path, "X", "#EXTM3U\n/m/a.mp3\n/m/b.mp3\n")
+    command, *positions = args
+    reply = run(tmp_path, command, "r1", "X", *positions, rpc=no_rpc)
+    assert reply == {"request": "r1", "ok": False, "error": "bad_position"}
+    assert read(tmp_path, "X") == "#EXTM3U\n/m/a.mp3\n/m/b.mp3\n"
+
+
+@pytest.mark.parametrize("position", ["-1", "1.5", "x", ""])
+def test_malformed_position_replies_failed(tmp_path, position):
+    write(tmp_path, "X", "#EXTM3U\n/m/a.mp3\n/m/b.mp3\n")
+    reply = run(tmp_path, "remove", "r1", "X", position, rpc=no_rpc)
+    assert reply == {"request": "r1", "ok": False, "error": "failed"}
+
+
+@pytest.mark.parametrize("args", [["remove", "0"], ["move", "0", "1"]])
+def test_edit_of_missing_playlist_replies_not_found(tmp_path, args):
+    command, *positions = args
+    reply = run(tmp_path, command, "r1", "Nope", *positions, rpc=no_rpc)
+    assert reply == {"request": "r1", "ok": False, "error": "not_found"}
+
+
 @pytest.mark.parametrize("name", ["", "  ", "a/b", "a\\b", ".hidden"])
-@pytest.mark.parametrize("command", ["read", "create", "save", "rename", "delete"])
+@pytest.mark.parametrize("command", ["read", "create", "save", "rename", "delete", "remove", "move"])
 def test_invalid_names(tmp_path, command, name):
-    args = [name, "B"] if command == "rename" else [name]
+    positions = {"rename": ["B"], "remove": ["0"], "move": ["0", "1"]}
+    args = [name, *positions.get(command, [])]
     reply = run(tmp_path, command, "r1", *args)
     assert reply == {"request": "r1", "ok": False, "error": "invalid_name"}
 
@@ -218,7 +266,9 @@ def call(*argv):
     return replies[0]
 
 
-assert call("save", "r1", name, "song:1")["ok"] is True
+assert call("save", "r1", name, "song:1", "file:/x/b.mp3")["ok"] is True
+assert call("move", "r1", name, "0", "1")["ok"] is True
+assert call("remove", "r1", name, "0")["ok"] is True
 assert call("read", "r2", name)["entries"][0]["file"] == "/music/a/01.mp3"
 assert call("rename", "r3", name, renamed)["changed"] == [name, renamed]
 assert call("delete", "r4", renamed)["ok"] is True

@@ -77,23 +77,18 @@ export class PlaylistService {
     });
   }
 
+  /** @throws PlaylistHelperError `bad_position` when the playlist no longer has that position. */
   remove(name: string, position: number): Promise<void> {
     return this.#edits.run(async () => {
-      const args = await this.#readArgs(name);
-      checkPosition(args, position);
-      args.splice(position, 1);
-      await this.#call('save', [name, ...args]);
+      await this.#call('remove', [name, String(position)]);
       this.#recent.touch(name);
     });
   }
 
+  /** @throws PlaylistHelperError `bad_position` when the playlist no longer has both positions. */
   move(name: string, from: number, to: number): Promise<void> {
     return this.#edits.run(async () => {
-      const args = await this.#readArgs(name);
-      checkPosition(args, from);
-      checkPosition(args, to);
-      args.splice(to, 0, ...args.splice(from, 1));
-      await this.#call('save', [name, ...args]);
+      await this.#call('move', [name, String(from), String(to)]);
       this.#recent.touch(name);
     });
   }
@@ -162,12 +157,6 @@ function songArg(track: Track): string {
 /** Percent-encodes a helper argument, because Kodi splits ExecuteAddon arguments at commas. */
 function encodeArgument(argument: string): string {
   return encodeURIComponent(argument).replaceAll('%3A', ':').replaceAll('%2F', '/');
-}
-
-function checkPosition(args: readonly string[], position: number): void {
-  if (!Number.isInteger(position) || position < 0 || position >= args.length) {
-    throw new RangeError(`No playlist entry at position ${position}`);
-  }
 }
 
 /** 16 hex characters; `crypto.randomUUID` needs a secure context, which the LAN origin is not. */
