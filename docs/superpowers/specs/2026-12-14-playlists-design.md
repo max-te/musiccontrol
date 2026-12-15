@@ -295,6 +295,9 @@ The only place that talks to the helper.
   on an `ok: false` reply (carrying the error code) and with `PlaylistTimeoutError` when no reply arrives
   within 10 s. The request id is 16 hex characters from `crypto.getRandomValues`, because
   `crypto.randomUUID` needs a secure context and the app runs on a plain-HTTP LAN origin.
+  **Deviation – timeout:** the 10 s timer restarts with every message for the request id, progress
+  messages included, so it measures how long the helper stays silent rather than how long the command
+  takes; see the [streaming read design](2026-12-15-streaming-playlist-read-design.md).
 - **Size guard.** Before sending, the service measures the serialized request. Above 60 KB it throws
   `PlaylistTooLargeError` without sending, because an oversized request makes Kodi close the WebSocket.
   At roughly eight bytes per song this allows several thousand songs, well beyond any realistic playlist.
