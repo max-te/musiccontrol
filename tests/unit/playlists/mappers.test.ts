@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { HelperEntry, KodiSong } from '../../../src/lib/kodi/api/types';
-import { mapHelperEntries, toDetail } from '../../../src/lib/playlists/mappers';
+import {
+  detailOf,
+  fillEntries,
+  mapHelperEntries,
+  pendingEntries,
+  toDetail,
+} from '../../../src/lib/playlists/mappers';
 
 function song(songid: number, duration = 60): KodiSong {
   return {
@@ -61,5 +67,54 @@ describe('toDetail', () => {
     expect(detail.entries).toHaveLength(3);
     expect(detail.tracks).toHaveLength(2);
     expect(detail.totalDuration).toBe(120);
+  });
+});
+
+describe('pendingEntries', () => {
+  it('keys every path like a read would and labels it by its base name', () => {
+    const entries = pendingEntries(['/m/a.mp3', '/m/b.mp3', '/m/a.mp3']);
+    expect(entries.map((e) => e.kind)).toEqual(['pending', 'pending', 'pending']);
+    expect(entries.map((e) => e.key)).toEqual(['/m/a.mp3#0', '/m/b.mp3#0', '/m/a.mp3#1']);
+    expect(entries[1]).toEqual({
+      kind: 'pending',
+      key: '/m/b.mp3#0',
+      file: '/m/b.mp3',
+      label: 'b.mp3',
+    });
+  });
+});
+
+describe('fillEntries', () => {
+  const pending = pendingEntries(['/m/a.mp3', '/m/b.mp3', '/m/a.mp3']);
+
+  it('fills a batch at its offset and keeps the keys', () => {
+    const filled = fillEntries(pending, 1, [
+      { file: '/m/b.mp3', song: song(2) },
+      { file: '/m/a.mp3', song: song(1) },
+    ]);
+    expect(filled.map((e) => e.kind)).toEqual(['pending', 'track', 'track']);
+    expect(filled.map((e) => e.key)).toEqual(['/m/a.mp3#0', '/m/b.mp3#0', '/m/a.mp3#1']);
+  });
+
+  it('fills a file outside the library as missing', () => {
+    const filled = fillEntries(pending, 0, [{ file: '/m/a.mp3', song: null }]);
+    expect(filled[0]).toEqual({
+      kind: 'missing',
+      key: '/m/a.mp3#0',
+      file: '/m/a.mp3',
+      label: 'a.mp3',
+    });
+  });
+});
+
+describe('detailOf', () => {
+  it('counts only filled tracks', () => {
+    const entries = fillEntries(pendingEntries(['/m/a.mp3', '/m/b.mp3']), 0, [
+      { file: '/m/a.mp3', song: song(1, 90) },
+    ]);
+    const detail = detailOf('P', entries);
+    expect(detail.entries).toBe(entries);
+    expect(detail.tracks.map((t) => t.duration)).toEqual([90]);
+    expect(detail.totalDuration).toBe(90);
   });
 });
