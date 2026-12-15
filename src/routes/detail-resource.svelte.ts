@@ -1,4 +1,4 @@
-/** Load state of one detail page (album, artist, genre). Never rejects; failures land in `error`. */
+/** Load state of one detail page (album, artist, genre, playlist). Never rejects; failures land in `error`. */
 export class DetailResource<T> {
   value = $state.raw<T | null>(null);
   error = $state<Error | null>(null);
