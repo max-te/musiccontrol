@@ -1,14 +1,123 @@
-import { render, screen } from '@testing-library/svelte';
+import { screen, waitFor, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { flushSync } from 'svelte';
 import { describe, expect, it } from 'vite-plus/test';
+import { kodiAlbumId, kodiTrackId } from '../../src/lib/library/ids';
+import type { AlbumSummary } from '../../src/lib/library/types';
+import type { NowPlaying } from '../../src/lib/player/now-playing';
 import Library from '../../src/routes/Library.svelte';
+import { renderWithServices, stubServices } from '../helpers/stub-services';
+
+const arrival: AlbumSummary = {
+  id: kodiAlbumId(3),
+  title: 'Arrival',
+  displayArtist: 'ABBA',
+  sortTitle: 'arrival',
+  sortArtist: 'abba',
+};
+
+function playing(track: number): NowPlaying {
+  return {
+    trackId: kodiTrackId(track),
+    title: `Track ${track}`,
+    artist: 'ABBA',
+    artists: [],
+    album: 'Arrival',
+    albumId: arrival.id,
+  };
+}
+
+function setup() {
+  const stub = stubServices();
+  for (const list of Object.values(stub.shelves)) list.load.mockResolvedValue([arrival]);
+  return stub;
+}
+
+const loads = (stub: ReturnType<typeof setup>) =>
+  Object.fromEntries(
+    Object.entries(stub.shelves).map(([shelf, list]) => [shelf, list.load.mock.calls.length]),
+  );
 
 describe('Library', () => {
-  it('links to the three sections', () => {
-    render(Library);
+  it('links to the three sections with icon tiles', () => {
+    const stub = setup();
+    renderWithServices(stub.services, Library, {});
     expect(screen.getByRole('heading', { level: 1, name: 'Mediathek' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Alben' })).toHaveAttribute('href', '#/albums');
-    expect(screen.getByRole('link', { name: 'Interpreten' })).toHaveAttribute('href', '#/artists');
-    expect(screen.getByRole('link', { name: 'Playlisten' })).toHaveAttribute('href', '#/playlists');
-    expect(screen.getAllByRole('link')).toHaveLength(3);
+    const sections = screen.getByRole('list', { name: 'Mediathek' });
+    expect(within(sections).getByRole('link', { name: 'Alben' })).toHaveAttribute(
+      'href',
+      '#/albums',
+    );
+    expect(within(sections).getByRole('link', { name: 'Interpreten' })).toHaveAttribute(
+      'href',
+      '#/artists',
+    );
+    expect(within(sections).getByRole('link', { name: 'Playlisten' })).toHaveAttribute(
+      'href',
+      '#/playlists',
+    );
+  });
+
+  it('shows the four shelves in order, with see-all links for the history shelves', async () => {
+    const stub = setup();
+    renderWithServices(stub.services, Library, {});
+    await screen.findAllByRole('link', { name: /Arrival/ });
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual([
+      'Zuletzt gespielt',
+      'Neu hinzugefügt',
+      'Meistgespielt',
+      'Zufällige Alben',
+    ]);
+    const seeAll = screen.getAllByRole('link', { name: 'Alle anzeigen' });
+    expect(seeAll.map((link) => link.getAttribute('href'))).toEqual([
+      '#/library/played',
+      '#/library/added',
+      '#/library/top',
+    ]);
+  });
+
+  it('starts party mode from the random albums shelf', async () => {
+    const stub = setup();
+    renderWithServices(stub.services, Library, {});
+    const random = await screen.findByRole('region', { name: 'Zufällige Alben' });
+    await userEvent.click(within(random).getByRole('button', { name: 'Zufallsmix' }));
+    expect(stub.queueService.startPartyMode).toHaveBeenCalledOnce();
+  });
+
+  it('keeps party mode in reach when random albums fail to load', async () => {
+    const stub = setup();
+    stub.shelves.random.load.mockRejectedValue(new Error('offline'));
+    renderWithServices(stub.services, Library, {});
+    expect(await screen.findByText('Einige Listen konnten nicht geladen werden.')).toBeVisible();
+    const random = screen.getByRole('region', { name: 'Zufällige Alben' });
+    expect(within(random).getByRole('button', { name: 'Zufallsmix' })).toBeEnabled();
+  });
+
+  it('loads nothing until connected, then every shelf once', async () => {
+    const stub = setup();
+    stub.connection.status = 'connecting';
+    renderWithServices(stub.services, Library, {});
+    expect(screen.getByRole('button', { name: 'Zufallsmix' })).toBeDisabled();
+    expect(loads(stub)).toEqual({ played: 0, added: 0, top: 0, random: 0 });
+    stub.connection.status = 'connected';
+    flushSync();
+    await waitFor(() => expect(loads(stub)).toEqual({ played: 1, added: 1, top: 1, random: 1 }));
+  });
+
+  it('reloads the play-history shelves when the track changes, not on every player update', async () => {
+    const stub = setup();
+    stub.player.item = playing(1);
+    renderWithServices(stub.services, Library, {});
+    await waitFor(() => expect(loads(stub)).toEqual({ played: 1, added: 1, top: 1, random: 1 }));
+
+    stub.player.item = playing(1);
+    flushSync();
+    await Promise.resolve();
+    expect(loads(stub)).toEqual({ played: 1, added: 1, top: 1, random: 1 });
+
+    stub.player.item = playing(2);
+    flushSync();
+    await waitFor(() => expect(loads(stub)).toEqual({ played: 2, added: 1, top: 2, random: 1 }));
   });
 });

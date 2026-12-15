@@ -38,8 +38,18 @@ export function stubServices() {
     playlists: new CachedList(() => playlistService.list()),
     recentPlaylists: new RecentPlaylists(),
     playback: { playTracks: vi.fn(async () => {}) },
-    queueService: { playNext: vi.fn(async () => {}), addToQueue: vi.fn(async () => {}) },
+    queueService: {
+      playNext: vi.fn(async () => {}),
+      addToQueue: vi.fn(async () => {}),
+      startPartyMode: vi.fn(async () => {}),
+    },
     player: new StubPlayer(),
+    shelves: {
+      played: shelfList(),
+      added: shelfList(),
+      top: shelfList(),
+      random: shelfList(),
+    },
     shelfPages: {
       played: shelfList(),
       added: shelfList(),
