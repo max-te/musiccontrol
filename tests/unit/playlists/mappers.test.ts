@@ -6,6 +6,7 @@ import {
   mapHelperEntries,
   pendingEntries,
   toDetail,
+  withKnown,
 } from '../../../src/lib/playlists/mappers';
 
 function song(songid: number, duration = 60): KodiSong {
@@ -116,5 +117,25 @@ describe('detailOf', () => {
     expect(detail.entries).toBe(entries);
     expect(detail.tracks.map((t) => t.duration)).toEqual([90]);
     expect(detail.totalDuration).toBe(90);
+  });
+});
+
+describe('withKnown', () => {
+  it('fills pending entries from a previous read, matched by file', () => {
+    const previous = mapHelperEntries([
+      { file: '/m/a.mp3', song: song(1) },
+      { file: '/m/c.mp3', song: null },
+    ]);
+    const filled = withKnown(
+      pendingEntries(['/m/a.mp3', '/m/b.mp3', '/m/a.mp3', '/m/c.mp3']),
+      previous,
+    );
+    expect(filled.map((e) => e.kind)).toEqual(['track', 'pending', 'track', 'missing']);
+    expect(filled.map((e) => e.key)).toEqual([
+      '/m/a.mp3#0',
+      '/m/b.mp3#0',
+      '/m/a.mp3#1',
+      '/m/c.mp3#0',
+    ]);
   });
 });

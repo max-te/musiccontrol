@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { kodiAlbumId, kodiTrackId } from '../../src/lib/library/ids';
 import type { Track } from '../../src/lib/library/types';
 import { PlaylistHelperError } from '../../src/lib/playlists/errors';
-import type { PlaylistDetail } from '../../src/lib/playlists/types';
+import type { PlaylistDetail, PlaylistEntry } from '../../src/lib/playlists/types';
 import Playlist from '../../src/routes/Playlist.svelte';
 import { toasts } from '../../src/ui/toasts.svelte';
 import { renderWithServices, stubServices } from '../helpers/stub-services';
@@ -35,6 +35,28 @@ function detail(name: string, titles: readonly string[]): PlaylistDetail {
     totalDuration: tracks.length * 60,
   };
 }
+
+/** `full` as a read in progress reports it: entries from `pendingFrom` on not looked up yet. */
+function loading(full: PlaylistDetail, pendingFrom: number): PlaylistDetail {
+  const entries = full.entries.map((entry, i): PlaylistEntry =>
+    i < pendingFrom
+      ? entry
+      : {
+          kind: 'pending',
+          key: entry.key,
+          file: entry.file,
+          label: entry.file.slice('/m/'.length),
+        },
+  );
+  return {
+    ...full,
+    entries,
+    tracks: full.tracks.slice(0, pendingFrom),
+    totalDuration: pendingFrom * 60,
+  };
+}
+
+type OnProgress = (detail: PlaylistDetail) => void;
 
 /** A promise settled from the test, for edits still waiting on Kodi. */
 function deferred() {
@@ -240,6 +262,62 @@ describe('Playlist', () => {
       await flush();
       answerStaleRead();
       await waitFor(() => expect(stub.playlistService.get).toHaveBeenCalledTimes(3));
+      await flush();
+      expect(shownTitles(container)).toEqual(['Zwei', 'Eins', 'Drei']);
+    });
+  });
+
+  describe('while the playlist loads', () => {
+    it('shows pending rows and disables actions until the read completes', async () => {
+      const { stub, show } = setup();
+      const full = detail('Sonntag', ['Eins', 'Zwei', 'Drei']);
+      let finish!: (detail: PlaylistDetail) => void;
+      stub.playlistService.get.mockImplementation((_name: string, onProgress?: OnProgress) => {
+        onProgress?.(loading(full, 1));
+        return new Promise<PlaylistDetail>((resolve) => (finish = resolve));
+      });
+      const { container } = show();
+      await waitFor(() => expect(shownTitles(container)).toEqual(['Eins', 'Zwei.mp3', 'Drei.mp3']));
+      expect(screen.getAllByText('Wird geladen …')).toHaveLength(2);
+      expect(screen.getByRole('button', { name: 'Abspielen' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Zufällig' })).toBeDisabled();
+      for (const button of screen.getAllByRole('button', { name: 'Weitere Aktionen' })) {
+        expect(button).toBeDisabled();
+      }
+      finish(full);
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Abspielen' })).toBeEnabled());
+      expect(shownTitles(container)).toEqual(['Eins', 'Zwei', 'Drei']);
+    });
+
+    it('fills known songs at once on a reload', async () => {
+      const { stub, show } = setup();
+      const { container } = show();
+      await screen.findByRole('button', { name: /Eins/ });
+      stub.playlistService.get.mockImplementation((_name: string, onProgress?: OnProgress) => {
+        onProgress?.(loading(detail('Sonntag', ['Drei', 'Eins', 'Zwei']), 0));
+        return new Promise<PlaylistDetail>(() => {});
+      });
+      stub.emitChange(['Sonntag']);
+      await waitFor(() => expect(stub.playlistService.get).toHaveBeenCalledTimes(2));
+      await flush();
+      expect(shownTitles(container)).toEqual(['Drei', 'Eins', 'Zwei']);
+      expect(screen.getByRole('button', { name: 'Abspielen' })).toBeEnabled();
+    });
+
+    it('does not show progress from a read that overlapped an edit', async () => {
+      const { stub, show } = setup();
+      const { container } = show();
+      await screen.findByRole('button', { name: /Eins/ });
+      let progress!: OnProgress;
+      stub.playlistService.get.mockImplementationOnce((_name: string, onProgress?: OnProgress) => {
+        progress = onProgress!;
+        return new Promise<PlaylistDetail>(() => {});
+      });
+      stub.emitChange(['Sonntag']);
+      await waitFor(() => expect(stub.playlistService.get).toHaveBeenCalledTimes(2));
+      stub.playlistService.move.mockImplementationOnce(() => new Promise<void>(() => {}));
+      await chooseRowAction('Eins', 'Nach unten');
+      progress(loading(detail('Sonntag', ['Eins', 'Zwei', 'Drei']), 0));
       await flush();
       expect(shownTitles(container)).toEqual(['Zwei', 'Eins', 'Drei']);
     });

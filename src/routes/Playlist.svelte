@@ -4,6 +4,7 @@
   import { getServices } from '../app/context';
   import { m, trackCount } from '../lib/i18n';
   import { PlaylistHelperError } from '../lib/playlists/errors';
+  import { detailOf, withKnown } from '../lib/playlists/mappers';
   import type { PlaylistDetail, PlaylistEntry } from '../lib/playlists/types';
   import { hrefFor } from '../lib/router/router.svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
@@ -28,14 +29,18 @@
 
   const detail = new DetailResource(readSettled);
   const live = $derived(connection.mode !== 'http');
-  const canControl = $derived(connection.status === 'connected');
   // Assigned on a move or removal, so the list changes before the save completes.
   let entries = $derived(detail.value?.entries ?? []);
+  const complete = $derived(entries.every((entry) => entry.kind !== 'pending'));
+  // Play, queueing and the menus wait for the read, because they need the whole list.
+  const canControl = $derived(connection.status === 'connected' && complete);
   const tracks = $derived(
     entries.flatMap((entry) => (entry.kind === 'track' ? [entry.track] : [])),
   );
   const totalDuration = $derived(tracks.reduce((sum, track) => sum + track.duration, 0));
-  const rows = $derived(playlistRows(entries, m.playlist_not_in_library()));
+  const rows = $derived(
+    playlistRows(entries, m.playlist_not_in_library(), m.playlist_loading_entry()),
+  );
   const playingKey = $derived(
     entries.find((entry) => entry.kind === 'track' && entry.track.id === player.item?.trackId)
       ?.key ?? null,
@@ -60,15 +65,22 @@
   /** Set when a reload is asked for after the current read started. */
   let reloadAgain = false;
 
-  /** Reads once no save is pending, and again if an edit came during the read. */
-  async function readSettled(): Promise<PlaylistDetail> {
+  /**
+   * Reads once no save is pending, and again if an edit came during the read. Progress is shown
+   * only while no edit has come, with songs from the shown list filled in at once.
+   */
+  async function readSettled(show: (partial: PlaylistDetail) => void): Promise<PlaylistDetail> {
     for (;;) {
       await idle;
       // This read covers every reload asked for until now.
       reloadAgain = false;
       const epoch = editEpoch;
-      const read = await playlistService.get(name);
-      if (epoch === editEpoch && pendingSaves === 0) return read;
+      const shown = entries;
+      const unedited = () => epoch === editEpoch && pendingSaves === 0;
+      const read = await playlistService.get(name, (snapshot) => {
+        if (unedited()) show(detailOf(name, withKnown(snapshot.entries, shown)));
+      });
+      if (unedited()) return read;
     }
   }
 
@@ -269,7 +281,10 @@
 {:else if detail.value}
   <header>
     <h1>{name}</h1>
-    <p class="meta">{trackCount(entries.length)} · {formatDuration(totalDuration)}</p>
+    <p class="meta">
+      {trackCount(entries.length)}{#if complete}
+        · {formatDuration(totalDuration)}{/if}
+    </p>
     <div class="actions">
       <button
         type="button"

@@ -47,6 +47,21 @@ export function fillEntries(
   });
 }
 
+/** Fills pending entries whose file a previous read already looked up, keeping their keys. */
+export function withKnown(
+  entries: readonly PlaylistEntry[],
+  previous: readonly PlaylistEntry[],
+): PlaylistEntry[] {
+  const known = new Map<string, PlaylistEntry>();
+  for (const entry of previous) {
+    if (entry.kind !== 'pending' && !known.has(entry.file)) known.set(entry.file, entry);
+  }
+  return entries.map((entry) => {
+    const found = entry.kind === 'pending' ? known.get(entry.file) : undefined;
+    return found ? { ...found, key: entry.key } : entry;
+  });
+}
+
 export function detailOf(name: string, entries: PlaylistEntry[]): PlaylistDetail {
   const tracks = entries.flatMap((entry) => (entry.kind === 'track' ? [entry.track] : []));
   const totalDuration = tracks.reduce((sum, track) => sum + track.duration, 0);
