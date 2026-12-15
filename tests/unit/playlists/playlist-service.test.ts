@@ -5,6 +5,7 @@ import {
   MUSIC_PLAYLIST_DIR,
   type HelperEntry,
   type HelperErrorCode,
+  type HelperProgress,
   type HelperReply,
   type KodiSong,
 } from '../../../src/lib/kodi/api/types';
@@ -17,6 +18,7 @@ import {
   PlaylistTooLargeError,
 } from '../../../src/lib/playlists/errors';
 import { toDetail } from '../../../src/lib/playlists/mappers';
+import type { PlaylistDetail } from '../../../src/lib/playlists/types';
 import { PlaylistService } from '../../../src/lib/playlists/playlist-service';
 import { RecentPlaylists } from '../../../src/lib/playlists/recent-playlists.svelte';
 import { FakeRpc } from '../../helpers/fake-rpc';
@@ -121,16 +123,34 @@ class FakeHelper {
   }
 }
 
-function setup(options: { silent?: boolean; timeoutMs?: number } = {}) {
+/** What addon/playlists.py sends for `read` before its reply: the paths, then batches of 25. */
+function readProgress(reply: HelperReply): HelperProgress[] {
+  if (!reply.ok || !reply.entries) return [];
+  const { request, entries } = reply;
+  const progress: Omit<HelperProgress, 'files' | 'offset' | 'entries'> = {
+    request,
+    ok: true,
+    partial: true,
+    changed: [],
+  };
+  const batches: HelperProgress[] = [];
+  for (let offset = 0; offset < entries.length; offset += 25) {
+    batches.push({ ...progress, offset, entries: entries.slice(offset, offset + 25) });
+  }
+  return [{ ...progress, files: entries.map((entry) => entry.file) }, ...batches];
+}
+
+function setup(options: { silent?: boolean; timeoutMs?: number; progress?: boolean } = {}) {
   const rpc = new FakeRpc();
   const helper = new FakeHelper();
-  const emitReply = (data: HelperReply, sender = MUSICCONTROL_ADDON_ID) =>
+  const emitReply = (data: HelperReply | HelperProgress, sender = MUSICCONTROL_ADDON_ID) =>
     rpc.emit('Other.playlists', data, sender);
   rpc.respond('Addons.ExecuteAddon', (params: Record<string, unknown> | undefined) => {
     const args = params?.['params'] as string[];
     if (!options.silent) {
       const reply = helper.reply(args);
-      queueMicrotask(() => emitReply(reply));
+      const progress = options.progress && args[0] === 'read' ? readProgress(reply) : [];
+      queueMicrotask(() => [...progress, reply].forEach((message) => emitReply(message)));
     }
     return 'OK';
   });
@@ -185,6 +205,89 @@ describe('PlaylistService reading', () => {
         params: { addonid: MUSICCONTROL_ADDON_ID, params: ['read', 'r1', 'P'] },
       },
     ]);
+  });
+
+  it('resolves with the final read reply after progress', async () => {
+    const { service, emitReply } = setup({ silent: true });
+    const read = service.get('P');
+    const entry = songEntry(1);
+    emitReply({ request: 'r1', ok: true, partial: true, changed: [], files: [entry.file] });
+    emitReply({ request: 'r1', ok: true, changed: [], entries: [entry] });
+    expect((await read).entries).toEqual(toDetail('P', [entry]).entries);
+  });
+
+  it('reports progress as snapshots with pending entries', async () => {
+    const { helper, service } = setup({ progress: true });
+    const entries = Array.from({ length: 26 }, (_, i) => songEntry(i + 1));
+    helper.playlists.set('P', entries);
+    const snapshots: PlaylistDetail[] = [];
+    const detail = await service.get('P', (snapshot) => snapshots.push(snapshot));
+    const kinds = (snapshot: PlaylistDetail | undefined) => snapshot?.entries.map((e) => e.kind);
+    expect(snapshots).toHaveLength(3);
+    expect(kinds(snapshots[0])).toEqual(Array(26).fill('pending'));
+    expect(kinds(snapshots[1])).toEqual([...Array(25).fill('track'), 'pending']);
+    expect(kinds(snapshots[2])).toEqual(Array(26).fill('track'));
+    expect(detail).toEqual(toDetail('P', entries));
+  });
+
+  it('restarts the timeout on each progress message', async () => {
+    vi.useFakeTimers();
+    const { service, emitReply } = setup({ silent: true, timeoutMs: 100 });
+    const entry = songEntry(1);
+    const read = service.get('P');
+    await vi.advanceTimersByTimeAsync(80);
+    emitReply({ request: 'r1', ok: true, partial: true, changed: [], files: [entry.file] });
+    await vi.advanceTimersByTimeAsync(80);
+    emitReply({ request: 'r1', ok: true, changed: [], entries: [entry] });
+    await expect(read).resolves.toEqual(toDetail('P', [entry]));
+  });
+
+  it('ignores progress for another request', async () => {
+    vi.useFakeTimers();
+    const { service, emitReply } = setup({ silent: true, timeoutMs: 100 });
+    const onProgress = vi.fn();
+    const read = service.get('P', onProgress).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(80);
+    emitReply({ request: 'r9', ok: true, partial: true, changed: [], files: ['/m/1.mp3'] });
+    await vi.advanceTimersByTimeAsync(30);
+    expect(await read).toBeInstanceOf(PlaylistTimeoutError);
+    expect(onProgress).not.toHaveBeenCalled();
+  });
+
+  it('reports no snapshot before the paths arrive', async () => {
+    const { service, emitReply } = setup({ silent: true });
+    const entry = songEntry(1);
+    const onProgress = vi.fn();
+    const read = service.get('P', onProgress);
+    emitReply({ request: 'r1', ok: true, partial: true, changed: [], offset: 0, entries: [entry] });
+    expect(onProgress).not.toHaveBeenCalled();
+    emitReply({ request: 'r1', ok: true, changed: [], entries: [entry] });
+    await expect(read).resolves.toEqual(toDetail('P', [entry]));
+  });
+
+  it('resolves without progress', async () => {
+    const { helper, service } = setup();
+    helper.playlists.set('P', [songEntry(1)]);
+    const onProgress = vi.fn();
+    expect(await service.get('P', onProgress)).toEqual(toDetail('P', [songEntry(1)]));
+    expect(onProgress).not.toHaveBeenCalled();
+  });
+
+  it('add ignores progress', async () => {
+    const { helper, service } = setup({ progress: true });
+    helper.playlists.set('P', [songEntry(1)]);
+    expect(await service.add('P', [track(2)])).toBe(1);
+    expect(songIds(helper.playlists.get('P'))).toEqual([1, 2]);
+  });
+
+  it('progress never reaches change listeners', async () => {
+    const { helper, service } = setup({ progress: true });
+    helper.playlists.set('P', [songEntry(1)]);
+    const listener = vi.fn();
+    service.start();
+    service.onChange(listener);
+    await service.get('P');
+    expect(listener).not.toHaveBeenCalled();
   });
 
   it('get of a missing playlist rejects with not_found', async () => {

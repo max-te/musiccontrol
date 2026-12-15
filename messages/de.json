@@ -143,6 +143,7 @@
   "playlist_gone": "Diese Playlist gibt es nicht mehr.",
   "playlist_load_error": "Die Playlist konnte nicht geladen werden.",
   "playlist_not_in_library": "Nicht in der Bibliothek",
+  "playlist_loading_entry": "Wird geladen …",
   "playlist_rename": "Umbenennen",
   "playlist_rename_title": "Playlist umbenennen",
   "playlist_delete": "Löschen",

@@ -1,14 +1,14 @@
 import type { KodiApi } from '../kodi/api/api';
-import { MUSICCONTROL_ADDON_ID, type HelperReply } from '../kodi/api/types';
+import { MUSICCONTROL_ADDON_ID, type HelperProgress, type HelperReply } from '../kodi/api/types';
 import { compareKeys } from '../library/sort';
 import type { Track } from '../library/types';
 import { CommandQueue } from '../playback/command-queue';
 import { songIdsOf } from '../playback/start-tracks';
 import { PlaylistHelperError, PlaylistTimeoutError, PlaylistTooLargeError } from './errors';
-import { mapHelperEntries, toDetail } from './mappers';
+import { detailOf, fillEntries, mapHelperEntries, pendingEntries, toDetail } from './mappers';
 import { nameFromFile } from './names';
 import type { RecentPlaylists } from './recent-playlists.svelte';
-import type { PlaylistDetail } from './types';
+import type { PlaylistDetail, PlaylistEntry } from './types';
 
 export const REPLY_TIMEOUT_MS = 10_000;
 /** Kodi closes the WebSocket on requests above roughly 64 KB. */
@@ -52,8 +52,16 @@ export class PlaylistService {
     return files.map((entry) => nameFromFile(entry.file)).sort(compareKeys);
   }
 
-  async get(name: string): Promise<PlaylistDetail> {
-    const reply = await this.#call('read', [name]);
+  /** `onProgress` receives the playlist so far while the helper looks up its songs. */
+  async get(name: string, onProgress?: (detail: PlaylistDetail) => void): Promise<PlaylistDetail> {
+    // Null until the paths arrive, so a lost paths message never shows an empty playlist.
+    let entries: PlaylistEntry[] | null = null;
+    const reply = await this.#call('read', [name], (progress) => {
+      if (progress.files) entries = pendingEntries(progress.files);
+      if (!entries) return;
+      if (progress.entries) entries = fillEntries(entries, progress.offset ?? 0, progress.entries);
+      onProgress?.(detailOf(name, entries));
+    });
     return toDetail(name, reply.entries ?? []);
   }
 
@@ -115,14 +123,29 @@ export class PlaylistService {
     );
   }
 
-  /** Runs a helper command and waits for the broadcast reply carrying its request id. */
-  async #call(command: string, args: readonly string[]): Promise<OkReply> {
+  /**
+   * Runs a helper command and waits for the broadcast reply carrying its request id. The timeout
+   * restarts with every message for that id, so it measures how long the helper stays silent.
+   */
+  async #call(
+    command: string,
+    args: readonly string[],
+    onProgress?: (progress: HelperProgress) => void,
+  ): Promise<OkReply> {
     const request = this.#requestId();
     const params = [command, request, ...args.map(encodeArgument)];
     if (new TextEncoder().encode(JSON.stringify(params)).length > MAX_REQUEST_BYTES) {
       throw new PlaylistTooLargeError();
     }
     return new Promise<OkReply>((resolve, reject) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const restartTimer = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          settle();
+          reject(new PlaylistTimeoutError());
+        }, this.#timeoutMs);
+      };
       const settle = () => {
         clearTimeout(timer);
         unsubscribe();
@@ -130,14 +153,16 @@ export class PlaylistService {
       // Subscribe before sending, so a fast reply is not missed.
       const unsubscribe = this.#api.on('Other.playlists', (reply, sender) => {
         if (sender !== MUSICCONTROL_ADDON_ID || reply.request !== request) return;
+        if ('partial' in reply) {
+          restartTimer();
+          onProgress?.(reply);
+          return;
+        }
         settle();
         if (reply.ok) resolve(reply);
         else reject(new PlaylistHelperError(reply.error));
       });
-      const timer = setTimeout(() => {
-        settle();
-        reject(new PlaylistTimeoutError());
-      }, this.#timeoutMs);
+      restartTimer();
       this.#api.executeAddon(MUSICCONTROL_ADDON_ID, params).catch((error: unknown) => {
         settle();
         reject(error);

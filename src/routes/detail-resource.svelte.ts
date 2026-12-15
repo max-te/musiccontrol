@@ -1,12 +1,13 @@
-/** Load state of one detail page (album, artist, genre). Never rejects; failures land in `error`. */
+/** Load state of one detail page (album, artist, genre, playlist). Never rejects; failures land in `error`. */
 export class DetailResource<T> {
   value = $state.raw<T | null>(null);
   error = $state<Error | null>(null);
   loading = $state(false);
 
-  readonly #load: () => Promise<T>;
+  readonly #load: (show: (partial: T) => void) => Promise<T>;
 
-  constructor(load: () => Promise<T>) {
+  /** `load` may call `show` with interim values while it runs. */
+  constructor(load: (show: (partial: T) => void) => Promise<T>) {
     this.#load = load;
   }
 
@@ -19,11 +20,16 @@ export class DetailResource<T> {
     if (this.loading) return;
     this.loading = true;
     this.error = null;
+    let settled = false;
+    const show = (partial: T) => {
+      if (!settled) this.value = partial;
+    };
     try {
-      this.value = await this.#load();
+      this.value = await this.#load(show);
     } catch (cause) {
       this.error = cause instanceof Error ? cause : new Error(String(cause));
     } finally {
+      settled = true;
       this.loading = false;
     }
   }

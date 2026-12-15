@@ -6,6 +6,7 @@ import {
   PlaylistTimeoutError,
   PlaylistTooLargeError,
 } from '../../../src/lib/playlists/errors';
+import { pendingEntries } from '../../../src/lib/playlists/mappers';
 import type { PlaylistEntry } from '../../../src/lib/playlists/types';
 import {
   nameProblemMessage,
@@ -73,7 +74,7 @@ describe('nameProblemMessage', () => {
 
 describe('playlistRows', () => {
   it('shows a track with its title, artist and duration', () => {
-    expect(playlistRows(entries, 'Nicht in der Bibliothek')[0]).toEqual({
+    expect(playlistRows(entries, 'Nicht in der Bibliothek', 'Wird geladen …')[0]).toEqual({
       key: '/m/a.mp3#0',
       title: 'Titel 1',
       artist: 'ABBA',
@@ -83,13 +84,25 @@ describe('playlistRows', () => {
   });
 
   it('shows a missing entry by its file name, unavailable', () => {
-    expect(playlistRows(entries, 'Nicht in der Bibliothek')[1]).toEqual({
+    expect(playlistRows(entries, 'Nicht in der Bibliothek', 'Wird geladen …')[1]).toEqual({
       key: '/x/weg.mp3#0',
       title: 'weg.mp3',
       artist: 'Nicht in der Bibliothek',
       duration: 0,
       available: false,
     });
+  });
+  it('shows a pending entry by its file name while it loads', () => {
+    const [pending] = pendingEntries(['/m/neu.mp3']);
+    expect(playlistRows([pending!], 'Nicht in der Bibliothek', 'Wird geladen …')).toEqual([
+      {
+        key: '/m/neu.mp3#0',
+        title: 'neu.mp3',
+        artist: 'Wird geladen …',
+        duration: 0,
+        available: false,
+      },
+    ]);
   });
 });
 

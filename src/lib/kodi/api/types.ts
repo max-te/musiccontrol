@@ -31,6 +31,16 @@ export type HelperEntry = { file: string; song: KodiSong | null };
 export type HelperReply =
   | { request: string; ok: true; changed: string[]; entries?: HelperEntry[] }
   | { request: string; ok: false; error: HelperErrorCode };
+/** Sent by `read` before its reply: first all `files`, then each batch of looked-up `entries`. */
+export type HelperProgress = {
+  request: string;
+  ok: true;
+  partial: true;
+  changed: [];
+  files?: string[];
+  offset?: number;
+  entries?: HelperEntry[];
+};
 
 export type KodiRepeat = 'off' | 'one' | 'all';
 
@@ -145,7 +155,7 @@ export type KodiNotifications = {
   'AudioLibrary.OnScanFinished': null;
   'AudioLibrary.OnCleanStarted': null;
   'AudioLibrary.OnCleanFinished': null;
-  'Other.playlists': HelperReply;
+  'Other.playlists': HelperReply | HelperProgress;
 };
 
 export type KodiNotificationName = keyof KodiNotifications;

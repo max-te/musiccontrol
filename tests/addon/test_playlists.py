@@ -38,11 +38,63 @@ def fake_rpc(method, params):
     raise AssertionError(method)
 
 
-def run(folder, *argv, rpc=fake_rpc):
+def run_all(folder, *argv, rpc=fake_rpc):
     replies = []
     playlists.handle(list(argv), str(folder), rpc, replies.append)
-    assert len(replies) == 1
-    return replies[0]
+    return replies
+
+
+def run(folder, *argv, rpc=fake_rpc):
+    """The final reply; every message before it must be progress."""
+    *progress, final = run_all(folder, *argv, rpc=rpc)
+    assert all(message.get("partial") is True for message in progress)
+    return final
+
+
+def paths(count):
+    return "".join(f"/x/{i}.mp3\n" for i in range(count))
+
+
+def test_read_sends_paths_then_batches_then_final(tmp_path):
+    write(tmp_path, "X", "#EXTM3U\n" + paths(26))
+    replies = run_all(tmp_path, "read", "r1", "X")
+    progress = {"request": "r1", "ok": True, "partial": True, "changed": []}
+    assert replies[0] == {**progress, "files": [f"/x/{i}.mp3" for i in range(26)]}
+    assert replies[1] == {**progress, "offset": 0, "entries": [{"file": f"/x/{i}.mp3", "song": None} for i in range(25)]}
+    assert replies[2] == {**progress, "offset": 25, "entries": [{"file": "/x/25.mp3", "song": None}]}
+    assert replies[3] == {"request": "r1", "ok": True, "changed": [], "entries": replies[1]["entries"] + replies[2]["entries"]}
+    assert len(replies) == 4
+
+
+def test_read_of_empty_playlist_sends_paths_then_final(tmp_path):
+    write(tmp_path, "X", "#EXTM3U\n")
+    assert run_all(tmp_path, "read", "r1", "X") == [
+        {"request": "r1", "ok": True, "partial": True, "changed": [], "files": []},
+        {"request": "r1", "ok": True, "changed": [], "entries": []},
+    ]
+
+
+def test_read_failure_after_progress_ends_with_failed(tmp_path):
+    write(tmp_path, "X", "/x/0.mp3\n")
+
+    def broken_rpc(method, params):
+        raise RuntimeError("boom")
+
+    replies = []
+    playlists.handle(["read", "r1", "X"], str(tmp_path), broken_rpc, replies.append)
+    assert replies == [
+        {"request": "r1", "ok": True, "partial": True, "changed": [], "files": ["/x/0.mp3"]},
+        {"request": "r1", "ok": False, "error": "failed"},
+    ]
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [["save", "r1", "X", "song:3"], ["create", "r1", "Y", "song:3"], ["rename", "r1", "X", "Z"], ["delete", "r1", "X"]],
+)
+def test_other_commands_send_one_reply(tmp_path, argv):
+    write(tmp_path, "X", "#EXTM3U\n/x/0.mp3\n")
+    assert len(run_all(tmp_path, *argv)) == 1
 
 
 def write(folder, name, content):
@@ -220,7 +272,7 @@ def test_lookup_failure_replies_failed(tmp_path):
     logged = []
     replies = []
     playlists.handle(["read", "r1", "X"], str(tmp_path), broken_rpc, replies.append, logged.append)
-    assert replies == [{"request": "r1", "ok": False, "error": "failed"}]
+    assert replies[-1] == {"request": "r1", "ok": False, "error": "failed"}
     assert "boom" in logged[0]
 
 
@@ -266,7 +318,7 @@ def rpc(method, params):
 def call(*argv):
     replies = []
     playlists.handle(list(argv), folder, rpc, replies.append, print)
-    return replies[0]
+    return replies[-1]
 
 
 assert call("save", "r1", name, "song:1", "file:/x/b.mp3")["ok"] is True

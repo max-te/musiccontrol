@@ -29,6 +29,7 @@ export function nameProblemMessage(problem: NameProblem): string {
 export function playlistRows(
   entries: readonly PlaylistEntry[],
   notInLibrary: string,
+  loading: string,
 ): PlaylistRow[] {
   return entries.map((entry) =>
     entry.kind === 'track'
@@ -39,7 +40,13 @@ export function playlistRows(
           duration: entry.track.duration,
           available: true,
         }
-      : { key: entry.key, title: entry.label, artist: notInLibrary, duration: 0, available: false },
+      : {
+          key: entry.key,
+          title: entry.label,
+          artist: entry.kind === 'pending' ? loading : notInLibrary,
+          duration: 0,
+          available: false,
+        },
   );
 }
 

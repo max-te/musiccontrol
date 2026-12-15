@@ -241,7 +241,8 @@ exception, logs it with `xbmc.log` and replies `failed`, so a missing reply mean
 - `read <id> <name>` replies with the playlist's `entries`, in file order. The script reads the `.m3u`
   itself (skipping `#` lines) and looks up each path with `Files.GetFileDetails` (`media: "music"`,
   `SONG_PROPERTIES`) through `xbmc.executeJSONRPC`; a failed lookup gives `song: null`. A missing file
-  gives `not_found`.
+  gives `not_found`. **Deviation – progress:** `read` sends progress messages before its reply; see the
+  [streaming read design](2026-12-15-streaming-playlist-read-design.md).
 - `save <id> <name> <entry>…` writes `<name>.m3u` with an `#EXTM3U` header and one path per line, creating
   or replacing it. An entry is `song:<songid>` for a library song or `file:<path>` for an entry that is not
   in the library (kept from the current file). The script resolves song ids to paths with
@@ -294,6 +295,9 @@ The only place that talks to the helper.
   on an `ok: false` reply (carrying the error code) and with `PlaylistTimeoutError` when no reply arrives
   within 10 s. The request id is 16 hex characters from `crypto.getRandomValues`, because
   `crypto.randomUUID` needs a secure context and the app runs on a plain-HTTP LAN origin.
+  **Deviation – timeout:** the 10 s timer restarts with every message for the request id, progress
+  messages included, so it measures how long the helper stays silent rather than how long the command
+  takes; see the [streaming read design](2026-12-15-streaming-playlist-read-design.md).
 - **Size guard.** Before sending, the service measures the serialized request. Above 60 KB it throws
   `PlaylistTooLargeError` without sending, because an oversized request makes Kodi close the WebSocket.
   At roughly eight bytes per song this allows several thousand songs, well beyond any realistic playlist.

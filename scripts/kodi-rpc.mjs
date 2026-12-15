@@ -118,7 +118,11 @@ export async function callHelper(command, ...args) {
   ).join('');
   const ws = await openSocket();
   try {
-    const reply = nextNotification(ws, 'Other.playlists', (data) => data?.request === request);
+    const reply = nextNotification(
+      ws,
+      'Other.playlists',
+      (data) => data?.request === request && !data.partial,
+    );
     ws.send(
       JSON.stringify({
         jsonrpc: '2.0',
