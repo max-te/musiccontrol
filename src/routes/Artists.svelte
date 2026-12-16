@@ -71,6 +71,12 @@
   }
   li {
     scroll-margin-top: calc(var(--safe-top) + var(--space-4));
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 64px;
+  }
+  /* content-visibility clips outside paint, so draw the focus ring inside the row */
+  li :global(:focus-visible) {
+    outline-offset: -2px;
   }
   .message {
     display: grid;

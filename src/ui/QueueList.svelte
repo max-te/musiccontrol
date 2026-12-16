@@ -137,6 +137,12 @@
     align-items: center;
     gap: var(--space-1);
     border-radius: var(--radius-s);
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 64px;
+  }
+  /* content-visibility clips outside paint, so draw the focus ring inside the row */
+  li :global(:focus-visible) {
+    outline-offset: -2px;
   }
   li.dragging {
     z-index: 1;
