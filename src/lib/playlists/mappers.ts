@@ -1,5 +1,6 @@
 import type { HelperEntry } from '../kodi/api/types';
 import { mapTrack } from '../library/mappers';
+import type { Track } from '../library/types';
 import { baseName } from './names';
 import type { PlaylistDetail, PlaylistEntry } from './types';
 
@@ -41,9 +42,36 @@ export function fillEntries(
   offset: number,
   batch: readonly HelperEntry[],
 ): PlaylistEntry[] {
-  return entries.map((entry, index) => {
-    const looked = batch[index - offset];
-    return looked ? mapEntry(looked, entry.key) : entry;
+  return fillAt(
+    entries,
+    batch.map((_, index) => offset + index),
+    batch,
+  );
+}
+
+/** Replaces the entries at `positions` with a looked-up batch in the same order, keeping their keys. */
+export function fillAt(
+  entries: readonly PlaylistEntry[],
+  positions: readonly number[],
+  batch: readonly HelperEntry[],
+): PlaylistEntry[] {
+  const filled = [...entries];
+  batch.forEach((looked, index) => {
+    const position = positions[index] ?? -1;
+    const entry = filled[position];
+    if (entry) filled[position] = mapEntry(looked, entry.key);
+  });
+  return filled;
+}
+
+/** Fills pending entries whose file the library knows, keeping their keys. */
+export function withLibrary(
+  entries: readonly PlaylistEntry[],
+  tracksByFile: ReadonlyMap<string, Track>,
+): PlaylistEntry[] {
+  return entries.map((entry) => {
+    const track = entry.kind === 'pending' ? tracksByFile.get(entry.file) : undefined;
+    return track ? { kind: 'track', key: entry.key, file: entry.file, track } : entry;
   });
 }
 

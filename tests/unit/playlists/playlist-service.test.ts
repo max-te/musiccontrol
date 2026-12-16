@@ -19,7 +19,7 @@ import {
 } from '../../../src/lib/playlists/errors';
 import { toDetail } from '../../../src/lib/playlists/mappers';
 import type { PlaylistDetail } from '../../../src/lib/playlists/types';
-import { PlaylistService } from '../../../src/lib/playlists/playlist-service';
+import { MAX_REQUEST_BYTES, PlaylistService } from '../../../src/lib/playlists/playlist-service';
 import { RecentPlaylists } from '../../../src/lib/playlists/recent-playlists.svelte';
 import { FakeRpc } from '../../helpers/fake-rpc';
 import { FakeTransport } from '../../helpers/fake-transport';
@@ -56,6 +56,10 @@ function songEntry(songid: number): HelperEntry {
   return { file: `/m/${songid}.mp3`, song: song(songid) };
 }
 
+function byFile(tracks: readonly Track[] = []): Map<string, Track> {
+  return new Map(tracks.map((t) => [`/m/${t.trackNumber}.mp3`, t]));
+}
+
 type Failure = { command: string; error: HelperErrorCode };
 
 /** In-memory stand-in for addon/playlists.py. */
@@ -76,6 +80,16 @@ class FakeHelper {
         const entries = this.playlists.get(name);
         return entries ? ok([], entries) : fail('not_found');
       }
+      case 'paths': {
+        const entries = this.playlists.get(name);
+        if (!entries) return fail('not_found');
+        return { request, ok: true, changed: [], files: entries.map((entry) => entry.file) };
+      }
+      case 'look_up':
+        return ok(
+          [],
+          args.map((file) => this.#lookUp(file)),
+        );
       case 'create':
         if (this.playlists.has(name)) return fail('exists');
         return this.#save(name, rest, ok);
@@ -109,6 +123,15 @@ class FakeHelper {
     }
   }
 
+  /** Finds the file in any playlist, as Files.GetFileDetails finds it in the library. */
+  #lookUp(file: string): HelperEntry {
+    for (const entries of this.playlists.values()) {
+      const found = entries.find((entry) => entry.file === file);
+      if (found) return found;
+    }
+    return { file, song: null };
+  }
+
   #save(
     name: string,
     entries: readonly string[],
@@ -123,9 +146,12 @@ class FakeHelper {
   }
 }
 
-/** What addon/playlists.py sends for `read` before its reply: the paths, then batches of 25. */
-function readProgress(reply: HelperReply): HelperProgress[] {
-  if (!reply.ok || !reply.entries) return [];
+/**
+ * What addon/playlists.py sends before its reply: `read` sends the paths, then batches of 25;
+ * `look_up` sends only the batches.
+ */
+function progressOf(command: string, reply: HelperReply): HelperProgress[] {
+  if (!reply.ok || !reply.entries || !['read', 'look_up'].includes(command)) return [];
   const { request, entries } = reply;
   const progress: Omit<HelperProgress, 'files' | 'offset' | 'entries'> = {
     request,
@@ -137,10 +163,19 @@ function readProgress(reply: HelperReply): HelperProgress[] {
   for (let offset = 0; offset < entries.length; offset += 25) {
     batches.push({ ...progress, offset, entries: entries.slice(offset, offset + 25) });
   }
+  if (command === 'look_up') return batches;
   return [{ ...progress, files: entries.map((entry) => entry.file) }, ...batches];
 }
 
-function setup(options: { silent?: boolean; timeoutMs?: number; progress?: boolean } = {}) {
+type SetupOptions = {
+  silent?: boolean;
+  timeoutMs?: number;
+  progress?: boolean;
+  /** The songs a library mirror knows; without it the service reads with lookups. */
+  mirror?: Track[];
+};
+
+function setup(options: SetupOptions = {}) {
   const rpc = new FakeRpc();
   const helper = new FakeHelper();
   const emitReply = (data: HelperReply | HelperProgress, sender = MUSICCONTROL_ADDON_ID) =>
@@ -149,7 +184,7 @@ function setup(options: { silent?: boolean; timeoutMs?: number; progress?: boole
     const args = params?.['params'] as string[];
     if (!options.silent) {
       const reply = helper.reply(args);
-      const progress = options.progress && args[0] === 'read' ? readProgress(reply) : [];
+      const progress = options.progress ? progressOf(args[0] ?? '', reply) : [];
       queueMicrotask(() => [...progress, reply].forEach((message) => emitReply(message)));
     }
     return 'OK';
@@ -166,6 +201,7 @@ function setup(options: { silent?: boolean; timeoutMs?: number; progress?: boole
   const service = new PlaylistService(new KodiApi(rpc), {
     recent,
     requestId: () => `r${++next}`,
+    ...(options.mirror === undefined ? {} : { tracksByFile: async () => byFile(options.mirror) }),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
   });
   return { rpc, helper, recent, service, emitReply };
@@ -210,6 +246,7 @@ describe('PlaylistService reading', () => {
   it('resolves with the final read reply after progress', async () => {
     const { service, emitReply } = setup({ silent: true });
     const read = service.get('P');
+    await tick();
     const entry = songEntry(1);
     emitReply({ request: 'r1', ok: true, partial: true, changed: [], files: [entry.file] });
     emitReply({ request: 'r1', ok: true, changed: [], entries: [entry] });
@@ -259,6 +296,7 @@ describe('PlaylistService reading', () => {
     const entry = songEntry(1);
     const onProgress = vi.fn();
     const read = service.get('P', onProgress);
+    await tick();
     emitReply({ request: 'r1', ok: true, partial: true, changed: [], offset: 0, entries: [entry] });
     expect(onProgress).not.toHaveBeenCalled();
     emitReply({ request: 'r1', ok: true, changed: [], entries: [entry] });
@@ -295,6 +333,87 @@ describe('PlaylistService reading', () => {
     const error = await service.get('P').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(PlaylistHelperError);
     expect((error as PlaylistHelperError).code).toBe('not_found');
+  });
+});
+
+describe('PlaylistService with a library mirror', () => {
+  it('reads only the paths when the mirror knows every song', async () => {
+    const { rpc, helper, service } = setup({ mirror: [track(1), track(2)] });
+    helper.playlists.set('P', [songEntry(2), songEntry(1)]);
+    const onProgress = vi.fn();
+    expect(await service.get('P', onProgress)).toEqual(toDetail('P', [songEntry(2), songEntry(1)]));
+    expect(helperCalls(rpc)).toEqual([['paths', 'r1', 'P']]);
+    expect(onProgress).not.toHaveBeenCalled();
+  });
+
+  it('looks up only the files the mirror lacks', async () => {
+    const { rpc, helper, service } = setup({ mirror: [track(1)] });
+    const entries = [songEntry(1), songEntry(2), { file: '/x/weg.mp3', song: null }];
+    helper.playlists.set('P', entries);
+    const snapshots: PlaylistDetail[] = [];
+    expect(await service.get('P', (snapshot) => snapshots.push(snapshot))).toEqual(
+      toDetail('P', entries),
+    );
+    expect(helperCalls(rpc)).toEqual([
+      ['paths', 'r1', 'P'],
+      ['look_up', 'r2', '/m/2.mp3', '/x/weg.mp3'],
+    ]);
+    expect(snapshots.map((snapshot) => snapshot.entries.map((e) => e.kind))).toEqual([
+      ['track', 'pending', 'pending'],
+    ]);
+  });
+
+  it('fills looked-up batches as they arrive', async () => {
+    const { helper, service } = setup({ mirror: [track(1)], progress: true });
+    const entries = Array.from({ length: 27 }, (_, i) => songEntry(i + 1));
+    helper.playlists.set('P', entries);
+    const snapshots: PlaylistDetail[] = [];
+    const detail = await service.get('P', (snapshot) => snapshots.push(snapshot));
+    const pending = (snapshot: PlaylistDetail) =>
+      snapshot.entries.filter((e) => e.kind === 'pending').length;
+    expect(snapshots.map(pending)).toEqual([26, 1, 0]);
+    expect(detail).toEqual(toDetail('P', entries));
+  });
+
+  it('splits lookups into requests within the size limit', async () => {
+    const { rpc, helper, service } = setup({ mirror: [] });
+    const files = Array.from({ length: 800 }, (_, i) => `/x/${'ü'.repeat(30)}/${i}.mp3`);
+    helper.playlists.set(
+      'P',
+      files.map((file) => ({ file, song: null })),
+    );
+    const detail = await service.get('P');
+    expect(detail.entries.map((entry) => entry.kind)).toEqual(Array(800).fill('missing'));
+    const lookUps = helperCalls(rpc).filter(([command]) => command === 'look_up');
+    expect(lookUps.length).toBeGreaterThan(1);
+    for (const params of lookUps) {
+      expect(new TextEncoder().encode(JSON.stringify(params)).length).toBeLessThanOrEqual(
+        MAX_REQUEST_BYTES,
+      );
+    }
+    expect(lookUps.flatMap((params) => params.slice(2).map(decodeURIComponent))).toEqual(files);
+  });
+
+  it('reads with lookups while the library answers live', async () => {
+    const { rpc, helper } = setup();
+    helper.playlists.set('P', [songEntry(1)]);
+    const service = new PlaylistService(new KodiApi(rpc), {
+      recent: new RecentPlaylists(),
+      tracksByFile: async () => null,
+    });
+    expect(await service.get('P')).toEqual(toDetail('P', [songEntry(1)]));
+    expect(commands(rpc)).toEqual(['read']);
+  });
+
+  it('add reads only the paths', async () => {
+    const { rpc, helper, service } = setup({ mirror: [track(1)] });
+    helper.playlists.set('P', [songEntry(1), { file: '/x/weg.mp3', song: null }]);
+    expect(await service.add('P', [track(1), track(2)])).toBe(1);
+    expect(helperCalls(rpc)).toEqual([
+      ['paths', 'r1', 'P'],
+      ['look_up', 'r2', '/x/weg.mp3'],
+      ['save', 'r3', 'P', 'song:1', 'file:/x/weg.mp3', 'song:2'],
+    ]);
   });
 });
 

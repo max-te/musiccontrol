@@ -5,7 +5,7 @@ import type { Track } from '../library/types';
 import { CommandQueue } from '../playback/command-queue';
 import { songIdsOf } from '../playback/start-tracks';
 import { PlaylistHelperError, PlaylistTimeoutError, PlaylistTooLargeError } from './errors';
-import { detailOf, fillEntries, mapHelperEntries, pendingEntries, toDetail } from './mappers';
+import { detailOf, fillAt, fillEntries, pendingEntries, toDetail, withLibrary } from './mappers';
 import { nameFromFile } from './names';
 import type { RecentPlaylists } from './recent-playlists.svelte';
 import type { PlaylistDetail, PlaylistEntry } from './types';
@@ -13,14 +13,23 @@ import type { PlaylistDetail, PlaylistEntry } from './types';
 export const REPLY_TIMEOUT_MS = 10_000;
 /** Kodi closes the WebSocket on requests above roughly 64 KB. */
 export const MAX_REQUEST_BYTES = 60_000;
+/** The share of a request left for the command and request id; the files of a `look_up` get the rest. */
+const LOOK_UP_OVERHEAD_BYTES = 100;
 
-type Options = { recent: RecentPlaylists; timeoutMs?: number; requestId?: () => string };
+type Options = {
+  recent: RecentPlaylists;
+  /** The library's songs by file, or null when it has none; reads then look up every file. */
+  tracksByFile?: () => Promise<ReadonlyMap<string, Track> | null>;
+  timeoutMs?: number;
+  requestId?: () => string;
+};
 type OkReply = Extract<HelperReply, { ok: true }>;
 
 /** Talks to the playlist helper script in the addon; the only module that does. */
 export class PlaylistService {
   readonly #api: KodiApi;
   readonly #recent: RecentPlaylists;
+  readonly #tracksByFile: () => Promise<ReadonlyMap<string, Track> | null>;
   readonly #timeoutMs: number;
   readonly #requestId: () => string;
   readonly #edits = new CommandQueue();
@@ -29,6 +38,7 @@ export class PlaylistService {
   constructor(api: KodiApi, options: Options) {
     this.#api = api;
     this.#recent = options.recent;
+    this.#tracksByFile = options.tracksByFile ?? (async () => null);
     this.#timeoutMs = options.timeoutMs ?? REPLY_TIMEOUT_MS;
     this.#requestId = options.requestId ?? randomRequestId;
   }
@@ -54,6 +64,45 @@ export class PlaylistService {
 
   /** `onProgress` receives the playlist so far while the helper looks up its songs. */
   async get(name: string, onProgress?: (detail: PlaylistDetail) => void): Promise<PlaylistDetail> {
+    const tracksByFile = await this.#tracksByFile();
+    return tracksByFile
+      ? this.#readFromLibrary(name, tracksByFile, onProgress)
+      : this.#readWithLookups(name, onProgress);
+  }
+
+  /** Reads only the paths and takes songs from the library; the helper looks up the files it lacks. */
+  async #readFromLibrary(
+    name: string,
+    tracksByFile: ReadonlyMap<string, Track>,
+    onProgress?: (detail: PlaylistDetail) => void,
+  ): Promise<PlaylistDetail> {
+    const reply = await this.#call('paths', [name]);
+    let entries = withLibrary(pendingEntries(reply.files ?? []), tracksByFile);
+    const unknown = entries.flatMap((entry, position) =>
+      entry.kind === 'pending' ? [{ position, file: entry.file }] : [],
+    );
+    if (unknown.length > 0) onProgress?.(detailOf(name, entries));
+    for (const batch of lookUpBatches(unknown)) {
+      const positions = batch.map((item) => item.position);
+      const looked = await this.#call(
+        'look_up',
+        batch.map((item) => item.file),
+        (progress) => {
+          if (!progress.entries) return;
+          entries = fillAt(entries, positions.slice(progress.offset ?? 0), progress.entries);
+          onProgress?.(detailOf(name, entries));
+        },
+      );
+      entries = fillAt(entries, positions, looked.entries ?? []);
+    }
+    return detailOf(name, entries);
+  }
+
+  /** Lets the helper look up every entry, reporting the paths first. */
+  async #readWithLookups(
+    name: string,
+    onProgress?: (detail: PlaylistDetail) => void,
+  ): Promise<PlaylistDetail> {
     // Null until the paths arrive, so a lost paths message never shows an empty playlist.
     let entries: PlaylistEntry[] | null = null;
     const reply = await this.#call('read', [name], (progress) => {
@@ -117,8 +166,8 @@ export class PlaylistService {
 
   /** The playlist's entries as `save` arguments, in file order. */
   async #readArgs(name: string): Promise<string[]> {
-    const reply = await this.#call('read', [name]);
-    return mapHelperEntries(reply.entries ?? []).map((entry) =>
+    const { entries } = await this.get(name);
+    return entries.map((entry) =>
       entry.kind === 'track' ? songArg(entry.track) : `file:${entry.file}`,
     );
   }
@@ -134,7 +183,7 @@ export class PlaylistService {
   ): Promise<OkReply> {
     const request = this.#requestId();
     const params = [command, request, ...args.map(encodeArgument)];
-    if (new TextEncoder().encode(JSON.stringify(params)).length > MAX_REQUEST_BYTES) {
+    if (byteLength(JSON.stringify(params)) > MAX_REQUEST_BYTES) {
       throw new PlaylistTooLargeError();
     }
     return new Promise<OkReply>((resolve, reject) => {
@@ -177,6 +226,33 @@ function songArgs(tracks: readonly Track[]): string[] {
 
 function songArg(track: Track): string {
   return `song:${songIdsOf([track])[0]}`;
+}
+
+/** Splits files into `look_up` calls whose requests stay within MAX_REQUEST_BYTES. */
+function lookUpBatches<T extends { file: string }>(items: readonly T[]): T[][] {
+  const budget = MAX_REQUEST_BYTES - LOOK_UP_OVERHEAD_BYTES;
+  const batches: T[][] = [];
+  let batch: T[] = [];
+  let bytes = 0;
+  for (const item of items) {
+    // The comma that separates it from the previous argument counts too.
+    const size = byteLength(JSON.stringify(encodeArgument(item.file))) + 1;
+    if (batch.length > 0 && bytes + size > budget) {
+      batches.push(batch);
+      batch = [];
+      bytes = 0;
+    }
+    batch.push(item);
+    bytes += size;
+  }
+  if (batch.length > 0) batches.push(batch);
+  return batches;
+}
+
+const encoder = new TextEncoder();
+
+function byteLength(text: string): number {
+  return encoder.encode(text).length;
 }
 
 /** Percent-encodes a helper argument, because Kodi splits ExecuteAddon arguments at commas. */

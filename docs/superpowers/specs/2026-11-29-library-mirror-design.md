@@ -52,8 +52,12 @@ Kodi's format.
 | `genres` | tens | `GenreSummary` |
 | `meta` | 1 | schema version, Kodi fingerprint, `syncedAt`, song count |
 
-Not mirrored: player, queue and party-mode state (stay live); file paths, lyrics, ratings, play counts,
-biographies. Expected size: about 300 bytes per song, ~5–6 MB per full download.
+Not mirrored: player, queue and party-mode state (stay live); lyrics, ratings, play counts, biographies.
+Expected size: about 300 bytes per song, ~5–6 MB per full download.
+
+**Deviation – file paths:** songs also keep `file` (schema version 2), so playlists can find their songs;
+see the [mirror lookup design](2026-12-16-mirror-playlist-lookup-design.md). A path adds about a hundred
+bytes per song.
 
 ## 4. Sync (`MirrorSync`, `src/lib/mirror/`)
 

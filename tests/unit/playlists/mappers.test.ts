@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vite-plus/test';
 import type { HelperEntry, KodiSong } from '../../../src/lib/kodi/api/types';
 import {
   detailOf,
+  fillAt,
   fillEntries,
   mapHelperEntries,
   pendingEntries,
   toDetail,
   withKnown,
+  withLibrary,
 } from '../../../src/lib/playlists/mappers';
 
 function song(songid: number, duration = 60): KodiSong {
@@ -105,6 +107,35 @@ describe('fillEntries', () => {
       file: '/m/a.mp3',
       label: 'a.mp3',
     });
+  });
+});
+
+describe('fillAt', () => {
+  it('fills scattered positions in batch order and keeps the keys', () => {
+    const pending = pendingEntries(['/m/a.mp3', '/m/b.mp3', '/m/c.mp3']);
+    const filled = fillAt(
+      pending,
+      [2, 0],
+      [
+        { file: '/m/c.mp3', song: song(3) },
+        { file: '/m/a.mp3', song: null },
+      ],
+    );
+    expect(filled.map((e) => e.kind)).toEqual(['missing', 'pending', 'track']);
+    expect(filled.map((e) => e.key)).toEqual(pending.map((e) => e.key));
+  });
+});
+
+describe('withLibrary', () => {
+  it('fills pending entries whose file the library knows and keeps their keys', () => {
+    const [track] = mapHelperEntries([{ file: '/m/a.mp3', song: song(1) }]);
+    if (track?.kind !== 'track') throw new Error('expected a track');
+    const filled = withLibrary(
+      pendingEntries(['/m/b.mp3', '/m/a.mp3', '/m/a.mp3']),
+      new Map([['/m/a.mp3', track.track]]),
+    );
+    expect(filled.map((e) => e.kind)).toEqual(['pending', 'track', 'track']);
+    expect(filled.map((e) => e.key)).toEqual(['/m/b.mp3#0', '/m/a.mp3#0', '/m/a.mp3#1']);
   });
 });
 

@@ -141,7 +141,10 @@ export function createServices(win: Window = window): Services {
     },
   });
   const recentPlaylists = new RecentPlaylists();
-  const playlistService = new PlaylistService(api, { recent: recentPlaylists });
+  const playlistService = new PlaylistService(api, {
+    recent: recentPlaylists,
+    tracksByFile: () => library.tracksByFile(),
+  });
   const playlists = new CachedList(() => playlistService.list());
   const router = new Router(win);
   const artwork = (ref: ArtworkRef | undefined) =>

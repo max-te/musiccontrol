@@ -22,7 +22,8 @@ fill in as the helper looks the songs up.
 ### Non-goals
 
 - Playing, queueing, dragging or removing before the read completes.
-- Looking up paths in the library mirror instead of through the helper.
+- Looking up paths in the library mirror instead of through the helper. **Later added:** see the
+  [mirror lookup design](2026-12-16-mirror-playlist-lookup-design.md).
 - Moving `add` into the helper.
 
 ### Anti-goals
