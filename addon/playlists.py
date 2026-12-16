@@ -57,16 +57,21 @@ def look_up_entry(file: str, rpc: Callable[[str, dict], dict]) -> dict:
     return {"file": file, "song": song}
 
 
-def read_entries(path: bytes, rpc: Callable[[str, dict], dict], progress: Callable[[dict], None]) -> list[dict]:
-    """Looks up every entry, reporting the paths first and then each batch of looked-up entries."""
-    files = read_paths(path)
-    progress({"files": files})
+def look_up_entries(files: list[str], rpc: Callable[[str, dict], dict], progress: Callable[[dict], None]) -> list[dict]:
+    """Looks up every file, reporting each batch of looked-up entries."""
     entries: list[dict] = []
     for start in range(0, len(files), PROGRESS_BATCH):
         batch = [look_up_entry(file, rpc) for file in files[start : start + PROGRESS_BATCH]]
         progress({"offset": start, "entries": batch})
         entries.extend(batch)
     return entries
+
+
+def read_entries(path: bytes, rpc: Callable[[str, dict], dict], progress: Callable[[dict], None]) -> list[dict]:
+    """Looks up every entry, reporting the paths first and then each batch of looked-up entries."""
+    files = read_paths(path)
+    progress({"files": files})
+    return look_up_entries(files, rpc, progress)
 
 
 def resolve_entry(entry: str, rpc: Callable[[str, dict], dict]) -> str:
@@ -159,6 +164,10 @@ def run_command(
 ) -> dict:
     if command == "read" and len(args) == 1:
         return {"changed": [], "entries": read_entries(path_of(folder, check_name(args[0])), rpc, progress)}
+    if command == "paths" and len(args) == 1:
+        return {"changed": [], "files": read_paths(path_of(folder, check_name(args[0])))}
+    if command == "look_up":
+        return {"changed": [], "entries": look_up_entries(args, rpc, progress)}
     if command in ("create", "save") and len(args) >= 1:
         return save(folder, check_name(args[0]), args[1:], rpc, must_be_new=command == "create")
     if command == "rename" and len(args) == 2:

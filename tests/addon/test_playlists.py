@@ -88,6 +88,37 @@ def test_read_failure_after_progress_ends_with_failed(tmp_path):
     ]
 
 
+def test_paths_replies_with_the_paths_without_lookups(tmp_path):
+    write(tmp_path, "X", "#EXTM3U\n/x/0.mp3\n\n#comment\n/x/1.mp3\n")
+
+    def rpc(method, params):
+        raise AssertionError(method)
+
+    assert run_all(tmp_path, "paths", "r1", "X", rpc=rpc) == [
+        {"request": "r1", "ok": True, "changed": [], "files": ["/x/0.mp3", "/x/1.mp3"]},
+    ]
+
+
+def test_paths_of_missing_playlist_replies_not_found(tmp_path):
+    assert run(tmp_path, "paths", "r1", "X") == {"request": "r1", "ok": False, "error": "not_found"}
+
+
+def test_look_up_sends_batches_then_final(tmp_path):
+    files = [f"/x/{i}.mp3" for i in range(25)] + ["/music/a/01.mp3"]
+    replies = run_all(tmp_path, "look_up", "r1", *files)
+    progress = {"request": "r1", "ok": True, "partial": True, "changed": []}
+    assert replies[0] == {**progress, "offset": 0, "entries": [{"file": file, "song": None} for file in files[:25]]}
+    assert replies[1]["offset"] == 25
+    assert replies[1]["entries"][0]["song"]["songid"] == 1
+    assert replies[2] == {"request": "r1", "ok": True, "changed": [], "entries": replies[0]["entries"] + replies[1]["entries"]}
+    assert len(replies) == 3
+
+
+def test_look_up_decodes_its_files(tmp_path):
+    reply = run(tmp_path, "look_up", "r1", "/music/b/01%20Come%20Together.mp3")
+    assert reply["entries"] == [COME_TOGETHER]
+
+
 @pytest.mark.parametrize(
     "argv",
     [["save", "r1", "X", "song:3"], ["create", "r1", "Y", "song:3"], ["rename", "r1", "X", "Z"], ["delete", "r1", "X"]],
