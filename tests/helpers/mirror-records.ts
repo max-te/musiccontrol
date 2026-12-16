@@ -61,6 +61,7 @@ export function mirrorSong(
     trackNumber: options.track ?? 1,
     duration: options.duration ?? 180,
     artwork: undefined,
+    file: `/music/${id}.mp3`,
     artistIds: (options.artistIds ?? []).map(kodiArtistId),
     genreIds: (options.genreIds ?? []).map(kodiGenreId),
   };
@@ -164,6 +165,7 @@ export function kodiLinkedSong(
     disc: 1,
     duration: 200,
     thumbnail: '',
+    file: `/music/${songid}.mp3`,
     artistid: options.artistid ?? [4],
     genreid: options.genreid ?? [],
   };

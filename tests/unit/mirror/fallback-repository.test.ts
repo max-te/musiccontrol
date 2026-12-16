@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { LibraryRepository } from '../../../src/lib/library/repository';
+import type { Track } from '../../../src/lib/library/types';
 import {
   FallbackRepository,
   settleWithin,
 } from '../../../src/lib/mirror/fallback-repository.svelte';
+import type { TrackFiles } from '../../../src/lib/mirror/types';
 
 const METHODS = [
   'getAlbums',
@@ -15,10 +17,14 @@ const METHODS = [
   'search',
 ] as const;
 
-function stubRepository(name: string): LibraryRepository {
-  return Object.fromEntries(
-    METHODS.map((method) => [method, vi.fn(async () => `${name}.${method}`)]),
-  ) as unknown as LibraryRepository;
+function stubRepository(name: string): LibraryRepository & TrackFiles {
+  const byFile = new Map([[`/${name}.mp3`, { title: name } as Track]]);
+  return {
+    ...Object.fromEntries(
+      METHODS.map((method) => [method, vi.fn(async () => `${name}.${method}`)]),
+    ),
+    tracksByFile: () => byFile,
+  } as unknown as LibraryRepository & TrackFiles;
 }
 
 afterEach(() => vi.useRealTimers());
@@ -82,6 +88,23 @@ describe('FallbackRepository', () => {
     repo.useMirror(stubRepository('mirror'));
     release();
     expect(await answer).toBe('mirror.getAlbums');
+  });
+});
+
+describe('FallbackRepository.tracksByFile', () => {
+  it('has no songs by file while answering live', async () => {
+    expect(await new FallbackRepository(stubRepository('live')).tracksByFile()).toBeNull();
+  });
+
+  it("gives the mirror's songs by file once it waited for the stored mirror", async () => {
+    let release!: () => void;
+    const repo = new FallbackRepository(stubRepository('live'), {
+      ready: new Promise<void>((r) => (release = r)),
+    });
+    const answer = repo.tracksByFile();
+    repo.useMirror(stubRepository('mirror'));
+    release();
+    expect((await answer)?.get('/mirror.mp3')?.title).toBe('mirror');
   });
 });
 

@@ -94,6 +94,21 @@ describe('MirrorRepository', () => {
     expect(ids(result.artists.items)).toEqual(['k:5']);
   });
 
+  it('finds songs by file', () => {
+    const byFile = repo.tracksByFile();
+    expect(byFile.size).toBe(9);
+    expect(byFile.get('/music/17.mp3')?.title).toBe('Straße');
+    expect(byFile.get('/elsewhere.mp3')).toBeUndefined();
+  });
+
+  it('keeps the first song when several share a file', () => {
+    const records = sampleRecords();
+    const [first, second] = records.songs;
+    if (!first || !second) throw new Error('sample too small');
+    second.file = first.file;
+    expect(new MirrorRepository(records).tracksByFile().get(first.file)?.id).toBe(first.id);
+  });
+
   it('refuses malformed records', () => {
     expect(() => new MirrorRepository({ songs: null } as unknown as MirrorRecords)).toThrow();
   });

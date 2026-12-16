@@ -6,10 +6,15 @@ import type { AlbumSummary, ArtistSummary, GenreSummary, Track } from '../librar
  * `foldText`/`sortKey` rules, `mapTrack`/`mapAlbumSummary` output). Stored data with another
  * version is resynced.
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
-/** A song as the mirror keeps it: a Track plus its song artists and genres. */
-export type MirrorSong = Track & { artistIds: ArtistId[]; genreIds: GenreId[] };
+/** A song as the mirror keeps it: a Track plus its file, song artists and genres. */
+export type MirrorSong = Track & { file: string; artistIds: ArtistId[]; genreIds: GenreId[] };
+
+/** Library songs by Kodi's `file` property. The playlist helper saves songs by this path. */
+export interface TrackFiles {
+  tracksByFile(): ReadonlyMap<string, Track>;
+}
 
 /** An album plus its album artists and the genres of its songs. */
 export type MirrorAlbum = AlbumSummary & {

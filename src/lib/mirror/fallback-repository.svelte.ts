@@ -7,7 +7,9 @@ import type {
   ArtistSummary,
   GenreSummary,
   SearchResults,
+  Track,
 } from '../library/types';
+import type { TrackFiles } from './types';
 
 export type LibrarySource = 'live' | 'mirror';
 
@@ -34,7 +36,7 @@ export class FallbackRepository implements LibraryRepository {
 
   readonly #live: LibraryRepository;
   readonly #ready: Promise<unknown>;
-  #mirror: LibraryRepository | null = null;
+  #mirror: (LibraryRepository & TrackFiles) | null = null;
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- not rendered state
   readonly #listeners = new Set<() => void>();
 
@@ -43,7 +45,7 @@ export class FallbackRepository implements LibraryRepository {
     this.#ready = options.ready ?? Promise.resolve();
   }
 
-  useMirror(mirror: LibraryRepository): void {
+  useMirror(mirror: LibraryRepository & TrackFiles): void {
     this.#mirror = mirror;
     this.source = 'mirror';
     for (const listener of this.#listeners) {
@@ -93,5 +95,11 @@ export class FallbackRepository implements LibraryRepository {
 
   async search(query: string): Promise<SearchResults> {
     return (await this.#repo()).search(query);
+  }
+
+  /** Null while answering live. */
+  async tracksByFile(): Promise<ReadonlyMap<string, Track> | null> {
+    await this.#ready;
+    return this.#mirror?.tracksByFile() ?? null;
   }
 }

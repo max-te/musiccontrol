@@ -15,9 +15,10 @@ import type {
   ArtistSummary,
   GenreSummary,
   SearchResults,
+  Track,
 } from '../library/types';
 import { SearchIndex } from './search-index';
-import type { MirrorAlbum, MirrorRecords, MirrorSong } from './types';
+import type { MirrorAlbum, MirrorRecords, MirrorSong, TrackFiles } from './types';
 
 function append<K, V>(map: Map<K, V[]>, key: K, value: V): void {
   const list = map.get(key);
@@ -29,7 +30,7 @@ const byTitle = (a: AlbumSummary, b: AlbumSummary) =>
   compareKeys(a.sortTitle, b.sortTitle) || compareKeys(a.sortArtist, b.sortArtist);
 
 /** Answers every library question from an in-memory copy of the mirror (spec §5.2). */
-export class MirrorRepository implements LibraryRepository {
+export class MirrorRepository implements LibraryRepository, TrackFiles {
   readonly #albums: MirrorAlbum[];
   readonly #artists: ArtistSummary[];
   readonly #genres: GenreSummary[];
@@ -41,6 +42,7 @@ export class MirrorRepository implements LibraryRepository {
   readonly #songsByArtist = new Map<ArtistId, MirrorSong[]>();
   readonly #albumsByArtist = new Map<ArtistId, MirrorAlbum[]>();
   readonly #albumsByGenre = new Map<GenreId, MirrorAlbum[]>();
+  readonly #songByFile = new Map<string, MirrorSong>();
   readonly #search: SearchIndex;
 
   constructor(records: MirrorRecords) {
@@ -59,6 +61,7 @@ export class MirrorRepository implements LibraryRepository {
       const artistIds = new Set(song.artistIds);
       for (const id of this.#albumById.get(song.albumId)?.artistIds ?? []) artistIds.add(id);
       for (const id of artistIds) append(this.#songsByArtist, id, song);
+      if (!this.#songByFile.has(song.file)) this.#songByFile.set(song.file, song);
     }
     this.#search = new SearchIndex({
       artists: this.#artists,
@@ -112,5 +115,10 @@ export class MirrorRepository implements LibraryRepository {
 
   async search(query: string): Promise<SearchResults> {
     return this.#search.search(query);
+  }
+
+  /** Keeps the first song when several share a file. */
+  tracksByFile(): ReadonlyMap<string, Track> {
+    return this.#songByFile;
   }
 }

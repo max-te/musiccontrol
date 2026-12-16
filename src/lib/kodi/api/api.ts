@@ -125,12 +125,12 @@ export class KodiApi {
     };
   }
 
-  /** Songs `start`..`end` (exclusive) in song-id order, with artist and genre links. */
+  /** Songs `start`..`end` (exclusive) in song-id order, with their file and artist and genre links. */
   async getSongsPage(start: number, end: number): Promise<KodiPage<KodiLinkedSong>> {
     const result = await this.#rpc.call<{ songs?: KodiLinkedSong[] } & ListResult>(
       'AudioLibrary.GetSongs',
       {
-        properties: [...SONG_PROPERTIES, 'artistid', 'genreid'],
+        properties: [...SONG_PROPERTIES, 'file', 'artistid', 'genreid'],
         sort: { method: 'none' },
         limits: { start, end },
       },

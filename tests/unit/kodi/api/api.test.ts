@@ -504,6 +504,7 @@ describe('KodiApi mirror downloads', () => {
         'disc',
         'duration',
         'thumbnail',
+        'file',
         'artistid',
         'genreid',
       ],

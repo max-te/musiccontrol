@@ -11,6 +11,7 @@ function unique(ids: readonly number[]): number[] {
 export function mapMirrorSong(song: KodiLinkedSong): MirrorSong {
   return {
     ...mapTrack(song),
+    file: song.file,
     artistIds: unique(song.artistid ?? []).map(kodiArtistId),
     genreIds: unique(song.genreid ?? []).map(kodiGenreId),
   };

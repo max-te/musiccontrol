@@ -12,6 +12,7 @@ describe('mirror mappers', () => {
     expect(song.title).toBe('Fernando');
     expect(song.artistIds).toEqual(['k:4']);
     expect(song.genreIds).toEqual(['k:1']);
+    expect(song.file).toBe('/music/10.mp3');
   });
 
   it('maps an album with album artists, compilation flag and the given genres', () => {
