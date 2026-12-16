@@ -31,7 +31,7 @@ export function pendingEntries(files: readonly string[]): PlaylistEntry[] {
     kind: 'pending',
     key: keys[index] ?? '',
     file,
-    label: baseName(file),
+    label: decodeURIComponent(baseName(file)),
   }));
 }
 
