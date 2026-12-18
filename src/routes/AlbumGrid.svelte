@@ -39,6 +39,8 @@
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(130px, calc(50% - var(--space-4))), 1fr));
+    /* Every row is as tall as the tallest rendered tile, so skipped tiles have the real height. */
+    grid-auto-rows: 1fr;
     gap: var(--space-5) var(--space-4);
     margin: 0;
     padding: 0;
@@ -51,6 +53,9 @@
   li {
     scroll-margin-top: calc(var(--safe-top) + var(--space-4));
     content-visibility: auto;
-    contain-intrinsic-size: auto none auto 240px;
+  }
+  /* Always rendered, so the rows know the tile height from the first layout. */
+  li:first-child {
+    content-visibility: visible;
   }
 </style>

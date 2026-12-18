@@ -191,3 +191,17 @@ test('a shelf row keeps its height when scrolled to the end', async ({ page }) =
   await row.getByRole('listitem').last().scrollIntoViewIfNeeded();
   expect(await height()).toBe(tileHeight);
 });
+
+test('off-screen album tiles take the height of the tiles on screen', async ({ page }) => {
+  await page.goto('/#/albums');
+  const tiles = page.getByRole('main').getByRole('listitem');
+  await expect(tiles).toHaveCount(9);
+  // WebKit decides which tiles to render when it draws a frame.
+  await page.evaluate(
+    () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
+  );
+  const heights = await tiles.evaluateAll((items) =>
+    items.map((item) => item.getBoundingClientRect().height),
+  );
+  expect(new Set(heights).size, `tile heights ${heights.join(', ')}`).toBe(1);
+});
