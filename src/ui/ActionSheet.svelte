@@ -118,6 +118,11 @@
     font-size: var(--text-m);
     cursor: pointer;
   }
+  @media (hover: hover) {
+    button:hover:not(:disabled) {
+      background: rgb(255 255 255 / 0.04);
+    }
+  }
   button:active:not(:disabled) {
     background: var(--color-surface);
   }

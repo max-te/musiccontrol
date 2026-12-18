@@ -21,6 +21,11 @@
     text-decoration: none;
     overflow-wrap: anywhere;
   }
+  @media (hover: hover) {
+    .genre:hover {
+      filter: brightness(1.08);
+    }
+  }
   .genre:active {
     filter: brightness(1.15);
   }

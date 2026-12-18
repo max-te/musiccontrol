@@ -113,6 +113,11 @@
     font-weight: 600;
     text-decoration: none;
   }
+  @media (hover: hover) {
+    .section:hover {
+      filter: brightness(1.15);
+    }
+  }
   .section:active {
     background: var(--color-surface);
   }

@@ -166,6 +166,11 @@
   button.jump {
     cursor: pointer;
   }
+  @media (hover: hover) {
+    button.jump:hover:not(:disabled) {
+      background: var(--color-surface);
+    }
+  }
   button.jump:active:not(:disabled) {
     background: var(--color-surface-2);
   }

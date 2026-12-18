@@ -57,6 +57,15 @@
     opacity: 0.4;
     cursor: default;
   }
+  @media (hover: hover) {
+    .icon-button:hover:not(:disabled) {
+      background: rgb(255 255 255 / 0.08);
+    }
+    .filled:hover:not(:disabled) {
+      background: var(--color-text);
+      filter: brightness(0.9);
+    }
+  }
   .l {
     width: 56px;
     height: 56px;

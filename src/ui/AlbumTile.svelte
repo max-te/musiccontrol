@@ -39,6 +39,12 @@
     outline: 2px solid var(--color-accent);
     outline-offset: -2px;
   }
+  /* Brighter, not smaller, because a tile shrinking under the pointer looks jumpy. */
+  @media (hover: hover) {
+    .tile:hover {
+      filter: brightness(1.08);
+    }
+  }
   .tile:active {
     transform: scale(0.97);
   }

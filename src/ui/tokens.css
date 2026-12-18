@@ -99,6 +99,13 @@ a {
   cursor: default;
 }
 
+/* Only for real pointers, because touch browsers keep :hover after a tap. */
+@media (hover: hover) {
+  .button:hover:not(:disabled) {
+    filter: brightness(1.15);
+  }
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

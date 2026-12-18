@@ -69,6 +69,11 @@
     text-align: start;
     cursor: pointer;
   }
+  @media (hover: hover) {
+    .row:hover:not(:disabled) {
+      background: var(--color-surface);
+    }
+  }
   .row:active:not(:disabled) {
     background: var(--color-surface-2);
   }
