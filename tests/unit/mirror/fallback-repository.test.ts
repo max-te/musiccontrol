@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LibraryRepository } from '../../../src/lib/library/repository';
 import type { Track } from '../../../src/lib/library/types';
 import {

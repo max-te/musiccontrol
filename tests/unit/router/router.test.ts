@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it } from 'vitest';
 import { kodiAlbumId, kodiArtistId, kodiGenreId } from '../../../src/lib/library/ids';
 import {
   ENTRY_CHANGE_EVENT,

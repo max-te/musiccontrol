@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vitest';
 import type { ArtistSummary } from '../../../src/lib/library/types';
 import { artistDomId, artistLetterAnchors, sortArtists } from '../../../src/routes/artists-list';
 

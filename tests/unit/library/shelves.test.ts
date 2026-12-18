@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vitest';
 import type { KodiAlbum } from '../../../src/lib/kodi/api/types';
 import { mapAlbumSummary } from '../../../src/lib/library/mappers';
 import { isHistoryShelf, loadShelf, type ShelfApi } from '../../../src/lib/library/shelves';

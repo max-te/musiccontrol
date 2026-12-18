@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vitest';
 import { resolveEndpoints } from '../../../src/lib/connection/endpoints';
 
 const kodiPage = { protocol: 'http:', hostname: '192.168.1.20', host: '192.168.1.20:8080' };

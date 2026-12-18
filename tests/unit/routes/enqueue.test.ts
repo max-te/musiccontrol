@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { kodiAlbumId, kodiTrackId } from '../../../src/lib/library/ids';
 import type { Track } from '../../../src/lib/library/types';
 import { enqueueTracks } from '../../../src/routes/enqueue';

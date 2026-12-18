@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { flushSync } from 'svelte';
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vitest';
 import { kodiAlbumId, kodiTrackId } from '../../src/lib/library/ids';
 import type { AlbumSummary } from '../../src/lib/library/types';
 import type { NowPlaying } from '../../src/lib/player/now-playing';

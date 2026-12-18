@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { kodiAlbumId, kodiTrackId } from '../../src/lib/library/ids';
 import type { Track } from '../../src/lib/library/types';
 import { PlaylistHelperError } from '../../src/lib/playlists/errors';

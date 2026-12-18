@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import QueueList from '../../src/ui/QueueList.svelte';
 import type { QueueRow } from '../../src/ui/queue-list';
 

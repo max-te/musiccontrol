@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vitest';
 import { artworkUrl, placeholderFor, toArtworkRef } from '../../../src/lib/artwork/artwork';
 
 describe('artwork', () => {

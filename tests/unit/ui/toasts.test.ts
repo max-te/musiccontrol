@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toasts, withErrorToast } from '../../../src/ui/toasts.svelte';
 
 describe('toasts', () => {

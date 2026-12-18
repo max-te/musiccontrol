@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vitest';
 import { kodiAlbumId } from '../../src/lib/library/ids';
 import type { AlbumSummary } from '../../src/lib/library/types';
 import { hrefFor } from '../../src/lib/router/router.svelte';

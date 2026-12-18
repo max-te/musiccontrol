@@ -1,5 +1,5 @@
 import { flushSync } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { KodiApi } from '../../../src/lib/kodi/api/api';
 import {
   MEDIA_SESSION_STORAGE_KEY,

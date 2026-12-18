@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vitest';
 import { KodiApi } from '../../../src/lib/kodi/api/api';
 import { KodiRpcError } from '../../../src/lib/kodi/rpc/errors';
 import {

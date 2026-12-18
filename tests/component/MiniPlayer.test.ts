@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vitest';
 import type { PositionClock } from '../../src/lib/player/position';
 import MiniPlayer from '../../src/ui/MiniPlayer.svelte';
 

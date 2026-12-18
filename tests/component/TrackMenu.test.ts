@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/svelte';
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vitest';
 import { kodiAlbumId, kodiTrackId } from '../../src/lib/library/ids';
 import type { Track } from '../../src/lib/library/types';
 import TrackMenu from '../../src/routes/TrackMenu.svelte';

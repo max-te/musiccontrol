@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vitest';
 import { CachedList } from '../../../src/lib/library/cached-list.svelte';
 
 const items = [{ id: 'k:1' }];

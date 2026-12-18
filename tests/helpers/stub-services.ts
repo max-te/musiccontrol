@@ -1,6 +1,6 @@
 import { render } from '@testing-library/svelte';
 import type { Component } from 'svelte';
-import { vi } from 'vite-plus/test';
+import { vi } from 'vitest';
 import type { Services } from '../../src/app/services';
 import { CachedList } from '../../src/lib/library/cached-list.svelte';
 import type { AlbumSummary } from '../../src/lib/library/types';

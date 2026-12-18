@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KodiApi } from '../../../src/lib/kodi/api/api';
 import {
   QUEUE_POLL_INTERVAL_MS,

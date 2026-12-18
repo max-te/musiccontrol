@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/svelte';
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vitest';
 import GenreTile from '../../src/ui/GenreTile.svelte';
 
 describe('GenreTile', () => {

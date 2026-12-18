@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vitest';
 import { TransportError } from '../../../../src/lib/kodi/rpc/errors';
 import { HttpTransport } from '../../../../src/lib/kodi/rpc/http-transport';
 

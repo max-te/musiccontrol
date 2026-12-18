@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vitest';
 import { appearsOn, artistPlayOrder } from '../../../src/lib/library/artist-detail';
 import type { AlbumSummary, ArtistDetail, Track } from '../../../src/lib/library/types';
 

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vitest';
 import NameDialog from '../../src/ui/NameDialog.svelte';
 
 function setup(props: { error?: string | null; initial?: string } = {}) {

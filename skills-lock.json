@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "agent-design": {
+      "commit": "06560c1c00864153b5f01ab2ef1b221f46eb6b60",
+      "computedHash": "f76bc026f9fa6937cad3c46901a8f7ebdad151626a06d689aa1839276936b734",
+      "skillPath": "skills/agent-design/SKILL.md",
+      "source": "mylo-2001/web-design-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

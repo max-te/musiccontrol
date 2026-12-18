@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vitest';
 import { MirrorDownloadError } from '../../../src/lib/mirror/download';
 import { mirrorStatusView, type MirrorStatusState } from '../../../src/routes/mirror-status';
 

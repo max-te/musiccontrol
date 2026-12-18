@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TransportError } from '../../../../src/lib/kodi/rpc/errors';
 import { WebSocketTransport } from '../../../../src/lib/kodi/rpc/websocket-transport';
 

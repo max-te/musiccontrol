@@ -1,10 +1,15 @@
 [tools]
+hk = "2"
 node = "26"
 pnpm = "12"
 uv = "latest"
 
 [env]
 _.path = ["{{config_root}}/node_modules/.bin"]
+
+[hooks]
+# Installs the git hooks from hk.pkl.
+postinstall = "hk install --mise"
 
 [tasks.dev]
 description = "Vite dev server; proxies Kodi at KODI_URL (default http://localhost:8080)"
@@ -25,6 +30,10 @@ run = "pnpm run check"
 [tasks.lint]
 description = "Oxlint + Oxfmt"
 run = "pnpm run lint"
+
+[tasks.fix]
+description = "Apply Oxfmt formatting and Oxlint fixes"
+run = "pnpm run fix"
 
 [tasks.build]
 description = "Production build into dist/"

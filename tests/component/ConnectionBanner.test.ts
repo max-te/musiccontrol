@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/svelte';
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vitest';
 import ConnectionBanner from '../../src/ui/ConnectionBanner.svelte';
 
 describe('ConnectionBanner', () => {

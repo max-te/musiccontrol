@@ -1,6 +1,6 @@
 import { flushSync } from 'svelte';
 import { screen, waitFor } from '@testing-library/svelte';
-import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it } from 'vitest';
 import { kodiAlbumId, kodiTrackId } from '../../src/lib/library/ids';
 import type { Track } from '../../src/lib/library/types';
 import PlaylistPicker from '../../src/routes/PlaylistPicker.svelte';

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { KodiLinkedSong } from '../../../src/lib/kodi/api/types';
 import { readFingerprint } from '../../../src/lib/mirror/download';
 import { MIRROR_OPEN_TIMEOUT_MS, MirrorSync } from '../../../src/lib/mirror/mirror-sync.svelte';

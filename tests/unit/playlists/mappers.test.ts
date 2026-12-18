@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vitest';
 import type { HelperEntry, KodiSong } from '../../../src/lib/kodi/api/types';
 import {
   detailOf,
