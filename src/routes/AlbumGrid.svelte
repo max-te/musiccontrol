@@ -50,5 +50,7 @@
   }
   li {
     scroll-margin-top: calc(var(--safe-top) + var(--space-4));
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 240px;
   }
 </style>

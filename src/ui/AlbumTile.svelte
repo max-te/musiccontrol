@@ -29,11 +29,9 @@
     gap: 2px;
     color: inherit;
     text-decoration: none;
-    content-visibility: auto;
-    contain-intrinsic-size: auto none auto 240px;
     transition: transform 120ms var(--ease);
   }
-  /* content-visibility clips outside paint, so draw the focus ring inside the box */
+  /* The grid and the shelf clip outside paint, so draw the focus ring inside the box */
   .tile:focus-visible {
     outline: none;
   }

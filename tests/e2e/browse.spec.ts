@@ -178,3 +178,16 @@ test('a shelf row is where it was left after going back', async ({ page }) => {
   await page.goBack();
   await expect.poll(scrollLeft).toBe(left);
 });
+
+test('a shelf row keeps its height when scrolled to the end', async ({ page }) => {
+  await page.goto('/');
+  const row = page.getByRole('region', { name: 'Neu hinzugefügt' }).getByRole('list');
+  const height = () => row.evaluate((element) => element.getBoundingClientRect().height);
+  const firstTile = row.getByRole('listitem').first().getByRole('link');
+  await expect(row.getByRole('listitem')).toHaveCount(9);
+  const tileHeight = await firstTile.evaluate((element) => element.getBoundingClientRect().height);
+  expect(await height()).toBe(tileHeight);
+
+  await row.getByRole('listitem').last().scrollIntoViewIfNeeded();
+  expect(await height()).toBe(tileHeight);
+});
