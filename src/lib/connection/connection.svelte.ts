@@ -18,8 +18,10 @@ export const OFFLINE_AFTER_MS = 30_000;
 export const WS_UPGRADE_INTERVAL_MS = 30_000;
 export const ALIVE_CHECK_TIMEOUT_MS = 2_000;
 /**
- * Kodi 21 and 22 stop serving every WebSocket client once one client stops reading
+ * Kodi 22 stops answering every WebSocket client once one client stops reading
  * (xbmc/xbmc#31347). The heartbeat detects that, so the connection falls back to HTTP.
+ * Kodi 21 keeps answering and only stops sending notifications, so the heartbeat
+ * does not detect it there.
  */
 export const HEARTBEAT_INTERVAL_MS = 15_000;
 /**
@@ -117,7 +119,7 @@ export class Connection {
 
   /**
    * Switches to HTTP while the page is hidden. A frozen page cannot read its WebSocket,
-   * and Kodi 21 and 22 then stop serving every WebSocket client (xbmc/xbmc#31347).
+   * and Kodi 21 and 22 then stop notifying every WebSocket client (xbmc/xbmc#31347).
    */
   enterBackground(): void {
     this.#background = true;
