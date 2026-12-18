@@ -146,6 +146,11 @@
     color: var(--color-accent);
     font-size: var(--text-l);
   }
+  /* A 48 px touch target that keeps the header's spacing. */
+  header :global(button.artist) {
+    padding-block: 11px;
+    margin-block: -11px;
+  }
   .meta {
     margin: 0;
     color: var(--color-text-muted);

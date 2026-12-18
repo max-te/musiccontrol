@@ -125,7 +125,6 @@
     font-size: var(--text-s);
   }
   .party {
-    min-height: 40px;
     padding: 0 var(--space-4);
   }
 </style>

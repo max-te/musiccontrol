@@ -112,6 +112,8 @@
   .see-all {
     display: inline-flex;
     align-items: center;
+    justify-content: flex-end;
+    min-width: var(--touch);
     min-height: var(--touch);
     color: var(--color-text-muted);
     font-size: var(--text-s);
