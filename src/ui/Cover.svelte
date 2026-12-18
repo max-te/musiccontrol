@@ -11,13 +11,13 @@
     size?: 'thumb' | 'tile' | 'hero';
   } = $props();
 
-  let failed = $state(false);
-  let loaded = $state(false);
-  $effect.pre(() => {
-    void src;
-    failed = false;
-    loaded = false;
-  });
+  // The load state is stored per src instead of being reset in an effect. A parent that passes
+  // src={row.src} re-runs such an effect for every new row object, even when src is unchanged.
+  // An unchanged image fires no second load or error event, so a reset would never be undone.
+  let loadedSrc = $state<string>();
+  let failedSrc = $state<string>();
+  const loaded = $derived(src !== undefined && loadedSrc === src);
+  const failed = $derived(src !== undefined && failedSrc === src);
 </script>
 
 <div class="cover {size}" style:--hue={placeholder.hue}>
@@ -30,8 +30,8 @@
       decoding="async"
       draggable="false"
       class:loaded
-      onload={() => (loaded = true)}
-      onerror={() => (failed = true)}
+      onload={() => (loadedSrc = src)}
+      onerror={() => (failedSrc = src)}
     />
   {:else}
     <span class="initials" aria-hidden="true">{placeholder.initials}</span>

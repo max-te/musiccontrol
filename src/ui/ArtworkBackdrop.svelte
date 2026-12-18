@@ -13,11 +13,9 @@
     class: className = '',
   }: { src?: string; hue: number; faint?: boolean; class?: string } = $props();
 
-  let failed = $state(false);
-  $effect.pre(() => {
-    void src;
-    failed = false;
-  });
+  // Stored per src for the same reason as in Cover: an effect would reset it on every new item.
+  let failedSrc = $state<string>();
+  const failed = $derived(src !== undefined && failedSrc === src);
 </script>
 
 <div class={['backdrop', className, { faint }]} style:--hue={hue} aria-hidden="true">
@@ -28,7 +26,7 @@
         alt=""
         draggable="false"
         transition:fade={{ duration: 400 }}
-        onerror={() => (failed = true)}
+        onerror={() => (failedSrc = src)}
       />
     {/key}
   {/if}

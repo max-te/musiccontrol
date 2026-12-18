@@ -36,8 +36,7 @@ describe('Cover', () => {
     expect(screen.getByRole('img')).toHaveClass('loaded');
 
     await rerender({ row: { src: '/image/x' } });
-    // BUG: the new row object re-runs the reset, and the unchanged image fires no second load.
-    expect(screen.getByRole('img')).not.toHaveClass('loaded');
+    expect(screen.getByRole('img')).toHaveClass('loaded');
   });
 
   it('hides a new src until it has loaded', async () => {
@@ -55,8 +54,7 @@ describe('Cover', () => {
     await fireEvent.error(screen.getByRole('img'));
 
     await rerender({ row: { src: '/image/broken' } });
-    // BUG: the new row object re-runs the reset, so the broken image is shown again.
-    expect(screen.queryByRole('img')).not.toBeNull();
-    expect(container).not.toHaveTextContent('AR');
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(container).toHaveTextContent('AR');
   });
 });
