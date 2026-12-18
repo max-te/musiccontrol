@@ -1,4 +1,4 @@
-// Post-build: put addon.xml, the addon icon and the playlist helper next to index.html in dist/.
+// Post-build: put addon.xml, the addon icon and the Python helpers next to index.html in dist/.
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { renderAddonXml } from './addon-xml.mjs';
 
@@ -7,4 +7,5 @@ const template = readFileSync('addon/addon.xml.template', 'utf8');
 writeFileSync('dist/addon.xml', renderAddonXml(template, version));
 copyFileSync('addon/icon.png', 'dist/icon.png');
 copyFileSync('addon/playlists.py', 'dist/playlists.py');
+copyFileSync('addon/stall_guard.py', 'dist/stall_guard.py');
 console.log(`dist/addon.xml written for version ${version}`);

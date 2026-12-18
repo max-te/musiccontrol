@@ -20,7 +20,7 @@ function collect(dir, files) {
 }
 
 const files = collect('dist', {});
-for (const required of ['addon.xml', 'index.html', 'icon.png', 'playlists.py']) {
+for (const required of ['addon.xml', 'index.html', 'icon.png', 'playlists.py', 'stall_guard.py']) {
   if (!files[`${ADDON_ID}/${required}`]) {
     throw new Error(`dist/${required} missing. Run "pnpm run build" first.`);
   }
