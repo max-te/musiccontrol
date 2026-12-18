@@ -15,6 +15,20 @@ if (!('PointerEvent' in window)) {
   Object.defineProperty(window, 'PointerEvent', { value: PointerEventPolyfill });
 }
 
+// jsdom lacks matchMedia. No media query matches, which a test can override per call.
+if (typeof window.matchMedia !== 'function') {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) =>
+      ({
+        matches: false,
+        media: query,
+        addEventListener() {},
+        removeEventListener() {},
+      }) as unknown as MediaQueryList,
+  });
+}
+
 // jsdom has <dialog> but not its modal API.
 if (!HTMLDialogElement.prototype.showModal) {
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fade } from 'svelte/transition';
+  import { motionMs } from './motion';
 
   /**
    * Tints the area behind a page with its blurred artwork. It sits behind the caller's content,
@@ -25,7 +26,7 @@
         {src}
         alt=""
         draggable="false"
-        transition:fade={{ duration: 400 }}
+        transition:fade={{ duration: motionMs(400) }}
         onerror={() => (failedSrc = src)}
       />
     {/key}
