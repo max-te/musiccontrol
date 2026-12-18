@@ -123,6 +123,7 @@
       coverSrc={artwork(player.item.artwork)}
       placeholder={placeholderFor(player.item.album || player.item.title)}
       playing={player.playing}
+      clock={player.clock}
       disabled={connection.status !== 'connected'}
       ontoggle={() => void withErrorToast(() => playback.togglePause(), m.toast_action_failed())}
       onopen={() => (nowPlayingOpen = true)}

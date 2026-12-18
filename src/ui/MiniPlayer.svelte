@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Pause, Play } from '@lucide/svelte';
   import { m } from '../lib/i18n';
+  import { positionAt, type PositionClock } from '../lib/player/position';
   import Cover from './Cover.svelte';
   import IconButton from './IconButton.svelte';
 
@@ -10,6 +11,7 @@
     coverSrc,
     placeholder,
     playing,
+    clock,
     disabled = false,
     ontoggle,
     onopen,
@@ -19,6 +21,7 @@
     coverSrc?: string;
     placeholder: { initials: string; hue: number };
     playing: boolean;
+    clock: PositionClock;
     disabled?: boolean;
     ontoggle: () => void;
     onopen: () => void;
@@ -26,6 +29,17 @@
 
   const SWIPE_UP_PX = 40;
   let startY: number | null = null;
+
+  let now = $state(Date.now());
+
+  $effect(() => {
+    if (!clock.playing) return;
+    now = Date.now();
+    const timer = setInterval(() => (now = Date.now()), 1000);
+    return () => clearInterval(timer);
+  });
+
+  const progress = $derived(clock.duration > 0 ? positionAt(clock, now) / clock.duration : null);
 </script>
 
 <section
@@ -50,10 +64,16 @@
   <IconButton label={playing ? m.player_pause() : m.player_play()} {disabled} onclick={ontoggle}>
     {#if playing}<Pause />{:else}<Play />{/if}
   </IconButton>
+  {#if progress !== null}
+    <span class="progress" aria-hidden="true">
+      <span class="progress-fill" style:transform="scaleX({progress})"></span>
+    </span>
+  {/if}
 </section>
 
 <style>
   .mini {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -95,5 +115,23 @@
   .artist {
     color: var(--color-text-muted);
     font-size: var(--text-s);
+  }
+  /* Clips the stripe to the rounded corners of the bar. */
+  .progress {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .progress-fill {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--color-accent);
+    transform-origin: left;
+    /* Matches the one-second tick, so the stripe moves continuously. */
+    transition: transform 1s linear;
   }
 </style>
