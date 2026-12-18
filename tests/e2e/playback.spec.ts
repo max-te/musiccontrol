@@ -66,9 +66,8 @@ test.describe('in English', () => {
   test('the page declares English and names the app in it', async ({ page }) => {
     await page.goto('/#/library');
     await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
-    // BUG: index.html hard-codes the German language and app name.
-    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-    await expect(page).toHaveTitle('Musik');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle('Music');
   });
 });
 

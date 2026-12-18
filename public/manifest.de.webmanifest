@@ -1,6 +1,7 @@
 {
   "name": "Musik",
   "short_name": "Musik",
+  "lang": "de",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
