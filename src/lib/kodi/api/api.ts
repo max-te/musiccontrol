@@ -186,13 +186,16 @@ export class KodiApi {
     return result.artistdetails;
   }
 
-  /** Albums where the artist is album artist OR performs at least one song. */
+  /**
+   * Albums where the artist is album artist OR performs at least one song.
+   * Kodi's artistid filter ignores includesingles, so this method drops singles itself.
+   */
   async getAlbumsByArtist(artistid: number): Promise<KodiAlbum[]> {
     const result = await this.#rpc.call<{ albums?: KodiAlbum[] }>('AudioLibrary.GetAlbums', {
       filter: { artistid },
-      properties: ALBUM_PROPERTIES,
+      properties: [...ALBUM_PROPERTIES, 'releasetype'],
     });
-    return result.albums ?? [];
+    return (result.albums ?? []).filter((album) => album.releasetype !== 'single');
   }
 
   async getSongsByArtist(artistid: number): Promise<KodiSong[]> {

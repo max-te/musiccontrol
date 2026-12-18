@@ -63,6 +63,8 @@ export type KodiAlbum = {
   playcount?: number;
   /** Kodi date-time string, empty when never played; only present when requested. */
   lastplayed?: string;
+  /** Only present when requested. */
+  releasetype?: 'album' | 'single';
 };
 
 export type KodiArtist = {

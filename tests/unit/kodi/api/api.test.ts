@@ -372,8 +372,20 @@ describe('KodiApi artists and genres', () => {
     await expect(api.getAlbumsByArtist(5)).resolves.toEqual([{ albumid: 3 }]);
     await expect(api.getSongsByArtist(5)).resolves.toEqual([]);
     expect(rpc.calls.map((c) => c.params)).toEqual([
-      { filter: { artistid: 5 }, properties: ALBUM_PROPS },
+      { filter: { artistid: 5 }, properties: [...ALBUM_PROPS, 'releasetype'] },
       { filter: { artistid: 5 }, properties: SONG_PROPS },
+    ]);
+  });
+
+  it('getAlbumsByArtist leaves out singles like the other album queries', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetAlbums', {
+      albums: [
+        { albumid: 7, title: '', releasetype: 'single' },
+        { albumid: 10, title: 'Zwei Seiten', releasetype: 'album' },
+      ],
+    });
+    await expect(new KodiApi(rpc).getAlbumsByArtist(10)).resolves.toEqual([
+      { albumid: 10, title: 'Zwei Seiten', releasetype: 'album' },
     ]);
   });
 
