@@ -16,6 +16,9 @@
     Volume2,
     VolumeX,
   } from '@lucide/svelte';
+  import { cubicOut } from 'svelte/easing';
+  import { fade, scale } from 'svelte/transition';
+  import { motionMs } from '../ui/motion';
   import { getServices } from '../app/context';
   import { placeholderFor } from '../lib/artwork/artwork';
   import { m } from '../lib/i18n';
@@ -89,6 +92,10 @@
     return () => clearInterval(timer);
   });
 
+  /** Changes with the cover, so the next track of the same album keeps its artwork still. */
+  const coverKey = $derived(
+    player.item ? (artwork(player.item.artwork) ?? (player.item.album || player.item.title)) : '',
+  );
   const duration = $derived(player.clock.duration);
   const position = $derived(preview ?? committed?.value ?? positionAt(player.clock, now));
   const disabled = $derived(connection.status !== 'connected' || player.item === null);
@@ -236,12 +243,20 @@
           {/if}
         </div>
       {:else}
-        <div class="art">
-          <Cover
-            src={artwork(player.item.artwork)}
-            placeholder={placeholderFor(player.item.album || player.item.title)}
-            size="hero"
-          />
+        <div class="art" class:paused={!player.playing}>
+          {#key coverKey}
+            <div
+              class="art-cover"
+              in:scale={{ start: 0.94, duration: motionMs(350), easing: cubicOut }}
+              out:fade={{ duration: motionMs(200) }}
+            >
+              <Cover
+                src={artwork(player.item.artwork)}
+                placeholder={placeholderFor(player.item.album || player.item.title)}
+                size="hero"
+              />
+            </div>
+          {/key}
         </div>
       {/if}
 
@@ -446,6 +461,16 @@
     display: grid;
     place-items: center;
     margin-block: auto;
+    /* Grows back with a slight overshoot when playback starts. */
+    transition: transform 450ms cubic-bezier(0.34, 1.3, 0.64, 1);
+  }
+  .art.paused {
+    transform: scale(0.88);
+    transition: transform 300ms var(--ease);
+  }
+  /* One grid cell, so the old and the new cover overlap while they crossfade. */
+  .art-cover {
+    grid-area: 1 / 1;
   }
   .info {
     min-width: 0;

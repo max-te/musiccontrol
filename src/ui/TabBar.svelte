@@ -22,6 +22,9 @@
 
 <style>
   .tabbar {
+    /* Above the mini player, which slides in from behind the tab bar. */
+    position: relative;
+    z-index: 1;
     display: flex;
     height: calc(var(--tabbar-height) + var(--safe-bottom));
     padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);

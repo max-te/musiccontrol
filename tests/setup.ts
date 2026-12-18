@@ -15,6 +15,26 @@ if (!('PointerEvent' in window)) {
   Object.defineProperty(window, 'PointerEvent', { value: PointerEventPolyfill });
 }
 
+// jsdom lacks the Web Animations API, which Svelte transitions use. Each animation finishes at
+// once, after Svelte has set onfinish, so transitioned elements behave as if motion were off.
+if (!Element.prototype.animate) {
+  Element.prototype.animate = function () {
+    const animation = {
+      playState: 'running',
+      effect: null,
+      onfinish: null as (() => void) | null,
+      cancel() {
+        animation.playState = 'idle';
+      },
+    };
+    queueMicrotask(() => {
+      animation.playState = 'finished';
+      animation.onfinish?.();
+    });
+    return animation as unknown as Animation;
+  };
+}
+
 // jsdom lacks matchMedia. No media query matches, which a test can override per call.
 if (typeof window.matchMedia !== 'function') {
   Object.defineProperty(window, 'matchMedia', {

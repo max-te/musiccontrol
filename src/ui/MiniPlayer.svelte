@@ -1,5 +1,8 @@
 <script lang="ts">
   import { Pause, Play } from '@lucide/svelte';
+  import { cubicIn, cubicOut } from 'svelte/easing';
+  import { fly, scale } from 'svelte/transition';
+  import { motionMs } from './motion';
   import { m } from '../lib/i18n';
   import { positionAt, type PositionClock } from '../lib/player/position';
   import Cover from './Cover.svelte';
@@ -39,6 +42,9 @@
     return () => clearInterval(timer);
   });
 
+  /** Changes with the track, so a new track crossfades in. */
+  const trackKey = $derived(`${title}\n${artist}`);
+
   const progress = $derived(clock.duration > 0 ? positionAt(clock, now) / clock.duration : null);
 </script>
 
@@ -55,14 +61,27 @@
   }}
 >
   <button type="button" class="open" onclick={onopen}>
-    <Cover src={coverSrc} {placeholder} size="thumb" />
-    <span class="text">
-      <span class="title">{title}</span>
-      <span class="artist">{artist}</span>
-    </span>
+    {#key trackKey}
+      <!-- One after the other, because two crossfading titles blur into each other. -->
+      <span
+        class="track"
+        in:fly={{ y: 6, duration: motionMs(240), delay: motionMs(100), easing: cubicOut }}
+        out:fly={{ y: -6, duration: motionMs(140), easing: cubicIn }}
+      >
+        <Cover src={coverSrc} {placeholder} size="thumb" />
+        <span class="text">
+          <span class="title">{title}</span>
+          <span class="artist">{artist}</span>
+        </span>
+      </span>
+    {/key}
   </button>
   <IconButton label={playing ? m.player_pause() : m.player_play()} {disabled} onclick={ontoggle}>
-    {#if playing}<Pause />{:else}<Play />{/if}
+    {#key playing}
+      <span class="icon" in:scale={{ start: 0.6, duration: motionMs(180), easing: cubicOut }}>
+        {#if playing}<Pause />{:else}<Play />{/if}
+      </span>
+    {/key}
   </IconButton>
   {#if progress !== null}
     <span class="progress" aria-hidden="true">
@@ -86,10 +105,11 @@
     box-shadow: 0 -4px 24px rgb(0 0 0 / 0.35);
   }
   .open {
-    display: flex;
-    flex: 1;
+    /* One grid cell, so the old and the new track overlap while they crossfade. */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
-    gap: var(--space-3);
+    flex: 1;
     min-width: 0;
     height: 100%;
     padding: 0;
@@ -97,6 +117,16 @@
     background: transparent;
     text-align: start;
     cursor: pointer;
+  }
+  .track {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .icon {
+    display: grid;
   }
   .text {
     display: flex;

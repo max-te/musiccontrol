@@ -6,6 +6,9 @@
     Settings as SettingsIcon,
   } from '@lucide/svelte';
   import { onDestroy } from 'svelte';
+  import { cubicIn, cubicOut } from 'svelte/easing';
+  import { fly } from 'svelte/transition';
+  import { motionMs } from './ui/motion';
   import { setServices } from './app/context';
   import { createServices } from './app/services';
   import { placeholderFor } from './lib/artwork/artwork';
@@ -36,6 +39,8 @@
 
   const { connection, player, playback, router, artwork, search } = services;
   let nowPlayingOpen = $state(false);
+  /** The mini player's height plus the gap, so it starts fully behind the tab bar. */
+  const MINI_PLAYER_TRAVEL_PX = 72;
   const route = $derived(router.route);
   const showOffline = $derived(connection.status === 'offline' && route.name !== 'settings');
 
@@ -117,17 +122,22 @@
 
 <div class="bottom">
   {#if player.item}
-    <MiniPlayer
-      title={player.item.title}
-      artist={player.item.artist}
-      coverSrc={artwork(player.item.artwork)}
-      placeholder={placeholderFor(player.item.album || player.item.title)}
-      playing={player.playing}
-      clock={player.clock}
-      disabled={connection.status !== 'connected'}
-      ontoggle={() => void withErrorToast(() => playback.togglePause(), m.toast_action_failed())}
-      onopen={() => (nowPlayingOpen = true)}
-    />
+    <div
+      in:fly={{ y: MINI_PLAYER_TRAVEL_PX, duration: motionMs(320), easing: cubicOut }}
+      out:fly={{ y: MINI_PLAYER_TRAVEL_PX, duration: motionMs(200), easing: cubicIn }}
+    >
+      <MiniPlayer
+        title={player.item.title}
+        artist={player.item.artist}
+        coverSrc={artwork(player.item.artwork)}
+        placeholder={placeholderFor(player.item.album || player.item.title)}
+        playing={player.playing}
+        clock={player.clock}
+        disabled={connection.status !== 'connected'}
+        ontoggle={() => void withErrorToast(() => playback.togglePause(), m.toast_action_failed())}
+        onopen={() => (nowPlayingOpen = true)}
+      />
+    </div>
   {/if}
   <TabBar {tabs} />
 </div>
