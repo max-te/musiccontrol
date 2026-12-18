@@ -40,12 +40,22 @@
 
 <style>
   .cover {
+    position: relative;
     display: grid;
     place-items: center;
     aspect-ratio: 1;
     overflow: hidden;
     border-radius: var(--radius-m);
     background: hsl(var(--hue) 45% 32%);
+  }
+  /* A faint edge, so dark artwork does not merge into the dark page. */
+  .cover::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+    pointer-events: none;
   }
   .tile {
     width: 100%;
