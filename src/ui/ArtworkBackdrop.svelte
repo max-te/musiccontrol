@@ -4,8 +4,14 @@
   /**
    * Tints the area behind a page with its blurred artwork. It sits behind the caller's content,
    * so the caller must create a stacking context. The backdrop fades out towards its lower edge.
+   * `faint` keeps only a trace of the tint, for text that covers the whole area.
    */
-  let { src, hue, class: className = '' }: { src?: string; hue: number; class?: string } = $props();
+  let {
+    src,
+    hue,
+    faint = false,
+    class: className = '',
+  }: { src?: string; hue: number; faint?: boolean; class?: string } = $props();
 
   let failed = $state(false);
   $effect.pre(() => {
@@ -14,7 +20,7 @@
   });
 </script>
 
-<div class={['backdrop', className]} style:--hue={hue} aria-hidden="true">
+<div class={['backdrop', className, { faint }]} style:--hue={hue} aria-hidden="true">
   {#if src && !failed}
     {#key src}
       <img
@@ -40,6 +46,11 @@
     background: hsl(var(--hue) 45% 32%);
     /* Fades the whole layer out, because a scrim leaves a bright last pixel row. */
     mask-image: linear-gradient(to bottom, black 60%, transparent);
+    transition: opacity 280ms var(--ease);
+  }
+  /* Dark enough for muted text even on a white cover. */
+  .faint {
+    opacity: 0.12;
   }
   img {
     position: absolute;

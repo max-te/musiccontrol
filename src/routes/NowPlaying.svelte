@@ -176,6 +176,7 @@
   {#if player.item}
     <ArtworkBackdrop
       class="now-playing-backdrop"
+      faint={showQueue}
       src={artwork(player.item.artwork)}
       hue={placeholderFor(player.item.album || player.item.title).hue}
     />
