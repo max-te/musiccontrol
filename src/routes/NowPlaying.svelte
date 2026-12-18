@@ -11,6 +11,7 @@
     Shuffle,
     SkipBack,
     SkipForward,
+    Volume,
     Volume1,
     Volume2,
     VolumeX,
@@ -332,7 +333,8 @@
           disabled={connection.status !== 'connected'}
           onclick={() => act(() => playback.toggleMute())}
         >
-          <VolumeX />
+          <!-- A plain speaker, because the stepper's down and up buttons use Volume1 and Volume2. -->
+          {#if player.muted}<VolumeX />{:else}<Volume />{/if}
         </IconButton>
         {#if volumeControl.style === 'slider'}
           <Slider

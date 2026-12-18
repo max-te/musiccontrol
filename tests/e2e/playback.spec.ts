@@ -75,8 +75,7 @@ test('the mute button shows whether Kodi is muted', async ({ page }) => {
   const mute = sheet.getByRole('button', { name: 'Stumm' });
   await expect(mute).toHaveAttribute('aria-pressed', 'false');
   // Whole class tokens, because \b would let "lucide-volume" match "lucide-volume-x".
-  // BUG: the crossed-out speaker also shows while Kodi is not muted.
-  await expect(mute.locator('svg')).toHaveClass(/(^|\s)lucide-volume-x(\s|$)/);
+  await expect(mute.locator('svg')).toHaveClass(/(^|\s)lucide-volume(\s|$)/);
 
   await mute.click();
   await expect(mute).toHaveAttribute('aria-pressed', 'true');
