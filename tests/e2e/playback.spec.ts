@@ -5,6 +5,7 @@ import { rpc } from '../../scripts/kodi-rpc.mjs';
 test.afterEach(async () => {
   const players = (await rpc('Player.GetActivePlayers')) as { playerid: number }[];
   for (const player of players) await rpc('Player.Stop', { playerid: player.playerid });
+  await rpc('Application.SetMute', { mute: false });
 });
 
 test('play a track from a multi-disc album and control it in Now Playing', async ({ page }) => {
@@ -58,6 +59,28 @@ test('play a track from a multi-disc album and control it in Now Playing', async
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     width,
   );
+});
+
+test('the mute button shows whether Kodi is muted', async ({ page }) => {
+  await page.goto('/#/albums');
+  await page.getByRole('link', { name: /Abbey Road/ }).click();
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /Come Together/ })
+    .click();
+  const mini = page.getByRole('region', { name: 'Läuft gerade' });
+  await mini.getByRole('button', { name: /Come Together/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Läuft gerade' });
+
+  const mute = sheet.getByRole('button', { name: 'Stumm' });
+  await expect(mute).toHaveAttribute('aria-pressed', 'false');
+  // Whole class tokens, because \b would let "lucide-volume" match "lucide-volume-x".
+  // BUG: the crossed-out speaker also shows while Kodi is not muted.
+  await expect(mute.locator('svg')).toHaveClass(/(^|\s)lucide-volume-x(\s|$)/);
+
+  await mute.click();
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  await expect(mute.locator('svg')).toHaveClass(/(^|\s)lucide-volume-x(\s|$)/);
 });
 
 test.describe('in English', () => {
