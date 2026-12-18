@@ -199,12 +199,15 @@ export function createServices(win: Window = window): Services {
 
   const onVisibility = () => {
     if (win.document.visibilityState === 'visible') {
-      void connection.checkAlive();
+      void connection.enterForeground();
       void playlists.refreshIfLoaded();
+    } else {
+      connection.enterBackground();
     }
   };
   win.document.addEventListener('visibilitychange', onVisibility);
 
+  if (win.document.visibilityState === 'hidden') connection.enterBackground();
   connection.start();
 
   return {

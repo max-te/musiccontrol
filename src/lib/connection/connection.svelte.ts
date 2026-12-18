@@ -51,6 +51,7 @@ export class Connection {
   #candidate: Transport | null = null;
   #connecting = false;
   #stopped = false;
+  #background = false;
 
   constructor(options: {
     endpoints: Endpoints;
@@ -114,6 +115,28 @@ export class Connection {
       this.#notify({ fresh: false });
   }
 
+  /**
+   * Switches to HTTP while the page is hidden. A frozen page cannot read its WebSocket,
+   * and Kodi 21 and 22 then stop serving every WebSocket client (xbmc/xbmc#31347).
+   */
+  enterBackground(): void {
+    this.#background = true;
+    clearTimeout(this.#upgradeTimer);
+    const transport = this.#transport;
+    if (transport?.kind !== 'websocket') return;
+    transport.onClose = null;
+    transport.close();
+    this.#lost(transport);
+    this.retryNow();
+  }
+
+  /** Returns to WebSocket when possible, otherwise verifies the connection as checkAlive() does. */
+  async enterForeground(): Promise<void> {
+    this.#background = false;
+    if (this.#transport?.kind === 'http' && (await this.#tryUpgrade())) return;
+    await this.checkAlive();
+  }
+
   /** Pings the transport and reconnects if it does not answer in time. Returns true when kept. */
   async #keepIfResponsive(transport: Transport, timeoutMs: number): Promise<boolean> {
     const alive = await this.#ping(timeoutMs);
@@ -161,7 +184,7 @@ export class Connection {
 
   async #open(): Promise<Transport | null> {
     const candidates = [
-      () => this.#factory.websocket(this.#endpoints.wsRpcUrl),
+      ...(this.#background ? [] : [() => this.#factory.websocket(this.#endpoints.wsRpcUrl)]),
       () => this.#factory.http(this.#endpoints.httpRpcUrl),
     ];
     for (const create of candidates) {
@@ -175,6 +198,10 @@ export class Connection {
           return null;
         }
         this.#candidate = null;
+        if (this.#background && transport.kind === 'websocket') {
+          transport.close();
+          continue;
+        }
         return transport;
       } catch {
         transport.close();
@@ -223,27 +250,31 @@ export class Connection {
 
   #scheduleUpgrade(): void {
     clearTimeout(this.#upgradeTimer);
+    if (this.#background) return;
     this.#upgradeTimer = setTimeout(() => void this.#tryUpgrade(), WS_UPGRADE_INTERVAL_MS);
   }
 
-  async #tryUpgrade(): Promise<void> {
+  /** Returns true when the WebSocket replaced the HTTP transport. */
+  async #tryUpgrade(): Promise<boolean> {
     const current = this.#transport;
-    if (!current || current.kind !== 'http' || this.#stopped) return;
+    if (!current || current.kind !== 'http' || this.#stopped) return false;
+    clearTimeout(this.#upgradeTimer);
     const socket = this.#factory.websocket(this.#endpoints.wsRpcUrl);
     try {
       await socket.connect();
     } catch {
       socket.close();
       this.#scheduleUpgrade();
-      return;
+      return false;
     }
-    if (this.#transport !== current || this.#stopped) {
+    if (this.#transport !== current || this.#stopped || this.#background) {
       socket.close();
-      return;
+      return false;
     }
     current.onClose = null;
     current.close();
     this.#adopt(socket);
+    return true;
   }
 
   #scheduleHeartbeat(): void {

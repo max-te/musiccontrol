@@ -147,6 +147,96 @@ describe('Connection', () => {
     expect(connected).toHaveBeenCalledTimes(2);
   });
 
+  describe('in the background', () => {
+    it('swaps the WebSocket for HTTP', async () => {
+      const { connection, created, connected } = setup({ websocket: [true], http: [true] });
+      connection.start();
+      await flush();
+      connection.enterBackground();
+      await flush();
+      expect(created[0]!.closed).toBe(true);
+      expect(connection.mode).toBe('http');
+      expect(connection.status).toBe('connected');
+      expect(connected).toHaveBeenLastCalledWith({ fresh: true });
+    });
+
+    it('connects over HTTP only', async () => {
+      const { connection, created } = setup({ websocket: [true], http: [true] });
+      connection.enterBackground();
+      connection.start();
+      await flush();
+      expect(connection.mode).toBe('http');
+      expect(created.map((t) => t.kind)).toEqual(['http']);
+    });
+
+    it('does not upgrade to WebSocket', async () => {
+      const { connection, created } = setup({ websocket: [true, true], http: [true] });
+      connection.start();
+      await flush();
+      connection.enterBackground();
+      await vi.advanceTimersByTimeAsync(3 * WS_UPGRADE_INTERVAL_MS);
+      expect(connection.mode).toBe('http');
+      expect(created.filter((t) => t.kind === 'websocket')).toHaveLength(1);
+    });
+
+    it('does not adopt a WebSocket upgrade that completes after entering it', async () => {
+      const created: FakeTransport[] = [];
+      let gate: ReturnType<FakeTransport['holdConnect']> | undefined;
+      const connection = new Connection({
+        endpoints,
+        transports: {
+          websocket: () => {
+            const transport = new FakeTransport('websocket');
+            // The first WebSocket fails, so the connection starts on HTTP and tries an upgrade.
+            if (created.length === 0) transport.connectResult = new TransportError('refused');
+            else gate = transport.holdConnect();
+            created.push(transport);
+            return transport;
+          },
+          http: () => {
+            const transport = new FakeTransport('http');
+            created.push(transport);
+            return transport;
+          },
+        },
+      });
+      connection.start();
+      await vi.advanceTimersByTimeAsync(WS_UPGRADE_INTERVAL_MS);
+      connection.enterBackground();
+      gate!.resolve();
+      await flush();
+      expect(connection.mode).toBe('http');
+      expect(created.at(-1)!.closed).toBe(true);
+    });
+
+    it('enterForeground() upgrades to WebSocket at once', async () => {
+      const { connection, created, plan } = setup({ websocket: [true], http: [true] });
+      connection.start();
+      await flush();
+      connection.enterBackground();
+      await flush();
+      plan.websocket.push(true);
+      await connection.enterForeground();
+      expect(connection.mode).toBe('websocket');
+      expect(created.find((t) => t.kind === 'http')!.closed).toBe(true);
+    });
+
+    it('enterForeground() keeps HTTP and retries the upgrade later when WebSocket fails', async () => {
+      const { connection, created, plan } = setup({ websocket: [true], http: [true] });
+      connection.start();
+      await flush();
+      connection.enterBackground();
+      await flush();
+      created.find((t) => t.kind === 'http')!.autoRespond = (message) =>
+        message.method === 'JSONRPC.Ping' ? 'pong' : undefined;
+      plan.websocket.push(false, true);
+      await connection.enterForeground();
+      expect(connection.mode).toBe('http');
+      await vi.advanceTimersByTimeAsync(WS_UPGRADE_INTERVAL_MS);
+      expect(connection.mode).toBe('websocket');
+    });
+  });
+
   describe('heartbeat', () => {
     it('replaces a WebSocket that stops answering with HTTP', async () => {
       const { connection, created } = setup({ websocket: [true, false], http: [true] });
