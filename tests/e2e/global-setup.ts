@@ -1,4 +1,5 @@
 import { rpc, waitForKodi } from '../../scripts/kodi-rpc.mjs';
+import { stopPlayback } from './kodi-playback';
 
 export default async function globalSetup(): Promise<void> {
   try {
@@ -32,6 +33,5 @@ export default async function globalSetup(): Promise<void> {
     );
   }
   // Start every run from a stopped player.
-  const players = (await rpc('Player.GetActivePlayers')) as { playerid: number }[];
-  for (const player of players) await rpc('Player.Stop', { playerid: player.playerid });
+  await stopPlayback();
 }
