@@ -103,9 +103,12 @@ export class KodiApi {
 
   // --- library ---
   async getLibraryStamps(): Promise<Record<string, string>> {
-    const result = await this.#rpc.call<Record<string, unknown>>('AudioLibrary.GetProperties', {
-      properties: [...LIBRARY_STAMPS],
-    });
+    const result = await this.#rpc.call<Record<string, string | undefined>>(
+      'AudioLibrary.GetProperties',
+      {
+        properties: [...LIBRARY_STAMPS],
+      },
+    );
     return Object.fromEntries(LIBRARY_STAMPS.map((name) => [name, String(result[name] ?? '')]));
   }
 

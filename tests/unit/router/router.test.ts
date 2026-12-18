@@ -208,7 +208,7 @@ describe('Router', () => {
 
   it('replace() survives history.replaceState throwing (WebKit rate limit)', () => {
     router = new Router(window);
-    const original = window.history.replaceState;
+    const original = window.history.replaceState.bind(window.history);
     window.history.replaceState = () => {
       throw new DOMException('rate limited', 'SecurityError');
     };

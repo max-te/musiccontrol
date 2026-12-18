@@ -54,10 +54,11 @@ describe('FallbackRepository', () => {
 
   it('passes arguments through', async () => {
     const mirror = stubRepository('mirror');
+    const search = vi.spyOn(mirror, 'search');
     const repo = new FallbackRepository(stubRepository('live'));
     repo.useMirror(mirror);
     await repo.search('abba');
-    expect(mirror.search).toHaveBeenCalledWith('abba');
+    expect(search).toHaveBeenCalledWith('abba');
   });
 
   it('notifies listeners on every mirror change, even if one throws', () => {
@@ -81,10 +82,11 @@ describe('FallbackRepository', () => {
   it('waits for the stored mirror before answering', async () => {
     let release!: () => void;
     const live = stubRepository('live');
+    const liveGetAlbums = vi.spyOn(live, 'getAlbums');
     const repo = new FallbackRepository(live, { ready: new Promise<void>((r) => (release = r)) });
     const answer = repo.getAlbums();
     await Promise.resolve();
-    expect(live.getAlbums).not.toHaveBeenCalled();
+    expect(liveGetAlbums).not.toHaveBeenCalled();
     repo.useMirror(stubRepository('mirror'));
     release();
     expect(await answer).toBe('mirror.getAlbums');

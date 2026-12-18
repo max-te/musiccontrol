@@ -19,7 +19,7 @@ export function chooseLanguage(choice: LanguageChoice): void {
     localStorage.removeItem(LOCALE_STORAGE_KEY);
     location.reload();
   } else {
-    setLocale(choice);
+    void setLocale(choice);
   }
 }
 

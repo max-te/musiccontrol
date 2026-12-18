@@ -1,6 +1,7 @@
 import type { RpcCaller } from '../../src/lib/kodi/rpc/types';
 
-type Responder = unknown | ((params: Record<string, unknown> | undefined) => unknown);
+/** A fixed value, or a function of the call params that returns one. */
+type Responder = unknown;
 
 /** In-memory RpcCaller: scripted responses per method, recorded calls, emit() for notifications. */
 export class FakeRpc implements RpcCaller {
