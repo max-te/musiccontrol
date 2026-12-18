@@ -25,6 +25,7 @@
   import ActionSheet from '../ui/ActionSheet.svelte';
   import type { SheetAction } from '../ui/action-sheet';
   import ArtistLink from '../ui/ArtistLink.svelte';
+  import ArtworkBackdrop from '../ui/ArtworkBackdrop.svelte';
   import Cover from '../ui/Cover.svelte';
   import { formatDuration } from '../ui/format';
   import IconButton from '../ui/IconButton.svelte';
@@ -172,6 +173,13 @@
 </script>
 
 <Sheet {open} label={m.now_playing()} {onclose}>
+  {#if player.item}
+    <ArtworkBackdrop
+      class="now-playing-backdrop"
+      src={artwork(player.item.artwork)}
+      hue={placeholderFor(player.item.album || player.item.title).hue}
+    />
+  {/if}
   <div class="now-playing" class:with-queue={showQueue}>
     <div class="top">
       <IconButton label={m.close()} onclick={onclose}><ChevronDown /></IconButton>
@@ -375,6 +383,16 @@
 />
 
 <style>
+  /* Dark from just below the cover, because the title and links start there. */
+  :global(.now-playing-backdrop) {
+    --backdrop-scrim: linear-gradient(
+      to bottom,
+      rgb(15 15 18 / 0.35),
+      rgb(15 15 18 / 0.6) 25%,
+      rgb(15 15 18 / 0.9) 40%,
+      rgb(15 15 18 / 0.92)
+    );
+  }
   .now-playing {
     display: flex;
     flex: 1;

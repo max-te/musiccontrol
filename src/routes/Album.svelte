@@ -6,6 +6,7 @@
   import { m, trackCount } from '../lib/i18n';
   import type { AlbumId } from '../lib/library/ids';
   import ArtistLink from '../ui/ArtistLink.svelte';
+  import ArtworkBackdrop from '../ui/ArtworkBackdrop.svelte';
   import Cover from '../ui/Cover.svelte';
   import { formatDuration } from '../ui/format';
   import IconButton from '../ui/IconButton.svelte';
@@ -59,6 +60,7 @@
   <p class="loading">{m.loading()}</p>
 {:else if album}
   <header>
+    <ArtworkBackdrop src={artwork(album.artwork)} hue={placeholderFor(album.title).hue} />
     <Cover
       src={artwork(album.artwork)}
       placeholder={placeholderFor(album.title)}
@@ -128,14 +130,26 @@
 
 <style>
   .topbar {
+    /* Above the header's backdrop, which reaches up to the top of the page. */
+    position: relative;
+    z-index: 1;
     margin: calc(var(--space-2) * -1) 0 0 calc(var(--space-3) * -1);
   }
   header {
+    position: relative;
+    isolation: isolate;
     display: grid;
     justify-items: center;
     gap: var(--space-2);
     margin-bottom: var(--space-5);
     text-align: center;
+  }
+  /* From the top of the page to just below the header, edge to edge across the page padding.
+     The top offset is the page padding plus the top bar. */
+  header :global(.backdrop) {
+    inset: calc(-1 * (var(--safe-top) + var(--space-4) + var(--touch) - var(--space-2)))
+      calc(-1 * (var(--safe-right) + var(--space-4))) calc(-1 * var(--space-5))
+      calc(-1 * (var(--safe-left) + var(--space-4)));
   }
   h1 {
     margin: var(--space-4) 0 0;
@@ -201,6 +215,16 @@
       grid-row: span 5;
       width: 280px;
       margin-right: var(--space-5);
+    }
+    /* The text sits beside the cover here, so the tint fades out towards it. */
+    header :global(.backdrop) {
+      --backdrop-scrim: linear-gradient(
+        to right,
+        rgb(15 15 18 / 0.35),
+        rgb(15 15 18 / 0.6) 200px,
+        rgb(15 15 18 / 0.9) 320px,
+        rgb(15 15 18 / 0.92)
+      );
     }
   }
 </style>

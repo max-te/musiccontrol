@@ -1,0 +1,71 @@
+<script lang="ts">
+  import { fade } from 'svelte/transition';
+
+  /**
+   * Tints the area behind a page with its blurred artwork. It sits behind the caller's content,
+   * so the caller must create a stacking context. The backdrop fades out towards its lower edge.
+   */
+  let { src, hue, class: className = '' }: { src?: string; hue: number; class?: string } = $props();
+
+  let failed = $state(false);
+  $effect.pre(() => {
+    void src;
+    failed = false;
+  });
+</script>
+
+<div class={['backdrop', className]} style:--hue={hue} aria-hidden="true">
+  {#if src && !failed}
+    {#key src}
+      <img
+        {src}
+        alt=""
+        draggable="false"
+        transition:fade={{ duration: 400 }}
+        onerror={() => (failed = true)}
+      />
+    {/key}
+  {/if}
+</div>
+
+<style>
+  /* Zero specificity, so the caller's class can move and size the backdrop. */
+  :where(.backdrop) {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    /* Same colour as the cover placeholder, for albums without artwork. */
+    background: hsl(var(--hue) 45% 32%);
+    /* Fades the whole layer out, because a scrim leaves a bright last pixel row. */
+    mask-image: linear-gradient(to bottom, black 60%, transparent);
+  }
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(48px) saturate(1.4);
+    /* The blur fades out at the edges, so the image is scaled past them. */
+    transform: scale(1.3);
+    -webkit-user-drag: none;
+  }
+  .backdrop::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    /* A caller with text higher up sets a darker scrim, so the text keeps its contrast. */
+    background: var(
+      --backdrop-scrim,
+      linear-gradient(
+        to bottom,
+        rgb(15 15 18 / 0.4),
+        rgb(15 15 18 / 0.75) 40%,
+        rgb(15 15 18 / 0.9) 60%,
+        rgb(15 15 18 / 0.92)
+      )
+    );
+  }
+</style>
