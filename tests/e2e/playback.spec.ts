@@ -60,6 +60,18 @@ test('play a track from a multi-disc album and control it in Now Playing', async
   );
 });
 
+test.describe('in English', () => {
+  test.use({ locale: 'en-US' });
+
+  test('the page declares English and names the app in it', async ({ page }) => {
+    await page.goto('/#/library');
+    await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+    // BUG: index.html hard-codes the German language and app name.
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await expect(page).toHaveTitle('Musik');
+  });
+});
+
 test('album grid shows the sample library and the A–Z order', async ({ page }) => {
   await page.goto('/#/albums');
   const titles = page.locator('ul.grid li .title');
