@@ -3,6 +3,7 @@
     ChevronDown,
     Dices,
     ListMusic,
+    ListX,
     Pause,
     Play,
     Repeat,
@@ -20,6 +21,8 @@
   import type { ArtistRef } from '../lib/library/types';
   import { positionAt } from '../lib/player/position';
   import { queueView } from './queue-view';
+  import ActionSheet from '../ui/ActionSheet.svelte';
+  import type { SheetAction } from '../ui/action-sheet';
   import ArtistLink from '../ui/ArtistLink.svelte';
   import Cover from '../ui/Cover.svelte';
   import { formatDuration } from '../ui/format';
@@ -131,6 +134,23 @@
 
   const view = $derived(queueView(queue.status, queueRows.length));
 
+  // Clearing while paused also removes the current song.
+  type ClearScope = 'upcoming' | 'all';
+  let confirmingClear = $state<ClearScope | null>(null);
+  const canClear = $derived(!player.playing || queueRows.length > 1);
+
+  // The action captures the scope: ActionSheet calls onclose (clearing it) before onselect.
+  const clearActions = $derived.by((): SheetAction[] => {
+    const scope = confirmingClear;
+    return [
+      {
+        label: m.queue_clear(),
+        onselect: () =>
+          act(() => (scope === 'all' ? queueService.clear() : queueService.clearUpcoming())),
+      },
+    ];
+  });
+
   function moveInQueue(from: number, to: number) {
     const trackId = queue.items[from]?.trackId ?? null;
     queue.applyMove(from, to);
@@ -155,13 +175,24 @@
     <div class="top">
       <IconButton label={m.close()} onclick={onclose}><ChevronDown /></IconButton>
       {#if player.item}
-        <IconButton
-          label={m.queue_title()}
-          pressed={showQueue}
-          onclick={() => (showQueue = !showQueue)}
-        >
-          <ListMusic />
-        </IconButton>
+        <div class="top-actions">
+          {#if showQueue}
+            <IconButton
+              label={m.queue_clear()}
+              disabled={disabled || !canClear}
+              onclick={() => (confirmingClear = player.playing ? 'upcoming' : 'all')}
+            >
+              <ListX />
+            </IconButton>
+          {/if}
+          <IconButton
+            label={m.queue_title()}
+            pressed={showQueue}
+            onclick={() => (showQueue = !showQueue)}
+          >
+            <ListMusic />
+          </IconButton>
+        </div>
       {/if}
     </div>
 
@@ -334,6 +365,13 @@
   </div>
 </Sheet>
 
+<ActionSheet
+  open={confirmingClear !== null}
+  title={confirmingClear === 'all' ? m.queue_clear_all_confirm() : m.queue_clear_upcoming_confirm()}
+  actions={clearActions}
+  onclose={() => (confirmingClear = null)}
+/>
+
 <style>
   .now-playing {
     display: flex;
@@ -352,6 +390,9 @@
     z-index: 1;
     margin-top: -32px;
     margin-left: calc(var(--space-3) * -1);
+  }
+  .top-actions {
+    display: flex;
   }
   .now-playing.with-queue {
     /* Bound the column to the sheet so the queue scrolls inside it, controls stay visible. */

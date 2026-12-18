@@ -122,6 +122,38 @@ test('remove, move and jump in the queue', async ({ page }) => {
   await expect.poll(() => queueTitles(sheet)).toEqual(['Vierter Titel', 'Zweiter Titel']);
 });
 
+async function clearQueue(page: Page, sheet: Locator, confirmation: string) {
+  await sheet.getByRole('button', { name: 'Warteschlange leeren' }).click();
+  await page
+    .getByRole('dialog', { name: confirmation })
+    .getByRole('button', { name: 'Warteschlange leeren' })
+    .click();
+}
+
+test('clearing the queue while playing keeps the current song', async ({ page }) => {
+  await playZweiSeiten(page);
+  const sheet = await openQueue(page);
+  await expect.poll(() => queueTitles(sheet)).toHaveLength(5);
+
+  await clearQueue(page, sheet, 'Die Titel nach dem aktuellen entfernen?');
+  await expect.poll(() => queueTitles(sheet)).toEqual(['Erster Titel']);
+  await expect(sheet.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+});
+
+test('clearing the queue while paused stops playback', async ({ page }) => {
+  await playZweiSeiten(page);
+  const sheet = await openQueue(page);
+  await expect.poll(() => queueTitles(sheet)).toHaveLength(5);
+  await sheet.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(sheet.getByRole('button', { name: 'Abspielen', exact: true })).toBeVisible();
+
+  await clearQueue(page, sheet, 'Wiedergabe beenden und die ganze Warteschlange leeren?');
+  await expect(sheet.getByText('Gerade läuft nichts.')).toBeVisible();
+  expect(await rpc('Playlist.GetProperties', { playlistid: 0, properties: ['size'] })).toEqual({
+    size: 0,
+  });
+});
+
 test('party mode from the idle bar, then end it', async ({ page }) => {
   await page.goto('/');
   await page.locator('.idle-bar').getByRole('button', { name: 'Zufallsmix' }).click();
