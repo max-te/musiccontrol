@@ -67,6 +67,32 @@ export class QueueService {
     });
   }
 
+  /** Removes the songs after the playing one and keeps the songs before it. */
+  clearUpcoming(): Promise<void> {
+    return this.#run(async () => {
+      const playerid = await this.#audioPlayer();
+      if (playerid === null) return;
+      const [{ position }, size] = await Promise.all([
+        this.#api.getPlayerProperties(playerid),
+        this.#api.playlistSize(),
+      ]);
+      // Removing the last song first keeps the remaining indices valid.
+      for (let index = size - 1; index > position; index--) {
+        await this.#api.playlistRemove(index);
+      }
+    });
+  }
+
+  /** Stops playback and empties the queue, the current song included. */
+  clear(): Promise<void> {
+    return this.#run(async () => {
+      // Playlist.Clear alone leaves the current song loaded in the player.
+      const playerid = await this.#audioPlayer();
+      if (playerid !== null) await this.#api.stop(playerid);
+      await this.#api.playlistClear();
+    });
+  }
+
   /** Moves an upcoming song so it ends up at playlist index `to`. */
   move(from: number, to: number, trackId: TrackId | null): Promise<void> {
     if (from === to) return Promise.resolve();

@@ -82,6 +82,7 @@ describe('KodiApi requests', () => {
       { playlistid: 0, position1: 2, position2: 3 },
     ],
     ['goToIndex', (a) => a.goToIndex(0, 5), 'Player.GoTo', { playerid: 0, to: 5 }],
+    ['stop', (a) => a.stop(0), 'Player.Stop', { playerid: 0 }],
     ['startPartyMode', (a) => a.startPartyMode(), 'Player.Open', { item: { partymode: 'music' } }],
     [
       'setPartyMode',
@@ -108,6 +109,16 @@ describe('KodiApi requests', () => {
     const rpc = new FakeRpc().respond(method, 'OK');
     await invoke(new KodiApi(rpc));
     expect(rpc.calls).toEqual([{ method, params }]);
+  });
+});
+
+describe('KodiApi.playlistSize', () => {
+  it('reads the size of the music playlist', async () => {
+    const rpc = new FakeRpc().respond('Playlist.GetProperties', { size: 7 });
+    expect(await new KodiApi(rpc).playlistSize()).toBe(7);
+    expect(rpc.calls).toEqual([
+      { method: 'Playlist.GetProperties', params: { playlistid: 0, properties: ['size'] } },
+    ]);
   });
 });
 

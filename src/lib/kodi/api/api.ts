@@ -373,6 +373,10 @@ export class KodiApi {
     return this.#rpc.call('Player.GoTo', { playerid, to: index });
   }
 
+  stop(playerid: number): Promise<unknown> {
+    return this.#rpc.call('Player.Stop', { playerid });
+  }
+
   /** Kodi picks random songs from the whole library and keeps refilling the music playlist. */
   startPartyMode(): Promise<unknown> {
     return this.#rpc.call('Player.Open', { item: { partymode: 'music' } });
@@ -400,6 +404,14 @@ export class KodiApi {
       properties: PLAYER_ITEM_PROPERTIES,
     });
     return result.items ?? [];
+  }
+
+  async playlistSize(): Promise<number> {
+    const result = await this.#rpc.call<{ size: number }>('Playlist.GetProperties', {
+      playlistid: AUDIO_PLAYLIST_ID,
+      properties: ['size'],
+    });
+    return result.size;
   }
 
   playlistInsert(position: number, songids: readonly number[]): Promise<unknown> {

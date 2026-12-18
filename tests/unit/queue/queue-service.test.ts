@@ -19,7 +19,7 @@ function track(songid: number): Track {
   };
 }
 
-function setup(options: { playing?: boolean; position?: number } = {}) {
+function setup(options: { playing?: boolean; position?: number; size?: number } = {}) {
   const playing = options.playing ?? true;
   const rpc = new FakeRpc();
   for (const method of [
@@ -30,6 +30,7 @@ function setup(options: { playing?: boolean; position?: number } = {}) {
     'Playlist.Swap',
     'Player.Open',
     'Player.GoTo',
+    'Player.Stop',
     'Player.SetPartymode',
   ]) {
     rpc.respond(method, 'OK');
@@ -39,6 +40,7 @@ function setup(options: { playing?: boolean; position?: number } = {}) {
     playing ? [{ playerid: 0, playertype: 'internal', type: 'audio' }] : [],
   );
   rpc.respond('Player.GetProperties', { position: options.position ?? 2 });
+  rpc.respond('Playlist.GetProperties', { size: options.size ?? 6 });
   const onChanged = vi.fn();
   const commands = new CommandQueue();
   const service = new QueueService(new KodiApi(rpc), {
@@ -51,7 +53,10 @@ function setup(options: { playing?: boolean; position?: number } = {}) {
 
 const editCalls = (rpc: FakeRpc) =>
   rpc.calls.filter(
-    (call) => !['Player.GetActivePlayers', 'Player.GetProperties'].includes(call.method),
+    (call) =>
+      !['Player.GetActivePlayers', 'Player.GetProperties', 'Playlist.GetProperties'].includes(
+        call.method,
+      ),
   );
 
 describe('QueueService.playNext / addToQueue', () => {
@@ -130,6 +135,44 @@ describe('QueueService.jumpTo / remove', () => {
     const { rpc, service } = setup({ position: 2 });
     await expect(service.remove(2)).rejects.toBeInstanceOf(QueueCommandError);
     expect(editCalls(rpc)).toEqual([]);
+  });
+});
+
+describe('QueueService.clearUpcoming / clear', () => {
+  it('removes the songs after the playing one, last first', async () => {
+    const { rpc, service } = setup({ position: 2, size: 5 });
+    await service.clearUpcoming();
+    expect(editCalls(rpc)).toEqual([
+      { method: 'Playlist.Remove', params: { playlistid: 0, position: 4 } },
+      { method: 'Playlist.Remove', params: { playlistid: 0, position: 3 } },
+    ]);
+  });
+
+  it('keeps the songs before the playing one', async () => {
+    const { rpc, service } = setup({ position: 4, size: 5 });
+    await service.clearUpcoming();
+    expect(editCalls(rpc)).toEqual([]);
+  });
+
+  it('leaves the queue alone when nothing plays', async () => {
+    const { rpc, service } = setup({ playing: false });
+    await service.clearUpcoming();
+    expect(editCalls(rpc)).toEqual([]);
+  });
+
+  it('stops the player before clearing the whole queue', async () => {
+    const { rpc, service } = setup();
+    await service.clear();
+    expect(editCalls(rpc)).toEqual([
+      { method: 'Player.Stop', params: { playerid: 0 } },
+      { method: 'Playlist.Clear', params: { playlistid: 0 } },
+    ]);
+  });
+
+  it('clears the queue without a player to stop', async () => {
+    const { rpc, service } = setup({ playing: false });
+    await service.clear();
+    expect(editCalls(rpc)).toEqual([{ method: 'Playlist.Clear', params: { playlistid: 0 } }]);
   });
 });
 
