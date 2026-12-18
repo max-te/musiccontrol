@@ -440,9 +440,12 @@
   .party .button {
     margin-left: auto;
   }
+  /* The free space goes around the cover, not above the controls. So title, seek bar and
+     controls stay in place when the queue replaces the cover. */
   .art {
     display: grid;
     place-items: center;
+    margin-block: auto;
   }
   .info {
     min-width: 0;
@@ -481,9 +484,6 @@
     color: var(--color-text-muted);
     font-size: var(--text-s);
     font-variant-numeric: tabular-nums;
-  }
-  .transport {
-    margin-top: auto;
   }
   .transport,
   .volume {
