@@ -12,9 +12,11 @@
   } = $props();
 
   let failed = $state(false);
+  let loaded = $state(false);
   $effect.pre(() => {
     void src;
     failed = false;
+    loaded = false;
   });
 </script>
 
@@ -27,6 +29,8 @@
       loading={size === 'hero' ? 'eager' : 'lazy'}
       decoding="async"
       draggable="false"
+      class:loaded
+      onload={() => (loaded = true)}
       onerror={() => (failed = true)}
     />
   {:else}
@@ -63,6 +67,11 @@
     object-fit: cover;
     /* see draggable="false" above: native image drag hijacks sheet drags and crashes WebKit */
     -webkit-user-drag: none;
+    opacity: 0;
+    transition: opacity 250ms var(--ease);
+  }
+  img.loaded {
+    opacity: 1;
   }
   .initials {
     color: rgb(255 255 255 / 0.85);
