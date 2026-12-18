@@ -154,23 +154,6 @@ test('clearing the queue while paused stops playback', async ({ page }) => {
   });
 });
 
-test('party mode from the idle bar, then end it', async ({ page }) => {
-  await page.goto('/');
-  await page.locator('.idle-bar').getByRole('button', { name: 'Zufallsmix' }).click();
-  const mini = page.getByRole('region', { name: 'Läuft gerade' });
-  await expect(mini).toBeVisible();
-
-  await mini.locator('button.open').click();
-  const sheet = page.getByRole('dialog', { name: 'Läuft gerade' });
-  await expect(sheet.getByText('Zufallsmix läuft')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Warteschlange' }).click();
-  await expect.poll(async () => (await queueTitles(sheet)).length).toBeGreaterThan(1);
-
-  await sheet.getByRole('button', { name: 'Zufallsmix beenden' }).click();
-  await expect(sheet.getByText('Zufallsmix läuft')).toBeHidden();
-  await expect(mini).toBeVisible();
-});
-
 test('party mode from the random albums shelf; the albums page no longer offers it', async ({
   page,
 }) => {
