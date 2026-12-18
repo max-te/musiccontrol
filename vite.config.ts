@@ -36,17 +36,38 @@ export default defineConfig(({ mode }) => {
         localStorageKey: 'mc.locale',
       }),
       svelte(),
-      svelteTesting(),
+      // The plugin adds its cleanup file only to the root config, which the projects do not
+      // pick up, so setupFiles lists the cleanup file instead.
+      svelteTesting({ autoCleanup: false }),
     ],
     server: { host: true, proxy },
     preview: { host: true, proxy },
     test: {
       environment: 'jsdom',
-      setupFiles: ['./tests/setup.ts'],
-      include: [
-        'tests/unit/**/*.test.ts',
-        'tests/component/**/*.test.ts',
-        'tests/integration/**/*.test.ts',
+      setupFiles: ['@testing-library/svelte/vitest', './tests/setup.ts'],
+      // The projects inherit the options above. Vitest merges arrays, so include stays per project.
+      projects: [
+        {
+          test: {
+            name: 'parallel',
+            include: [
+              'tests/unit/**/*.test.ts',
+              'tests/component/**/*.test.ts',
+              'tests/integration/**/*.test.ts',
+            ],
+            exclude: ['**/*.sequential.test.ts'],
+            sequence: { groupOrder: 0 },
+          },
+        },
+        {
+          // For wall-clock budgets: these files run one at a time, after all parallel files.
+          test: {
+            name: 'sequential',
+            include: ['tests/**/*.sequential.test.ts'],
+            fileParallelism: false,
+            sequence: { groupOrder: 1 },
+          },
+        },
       ],
     },
   };
