@@ -17,6 +17,16 @@ export interface ConnectedInfo {
 export const OFFLINE_AFTER_MS = 30_000;
 export const WS_UPGRADE_INTERVAL_MS = 30_000;
 export const ALIVE_CHECK_TIMEOUT_MS = 2_000;
+/**
+ * Kodi 21 and 22 stop serving every WebSocket client once one client stops reading
+ * (xbmc/xbmc#31347). The heartbeat detects that, so the connection falls back to HTTP.
+ */
+export const HEARTBEAT_INTERVAL_MS = 15_000;
+/**
+ * Equals the RPC call timeout, because Kodi answers requests one at a time
+ * and a ping may wait behind a slow call.
+ */
+export const HEARTBEAT_TIMEOUT_MS = 8_000;
 
 export function backoffDelay(attempt: number): number {
   return Math.min(500 * 2 ** attempt, 10_000);
@@ -37,6 +47,7 @@ export class Connection {
   #lostAt: number | null = null;
   #retryTimer: ReturnType<typeof setTimeout> | undefined;
   #upgradeTimer: ReturnType<typeof setTimeout> | undefined;
+  #heartbeatTimer: ReturnType<typeof setTimeout> | undefined;
   #candidate: Transport | null = null;
   #connecting = false;
   #stopped = false;
@@ -61,6 +72,7 @@ export class Connection {
     this.#stopped = true;
     clearTimeout(this.#retryTimer);
     clearTimeout(this.#upgradeTimer);
+    clearTimeout(this.#heartbeatTimer);
     this.#retryTimer = undefined;
     this.#attempt = 0;
     this.#lostAt = null;
@@ -181,6 +193,7 @@ export class Connection {
     this.mode = transport.kind;
     this.status = 'connected';
     if (transport.kind === 'http') this.#scheduleUpgrade();
+    else this.#scheduleHeartbeat();
     this.#notify({ fresh: true });
   }
 
@@ -190,6 +203,7 @@ export class Connection {
     this.client.detach();
     this.mode = null;
     clearTimeout(this.#upgradeTimer);
+    clearTimeout(this.#heartbeatTimer);
     this.#lostAt = Date.now();
     this.#attempt = 0;
     this.#failed();
@@ -230,6 +244,17 @@ export class Connection {
     current.onClose = null;
     current.close();
     this.#adopt(socket);
+  }
+
+  #scheduleHeartbeat(): void {
+    clearTimeout(this.#heartbeatTimer);
+    this.#heartbeatTimer = setTimeout(() => void this.#beat(), HEARTBEAT_INTERVAL_MS);
+  }
+
+  async #beat(): Promise<void> {
+    const transport = this.#transport;
+    if (transport?.kind !== 'websocket') return;
+    if (await this.#keepIfResponsive(transport, HEARTBEAT_TIMEOUT_MS)) this.#scheduleHeartbeat();
   }
 
   #notify(info: ConnectedInfo): void {

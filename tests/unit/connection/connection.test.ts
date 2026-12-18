@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
   backoffDelay,
   Connection,
+  HEARTBEAT_INTERVAL_MS,
+  HEARTBEAT_TIMEOUT_MS,
   OFFLINE_AFTER_MS,
   WS_UPGRADE_INTERVAL_MS,
 } from '../../../src/lib/connection/connection.svelte';
@@ -143,6 +145,41 @@ describe('Connection', () => {
     expect(connection.status).toBe('connected');
     expect(created).toHaveLength(2);
     expect(connected).toHaveBeenCalledTimes(2);
+  });
+
+  describe('heartbeat', () => {
+    it('replaces a WebSocket that stops answering with HTTP', async () => {
+      const { connection, created } = setup({ websocket: [true, false], http: [true] });
+      connection.start();
+      await flush();
+      await vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS + HEARTBEAT_TIMEOUT_MS);
+      expect(created[0]!.lastSent().method).toBe('JSONRPC.Ping');
+      expect(created[0]!.closed).toBe(true);
+      expect(connection.mode).toBe('http');
+    });
+
+    it('keeps a WebSocket that answers without resyncing listeners', async () => {
+      const { connection, created, connected } = setup({ websocket: [true], http: [] });
+      connection.start();
+      await flush();
+      created[0]!.autoRespond = (message) =>
+        message.method === 'JSONRPC.Ping' ? 'pong' : undefined;
+      await vi.advanceTimersByTimeAsync(3 * HEARTBEAT_INTERVAL_MS);
+      expect(created[0]!.sent.filter((m) => m.method === 'JSONRPC.Ping')).toHaveLength(3);
+      expect(created[0]!.closed).toBe(false);
+      expect(connected).toHaveBeenCalledOnce();
+    });
+
+    it('waits for a slow answer up to the timeout', async () => {
+      const { connection, created } = setup({ websocket: [true], http: [] });
+      connection.start();
+      await flush();
+      await vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS + HEARTBEAT_TIMEOUT_MS - 1);
+      created[0]!.respond(created[0]!.lastSent().id, 'pong');
+      await flush();
+      expect(created[0]!.closed).toBe(false);
+      expect(connection.mode).toBe('websocket');
+    });
   });
 
   it('stop() closes the transport and stops retrying', async () => {
