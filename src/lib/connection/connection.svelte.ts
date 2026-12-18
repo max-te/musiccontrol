@@ -98,22 +98,27 @@ export class Connection {
       this.retryNow();
       return;
     }
-    const alive = await this.#ping();
-    if (this.#transport !== transport) return;
-    if (alive) {
+    if (await this.#keepIfResponsive(transport, ALIVE_CHECK_TIMEOUT_MS))
       this.#notify({ fresh: false });
-      return;
-    }
-    transport.onClose = null;
-    transport.close();
-    this.#lost(transport);
-    this.retryNow();
   }
 
-  async #ping(): Promise<boolean> {
+  /** Pings the transport and reconnects if it does not answer in time. Returns true when kept. */
+  async #keepIfResponsive(transport: Transport, timeoutMs: number): Promise<boolean> {
+    const alive = await this.#ping(timeoutMs);
+    if (this.#transport !== transport) return false;
+    if (!alive) {
+      transport.onClose = null;
+      transport.close();
+      this.#lost(transport);
+      this.retryNow();
+    }
+    return alive;
+  }
+
+  async #ping(timeoutMs: number): Promise<boolean> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<boolean>((resolve) => {
-      timer = setTimeout(() => resolve(false), ALIVE_CHECK_TIMEOUT_MS);
+      timer = setTimeout(() => resolve(false), timeoutMs);
     });
     const ping = this.client.call('JSONRPC.Ping').then(
       () => true,
