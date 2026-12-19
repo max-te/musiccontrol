@@ -192,16 +192,25 @@ test('a shelf row keeps its height when scrolled to the end', async ({ page }) =
   expect(await height()).toBe(tileHeight);
 });
 
-test('off-screen album tiles take the height of the tiles on screen', async ({ page }) => {
+test('an off-screen album tile stays in place when it scrolls into view', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'iphone', 'All album tiles fit on the iPad screen');
   await page.goto('/#/albums');
   const tiles = page.getByRole('main').getByRole('listitem');
   await expect(tiles).toHaveCount(9);
+  const lastTile = tiles.last();
+  const top = () => lastTile.evaluate((tile: HTMLElement) => tile.offsetTop);
   // WebKit decides which tiles to render when it draws a frame.
-  await page.evaluate(
-    () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
-  );
-  const heights = await tiles.evaluateAll((items) =>
-    items.map((item) => item.getBoundingClientRect().height),
-  );
-  expect(new Set(heights).size, `tile heights ${heights.join(', ')}`).toBe(1);
+  const drawFrame = () =>
+    page.evaluate(
+      () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
+    );
+  await drawFrame();
+  await expect(lastTile).not.toBeInViewport();
+  const offScreenTop = await top();
+
+  await lastTile.scrollIntoViewIfNeeded();
+  await drawFrame();
+  expect(await top()).toBe(offScreenTop);
 });
