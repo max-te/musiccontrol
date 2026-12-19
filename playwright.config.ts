@@ -18,7 +18,12 @@ export default defineConfig({
   projects: [
     // Smallest supported phone width (375 px).
     { name: 'iphone', use: { ...devices['iPhone SE'], locale: 'de-DE' } },
-    { name: 'ipad', use: { ...devices['iPad (gen 7)'], locale: 'de-DE' } },
+    {
+      name: 'ipad',
+      // Only the specs that check layout, because the other flows do not depend on screen size.
+      testMatch: ['browse.spec.ts', 'playback.spec.ts'],
+      use: { ...devices['iPad (gen 7)'], locale: 'de-DE' },
+    },
   ],
   webServer: {
     // Serves the dist/ that the test:e2e scripts build first.

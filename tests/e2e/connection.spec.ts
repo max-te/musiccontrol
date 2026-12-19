@@ -4,8 +4,7 @@ import { expect, test } from '@playwright/test';
 const compose = (args: string) =>
   execSync(`docker compose --profile sample ${args}`, { stdio: 'inherit' });
 
-test('shows the reconnect banner while Kodi is down and recovers', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'iphone', 'Restarting Kodi once is enough');
+test('shows the reconnect banner while Kodi is down and recovers', async ({ page }) => {
   test.setTimeout(180_000);
 
   await page.goto('/#/albums');
