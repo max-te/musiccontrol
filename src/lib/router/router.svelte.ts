@@ -96,6 +96,21 @@ export function hrefFor(route: Route): string {
 /** Fired on the window when another history entry becomes current. */
 export const ENTRY_CHANGE_EVENT = 'mc:entrychange';
 
+/** One change to another history entry. */
+export type RouteChange = {
+  from: Route;
+  to: Route;
+  /** The in-app link whose tap caused the change, if any. */
+  link: HTMLAnchorElement | null;
+  /** True when the browser animates the change itself, as in an iOS swipe back. */
+  browserAnimated: boolean;
+};
+
+/** Shows a route change. It may animate the change, but it must call `apply` exactly once. */
+export type RouteTransition = (apply: () => void, change: RouteChange) => void;
+
+const applyAtOnce: RouteTransition = (apply) => apply();
+
 function isPlainLeftClick(event: MouseEvent): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
@@ -109,12 +124,16 @@ export class Router {
   route = $state<Route>({ name: 'library' });
 
   readonly #window: Window;
+  readonly #transition: RouteTransition;
   /** The hash of the shown route, so popstate and hashchange for one traversal count once. */
   #shownHash: string;
 
-  readonly #onLocationChange = () => {
+  readonly #onLocationChange = (event: Event) => {
     if (this.#window.location.hash === this.#shownHash) return;
-    this.#show(parseHash(this.#window.location.hash));
+    this.#show(parseHash(this.#window.location.hash), {
+      link: null,
+      browserAnimated: event instanceof PopStateEvent && event.hasUAVisualTransition === true,
+    });
   };
 
   readonly #onClick = (event: MouseEvent) => {
@@ -124,11 +143,12 @@ export class Router {
     const href = link.getAttribute('href');
     if (!href?.startsWith('#')) return;
     event.preventDefault();
-    this.navigate(parseHash(href));
+    this.#navigate(parseHash(href), link);
   };
 
-  constructor(win: Window = window) {
+  constructor(win: Window = window, transition: RouteTransition = applyAtOnce) {
     this.#window = win;
+    this.#transition = transition;
     this.#shownHash = win.location.hash;
     this.route = parseHash(win.location.hash);
     win.addEventListener('popstate', this.#onLocationChange);
@@ -137,13 +157,7 @@ export class Router {
   }
 
   navigate(route: Route): void {
-    const href = hrefFor(route);
-    if (href === this.#window.location.hash) {
-      this.route = route;
-      return;
-    }
-    this.#window.history.pushState(null, '', href);
-    this.#show(route);
+    this.#navigate(route, null);
   }
 
   /** Like navigate(), without a new history entry (used while typing a search query). */
@@ -163,9 +177,26 @@ export class Router {
     this.#window.document.removeEventListener('click', this.#onClick);
   }
 
-  #show(route: Route): void {
+  #navigate(route: Route, link: HTMLAnchorElement | null): void {
+    const href = hrefFor(route);
+    if (href === this.#window.location.hash) {
+      this.route = route;
+      return;
+    }
+    this.#window.history.pushState(null, '', href);
+    this.#show(route, { link, browserAnimated: false });
+  }
+
+  #show(route: Route, cause: Pick<RouteChange, 'link' | 'browserAnimated'>): void {
     this.#shownHash = this.#window.location.hash;
-    this.route = route;
-    this.#window.dispatchEvent(new Event(ENTRY_CHANGE_EVENT));
+    // The entry change event goes inside the transition, because scroll memory reacts to it.
+    // A view transition must capture the old page before the scroll position changes.
+    this.#transition(
+      () => {
+        this.route = route;
+        this.#window.dispatchEvent(new Event(ENTRY_CHANGE_EVENT));
+      },
+      { from: this.route, to: route, ...cause },
+    );
   }
 }

@@ -5,6 +5,7 @@ import {
   hrefFor,
   parseHash,
   Router,
+  type RouteChange,
 } from '../../../src/lib/router/router.svelte';
 
 describe('parseHash', () => {
@@ -194,6 +195,60 @@ describe('Router', () => {
       expect(tap(addLink({ href: '#/settings', target: '_blank' }))).toBe(false);
       expect(tap(addLink({ href: '#/settings' }), { metaKey: true })).toBe(false);
       expect(router.route).toEqual({ name: 'library' });
+    });
+  });
+
+  describe('with a transition', () => {
+    type Call = { change: RouteChange; apply: () => void };
+
+    function recordingRouter(): Call[] {
+      const calls: Call[] = [];
+      router = new Router(window, (apply, change) => calls.push({ apply, change }));
+      return calls;
+    }
+
+    afterEach(() => document.body.replaceChildren());
+
+    it('changes the route and announces the entry only when the transition applies it', () => {
+      const calls = recordingRouter();
+      let entryChanges = 0;
+      const countEntryChange = () => entryChanges++;
+      window.addEventListener(ENTRY_CHANGE_EVENT, countEntryChange);
+      try {
+        router!.navigate({ name: 'settings' });
+        expect(window.location.hash).toBe('#/settings');
+        expect(router!.route).toEqual({ name: 'library' });
+        expect(entryChanges).toBe(0);
+
+        calls[0]!.apply();
+        expect(router!.route).toEqual({ name: 'settings' });
+        expect(entryChanges).toBe(1);
+      } finally {
+        window.removeEventListener(ENTRY_CHANGE_EVENT, countEntryChange);
+      }
+    });
+
+    it('passes the tapped link', () => {
+      const calls = recordingRouter();
+      const link = document.createElement('a');
+      link.setAttribute('href', '#/album/k%3A3');
+      document.body.append(link);
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(calls[0]!.change).toEqual({
+        from: { name: 'library' },
+        to: { name: 'album', id: 'k:3' },
+        link,
+        browserAnimated: false,
+      });
+    });
+
+    it('reports a traversal that the browser animates itself', () => {
+      const calls = recordingRouter();
+      window.history.replaceState(null, '', '#/albums');
+      const popstate = new PopStateEvent('popstate');
+      Object.defineProperty(popstate, 'hasUAVisualTransition', { value: true });
+      window.dispatchEvent(popstate);
+      expect(calls[0]!.change).toMatchObject({ link: null, browserAnimated: true });
     });
   });
 
