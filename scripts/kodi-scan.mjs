@@ -10,7 +10,7 @@ try {
   console.log(`Enabled addon ${ADDON_ID}`);
 } catch (error) {
   console.warn(
-    `Addon ${ADDON_ID} not enabled (${/** @type {Error} */ (error).message}). Run "mise run build" first if you need it.`,
+    `Addon ${ADDON_ID} not enabled (${/** @type {Error} */ (error).message}). Run "pnpm run build" first if you need it.`,
   );
 }
 

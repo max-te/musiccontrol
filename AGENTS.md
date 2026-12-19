@@ -6,9 +6,9 @@ as a Kodi webinterface addon. The README describes the development setup. The de
 
 ## Toolchain
 
-- mise pins Node 26, pnpm 12, uv and hk in `mise.toml`. mise also puts `node_modules/.bin` on the
-  `PATH`, so `vite`, `vitest`, `oxlint` and `oxfmt` run the project's pinned versions.
-- pnpm is the package manager.
+- pnpm is the package manager and task runner. `package.json` pins pnpm (`packageManager`), Node 26
+  (`devEngines.runtime`), and `uv` and `prek` (`aqua:` tools). Running commands through `pnpm run`
+  or `pnpm exec` puts `node_modules/.bin` on `PATH` so tools use the project's pinned versions.
 - `pnpm-workspace.yaml` enforces a supply-chain policy. pnpm refuses package versions younger than
   three days and blocks dependency build scripts unless they are allowed. Do not weaken these
   settings to make an install pass.
@@ -22,29 +22,31 @@ as a Kodi webinterface addon. The README describes the development setup. The de
   `.svelte` files into TypeScript. `svelte-check` and the type-aware lint use it. `tsrs-lint` needs
   `TSRS_LINT_RUN_EXTERNAL_CODE`, which `oxlint.config.ts` sets. To run `tsrs` on `tsconfig.json`
   directly, pass `--runExternalCode`.
-- Python is used only for helper tests and tools. Run it through `uv run`, as the mise tasks do.
+- Python is used only for helper tests and tools. Run it through `pnpm exec uv run`, as the
+  `package.json` scripts do.
 
 ## Commands
 
-mise tasks are the entry points. Several of them do more than the tool of the same name.
+`package.json` scripts are the entry points. Several of them do more than the tool of the same name.
 
 | Purpose                      | Command                   | Notes                                                                                             |
 | ---------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
-| Format, lint, TypeScript     | `mise run lint`           | Oxfmt, Oxlint and type-aware lint. `mise run fix` applies fixes.                                  |
-| Svelte type check            | `mise run check`          | Runs `svelte-check` and `tsrs -p tsconfig.node.json`. `mise run lint` does not type-check Svelte. |
-| Tests                        | `mise run test`           | Runs Vitest and the pytest suite in `tests/addon`. `pnpm test` runs only Vitest.                  |
-| Build                        | `mise run build`          | Runs `vite build` and then writes `dist/addon.xml`. `vite build` alone omits `addon.xml`.         |
-| Dev server                   | `mise run dev`            | Proxies JSON-RPC to Kodi at `KODI_URL`. Start Kodi first (see below).                             |
-| Dockerized Kodi              | `mise run kodi:up sample` | Then `mise run kodi:scan`. Stop it with `mise run kodi:down`.                                     |
-| Mirror parity with live Kodi | `mise run test:parity`    | Needs dockerized Kodi with the sample library.                                                    |
-| End-to-end (Playwright)      | `mise run test:e2e`       | Needs dockerized Kodi. On Arch Linux use `mise run test:e2e:docker`, because native WebKit fails. |
+| Format, lint, TypeScript     | `pnpm run lint`           | Oxfmt, Oxlint and type-aware lint. `pnpm run fix` applies fixes.                                  |
+| Svelte type check            | `pnpm run check`          | Runs `svelte-check` and `tsrs -p tsconfig.node.json`. `pnpm run lint` does not type-check Svelte. |
+| Tests                        | `pnpm test`               | Runs Vitest and the pytest suite in `tests/addon`. `pnpm run test:unit` runs only Vitest.         |
+| Build                        | `pnpm run build`          | Runs `vite build` and then writes `dist/addon.xml`. `vite build` alone omits `addon.xml`.         |
+| Dev server                   | `pnpm run dev`            | Proxies JSON-RPC to Kodi at `KODI_URL`. Start Kodi first (see below).                             |
+| Dockerized Kodi              | `pnpm run kodi:up sample` | Then `pnpm run kodi:scan`. Stop it with `pnpm run kodi:down`.                                     |
+| Mirror parity with live Kodi | `pnpm run test:parity`    | Needs dockerized Kodi with the sample library.                                                    |
+| End-to-end (Playwright)      | `pnpm run test:e2e`       | Needs dockerized Kodi. On Arch Linux use `pnpm run test:e2e:docker`, because native WebKit fails. |
 
-`mise tasks` lists the remaining tasks: packaging, deployment, fixture recording and icon
+`pnpm run` lists the remaining scripts: packaging, deployment, fixture recording and icon
 generation.
 
-The pre-commit hook comes from `hk.pkl`. It runs Oxfmt and `oxlint --fix` on the staged files.
-`mise install` registers the hook in the local git config. `hk check --all` runs the same steps on
-every file. To skip the hook for one commit, set `HK=0`.
+The pre-commit hook comes from `prek.toml`. It runs `oxlint --fix` and Oxfmt on staged files and
+re-stages the fixes. `pnpm install` registers the hook in the local git config via `prepare`.
+`pnpm exec prek run --all-files` runs the same steps on every file. To skip a hook for one commit,
+set `PREK_SKIP=<id>` (or pass `git commit --no-verify` to skip all hooks).
 
 ## Architecture rule
 
@@ -55,8 +57,8 @@ enforces this boundary.
 ## Review checklist
 
 - [ ] Run `pnpm install` after pulling remote changes.
-- [ ] Run `mise run lint`. Use `mise run fix` for format and lint fixes.
-- [ ] Run `mise run check`.
-- [ ] Run `mise run test`.
-- [ ] If the change touches the Kodi API layer or the library mirror, run `mise run test:parity`
+- [ ] Run `pnpm run lint`. Use `pnpm run fix` for format and lint fixes.
+- [ ] Run `pnpm run check`.
+- [ ] Run `pnpm test`.
+- [ ] If the change touches the Kodi API layer or the library mirror, run `pnpm run test:parity`
       against dockerized Kodi.

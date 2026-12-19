@@ -8,13 +8,26 @@
     "dev": "vite",
     "build": "vite build && node scripts/write-addon-xml.mjs",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "pnpm run test:unit && pnpm run test:addon",
+    "test:unit": "vitest run",
     "test:watch": "vitest watch",
+    "test:addon": "uv run --with pytest pytest -q tests/addon",
     "test:parity": "KODI_PARITY_URL=${KODI_URL:-http://localhost:8080} vitest run tests/integration",
     "test:e2e": "playwright test",
+    "test:e2e:docker": "scripts/e2e-docker.sh",
     "check": "svelte-check --tsconfig ./tsconfig.json && tsrs -p tsconfig.node.json",
     "lint": "oxfmt --check && oxlint",
-    "fix": "oxfmt && oxlint --fix"
+    "fix": "oxfmt && oxlint --fix",
+    "sample:generate": "uv run tools/sample-library/generate.py tools/sample-library/library.yaml tools/sample-library/out",
+    "icons:generate": "uv run tools/icons/generate.py",
+    "kodi:up": "scripts/kodi-up.sh",
+    "kodi:down": "docker compose --profile sample --profile personal down",
+    "kodi:scan": "node scripts/kodi-scan.mjs",
+    "kodi:logs": "docker compose --profile sample --profile personal logs -f",
+    "fixtures:record": "node scripts/record-fixtures.mjs",
+    "package": "pnpm run build && node scripts/package.mjs",
+    "deploy": "pnpm run build && scripts/deploy.sh",
+    "prepare": "if [ -z \"${CI:-}\" ] && git rev-parse --git-dir >/dev/null 2>&1; then prek install; fi"
   },
   "devDependencies": {
     "@inlang/paraglide-js": "^3.5.1",
@@ -32,14 +45,23 @@
     "jsdom": "^31.3.0",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
+    "prek": "aqua:j178/prek@^0.6.1",
     "svelte": "^5.61.1",
     "svelte-check": "^4.8.1",
     "typescript": "npm:tsrs@7.1.0-rc.5",
+    "uv": "aqua:astral-sh/uv@^0.13.16",
     "vite": "8.4.4",
     "vitest": "5.1.2"
   },
   "dependencies": {
     "@leeoniya/ufuzzy": "^1.0.19",
     "@lucide/svelte": "^1.92.0"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.15.1",
+      "onFail": "download"
+    }
   }
 }

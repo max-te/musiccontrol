@@ -234,12 +234,18 @@ importers:
       jsdom:
         specifier: ^31.3.0
         version: 31.3.0
+      node:
+        specifier: runtime:26.15.1
+        version: runtime:26.15.1
       oxfmt:
         specifier: 0.83.0
         version: 0.83.0(svelte@5.61.1)
       oxlint:
         specifier: 1.98.0
         version: 1.98.0
+      prek:
+        specifier: aqua:j178/prek@^0.6.1
+        version: aqua:j178/prek@0.6.1
       svelte:
         specifier: ^5.61.1
         version: 5.61.1
@@ -249,6 +255,9 @@ importers:
       typescript:
         specifier: npm:tsrs@7.1.0-rc.5
         version: tsrs@7.1.0-rc.5
+      uv:
+        specifier: aqua:astral-sh/uv@^0.13.16
+        version: aqua:astral-sh/uv@0.13.16
       vite:
         specifier: 8.4.4
         version: 8.4.4(@types/node@26.6.12)(jiti@2.7.0)
@@ -1625,6 +1634,138 @@ packages:
   natural-compare@1.4.0:
     resolution: {integrity: sha512-OWND8ei3VtNC9h7V60qff3SVobHr996CTwgxubgyQYEpg290h9J0buyECNNJexkFm5sOajh5G116RYA1c8ZMSw==}
 
+  node@runtime:26.15.1:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-7y03F482gtceMo/hva/NWWNMuqaGdd7Ltcm2Eo4CT/M=
+            type: binary
+            url: https://nodejs.org/download/release/v26.15.1/node-v26.15.1-aix-ppc64.tar.gz
+          targets:
+            - cpu: ppc64
+              os: aix
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-YXNrZRmtzDFCq6Wnz/4HY811D5a1iifqTJXxCdn+ZRU=
+            type: binary
+            url: https://nodejs.org/download/release/v26.15.1/node-v26.15.1-darwin-arm64.tar.gz
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-4Duu2evfdNmJh7/xM5hNNUZFis5Rf+ZmnG6ZX/DGGjI=
+            type: binary
+            url: https://nodejs.org/download/release/v26.15.1/node-v26.15.1-darwin-x64.tar.gz
+          targets:
+            - cpu: x64
+              os: darwin
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-RFy+IPjdEG2r1HDIG8sPd1hoTayB3Cto3/y4r23pJ7U=
+            type: binary
+            url: https://nodejs.org/download/release/v26.15.1/node-v26.15.1-linux-arm64.tar.gz
+          targets:
+            - cpu: arm64
+              os: linux
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-LmljgyEDTlkxOzpfi57rm57vlkGCXMUNVqUWrg4pcEY=
+            type: binary
+            url: https://nodejs.org/download/release/v26.15.1/node-v26.15.1-linux-ppc64le.tar.gz
+          targets:
+            - cpu: ppc64le
+              os: linux
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-bvfBCnX4yg2YNjnAiLaSqmohsZYNbcy6O4A0C4j8U7M=
+            type: binary
+            url: https://nodejs.org/download/release/v26.15.1/node-v26.15.1-linux-s390x.tar.gz
+          targets:
+            - cpu: s390x
+              os: linux
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-xz07ySrehxtdeh8yXet+pBFQOztwlLcYM/dWKlt78N0=
+            type: binary
+            url: https://nodejs.org/download/release/v26.15.1/node-v26.15.1-linux-x64-musl.tar.gz
+          targets:
+            - cpu: x64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-GGa05aARbgBs3/1AwymAQpdgYTQG3xj6XokA79CmYs0=
+            type: binary
+            url: https://nodejs.org/download/release/v26.15.1/node-v26.15.1-linux-x64.tar.gz
+          targets:
+            - cpu: x64
+              os: linux
+        - resolution:
+            archive: zip
+            bin:
+              node: node.exe
+            integrity: sha256-QTGcwe0J/y7HhfzCM0OGfQPpR5xevtNUan+lD7Igcpo=
+            prefix: node-v26.15.1-win-arm64
+            type: binary
+            url: https://nodejs.org/download/release/v26.15.1/node-v26.15.1-win-arm64.zip
+          targets:
+            - cpu: arm64
+              os: win32
+        - resolution:
+            archive: zip
+            bin:
+              node: node.exe
+            integrity: sha256-0lR/EdX5udInxzrjLOfEfqms/fH+d0ISaJCcXgw33h4=
+            prefix: node-v26.15.1-win-x64
+            type: binary
+            url: https://nodejs.org/download/release/v26.15.1/node-v26.15.1-win-x64.zip
+          targets:
+            - cpu: x64
+              os: win32
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-J9QPfVuT7+3Xr1b8AO4eRkb/CjP2WT1ifBw7Hqa/0o8=
+            type: binary
+            url: https://unofficial-builds.nodejs.org/download/release/v26.15.1/node-v26.15.1-linux-arm64-musl.tar.gz
+          targets:
+            - cpu: arm64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: tarball
+            bin:
+              node: bin/node
+            integrity: sha256-7+5PBk3KdEWxAod5SICGWBR3R9uUCo+gt4bGTFQ+N6Q=
+            type: binary
+            url: https://unofficial-builds.nodejs.org/download/release/v26.15.1/node-v26.15.1-linux-x64-musl.tar.gz
+          targets:
+            - cpu: x64
+              os: linux
+              libc: musl
+    version: 26.15.1
+    hasBin: true
+
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
@@ -1736,6 +1877,79 @@ packages:
   postcss@8.5.35:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
     engines: {node: ^10 || ^12 || >=14}
+
+  prek@aqua:j178/prek@0.6.1:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: tarball
+            bin:
+              prek: prek
+            integrity: sha256-Q4z9X22esOkVnGITLkW9mI01KFjuYKDcLV7bR3KdUS4=
+            type: binary
+            url: https://github.com/j178/prek/releases/download/v0.6.1/prek-x86_64-unknown-linux-musl.tar.gz
+          targets:
+            - cpu: x64
+              os: linux
+            - cpu: x64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: tarball
+            bin:
+              prek: prek
+            integrity: sha256-/QwEpl+/oyrZvnbeHsjCKVndfx4qqzZxi/3SHOXFDMg=
+            type: binary
+            url: https://github.com/j178/prek/releases/download/v0.6.1/prek-aarch64-unknown-linux-musl.tar.gz
+          targets:
+            - cpu: arm64
+              os: linux
+            - cpu: arm64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: tarball
+            bin:
+              prek: prek
+            integrity: sha256-wz0O0hmXDuPrG9DD/2J0O/YL7CkBit2qq7l6S8ArHfo=
+            type: binary
+            url: https://github.com/j178/prek/releases/download/v0.6.1/prek-x86_64-apple-darwin.tar.gz
+          targets:
+            - cpu: x64
+              os: darwin
+        - resolution:
+            archive: tarball
+            bin:
+              prek: prek
+            integrity: sha256-61+7MKPmbwxXTcKqJFkVGAmkfFJj+ZefIKmpkQNkQeg=
+            type: binary
+            url: https://github.com/j178/prek/releases/download/v0.6.1/prek-aarch64-apple-darwin.tar.gz
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: zip
+            bin:
+              prek: prek.exe
+            integrity: sha256-ff/FWErpA+qRJjzJxPec10oLwbflaPrYY5kXc6LzWq8=
+            type: binary
+            url: https://github.com/j178/prek/releases/download/v0.6.1/prek-x86_64-pc-windows-msvc.zip
+          targets:
+            - cpu: x64
+              os: win32
+        - resolution:
+            archive: zip
+            bin:
+              prek: prek.exe
+            integrity: sha256-79KOKYd6nteSstoYbqstj0HY858oIO1kT5uRvxFOAMM=
+            type: binary
+            url: https://github.com/j178/prek/releases/download/v0.6.1/prek-aarch64-pc-windows-msvc.zip
+          targets:
+            - cpu: arm64
+              os: win32
+    version: 0.6.1
+    hasBin: true
 
   prelude-ls@1.2.1:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
@@ -1896,6 +2110,76 @@ packages:
 
   uuid@14.0.3:
     resolution: {integrity: sha512-Sc5u1VVln93y1Xnz4R+CunOZc7R9LUcTmhj7Rc7Eg3HVcf7rVn2FOoa812fe0W8p3jD7xeoGSYbfqCGGH2B6xw==}
+    hasBin: true
+
+  uv@aqua:astral-sh/uv@0.13.16:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: tarball
+            bin:
+              uv: uv
+              uvx: uvx
+            integrity: sha256-yP6jMZ4XKH20gEmfyE0kBHAB9dVWQV4RkQHv76FrESE=
+            type: binary
+            url: https://github.com/astral-sh/uv/releases/download/0.13.16/uv-x86_64-unknown-linux-musl.tar.gz
+          targets:
+            - cpu: x64
+              os: linux
+            - cpu: x64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: tarball
+            bin:
+              uv: uv
+              uvx: uvx
+            integrity: sha256-x3UH3Jc2mQwWXYXXcN1xQpFFrbyhjibgigV20JVSFRE=
+            type: binary
+            url: https://github.com/astral-sh/uv/releases/download/0.13.16/uv-aarch64-unknown-linux-musl.tar.gz
+          targets:
+            - cpu: arm64
+              os: linux
+            - cpu: arm64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: tarball
+            bin:
+              uv: uv
+              uvx: uvx
+            integrity: sha256-524F1kB0+TiG6lKdNcut6m5BZ2HJAZEszy6SFSm1HvI=
+            type: binary
+            url: https://github.com/astral-sh/uv/releases/download/0.13.16/uv-x86_64-apple-darwin.tar.gz
+          targets:
+            - cpu: x64
+              os: darwin
+        - resolution:
+            archive: tarball
+            bin:
+              uv: uv
+              uvx: uvx
+            integrity: sha256-ZwWj/fnXiZEK6wK80LWqhlxi56Ukxe+ZdZnyY9mOyUw=
+            type: binary
+            url: https://github.com/astral-sh/uv/releases/download/0.13.16/uv-aarch64-apple-darwin.tar.gz
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: zip
+            bin:
+              uv: uv.exe
+              uvx: uvx.exe
+            integrity: sha256-NAcXxPuE/gfk/+j6RMIQhiaZL3oMhgff54D/fLkVw1E=
+            type: binary
+            url: https://github.com/astral-sh/uv/releases/download/0.13.16/uv-x86_64-pc-windows-msvc.zip
+          targets:
+            - cpu: x64
+              os: win32
+            - cpu: arm64
+              os: win32
+    version: 0.13.16
     hasBin: true
 
   valibot@1.5.0:
@@ -3081,6 +3365,8 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
+  node@runtime:26.15.1: {}
+
   obug@3.0.0: {}
 
   optionator@0.9.4:
@@ -3216,6 +3502,8 @@ snapshots:
       nanoid: 3.3.20
       picocolors: 1.1.1
       source-map-js: 1.3.0
+
+  prek@aqua:j178/prek@0.6.1: {}
 
   prelude-ls@1.2.1: {}
 
@@ -3403,6 +3691,8 @@ snapshots:
   util-deprecate@1.0.2: {}
 
   uuid@14.0.3: {}
+
+  uv@aqua:astral-sh/uv@0.13.16: {}
 
   valibot@1.5.0(tsrs@7.1.0-rc.5):
     optionalDependencies:
