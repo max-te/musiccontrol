@@ -12,6 +12,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4173',
     locale: 'de-DE',
+    reducedMotion: 'reduce',
     trace: 'retain-on-failure',
   },
   projects: [
