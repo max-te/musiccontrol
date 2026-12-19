@@ -1,10 +1,8 @@
 <script lang="ts">
   import './ui/tokens.css';
-  import {
-    Library as LibraryIcon,
-    Search as SearchIcon,
-    Settings as SettingsIcon,
-  } from '@lucide/svelte';
+  import LibraryIcon from '@lucide/svelte/icons/library';
+  import SearchIcon from '@lucide/svelte/icons/search';
+  import SettingsIcon from '@lucide/svelte/icons/settings';
   import { onDestroy } from 'svelte';
   import { cubicIn, cubicOut } from 'svelte/easing';
   import { fly } from 'svelte/transition';

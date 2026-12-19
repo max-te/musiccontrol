@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Ellipsis, GripVertical } from '@lucide/svelte';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import { m } from '../lib/i18n';
   import { formatDuration } from './format';
   import IconButton from './IconButton.svelte';

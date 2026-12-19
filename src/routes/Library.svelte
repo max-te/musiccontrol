@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { Dices, Disc3, ListMusic, MicVocal } from '@lucide/svelte';
+  import Dices from '@lucide/svelte/icons/dices';
+  import Disc3 from '@lucide/svelte/icons/disc-3';
+  import ListMusic from '@lucide/svelte/icons/list-music';
+  import MicVocal from '@lucide/svelte/icons/mic-vocal';
   import { getServices } from '../app/context';
   import { m } from '../lib/i18n';
   import { HISTORY_SHELVES, type HistoryShelf } from '../lib/library/shelves';

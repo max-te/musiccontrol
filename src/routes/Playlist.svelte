@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { Ellipsis, Play, Shuffle } from '@lucide/svelte';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import Play from '@lucide/svelte/icons/play';
+  import Shuffle from '@lucide/svelte/icons/shuffle';
   import { getServices } from '../app/context';
   import { m, trackCount } from '../lib/i18n';
   import { PlaylistHelperError } from '../lib/playlists/errors';

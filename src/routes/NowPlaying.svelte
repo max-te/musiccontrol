@@ -1,21 +1,19 @@
 <script lang="ts">
-  import {
-    ChevronDown,
-    Dices,
-    ListMusic,
-    ListX,
-    Pause,
-    Play,
-    Repeat,
-    Repeat1,
-    Shuffle,
-    SkipBack,
-    SkipForward,
-    Volume,
-    Volume1,
-    Volume2,
-    VolumeX,
-  } from '@lucide/svelte';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Dices from '@lucide/svelte/icons/dices';
+  import ListMusic from '@lucide/svelte/icons/list-music';
+  import ListX from '@lucide/svelte/icons/list-x';
+  import Pause from '@lucide/svelte/icons/pause';
+  import Play from '@lucide/svelte/icons/play';
+  import Repeat from '@lucide/svelte/icons/repeat';
+  import Repeat1 from '@lucide/svelte/icons/repeat-1';
+  import Shuffle from '@lucide/svelte/icons/shuffle';
+  import SkipBack from '@lucide/svelte/icons/skip-back';
+  import SkipForward from '@lucide/svelte/icons/skip-forward';
+  import Volume from '@lucide/svelte/icons/volume';
+  import Volume1 from '@lucide/svelte/icons/volume-1';
+  import Volume2 from '@lucide/svelte/icons/volume-2';
+  import VolumeX from '@lucide/svelte/icons/volume-x';
   import { cubicOut } from 'svelte/easing';
   import { fade, scale } from 'svelte/transition';
   import { motionMs } from '../ui/motion';

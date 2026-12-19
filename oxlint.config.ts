@@ -4,6 +4,12 @@ import { defineConfig } from 'oxlint';
 // Oxlint does not forward --runExternalCode to tsrs-lint, but tsrs-lint reads this variable.
 process.env.TSRS_LINT_RUN_EXTERNAL_CODE = '1';
 
+// Vitest does not tree-shake, so the barrel adds seconds to every component test file.
+const lucideBarrel = {
+  name: '@lucide/svelte',
+  message: "Import each icon from '@lucide/svelte/icons/<name>'.",
+};
+
 export default defineConfig({
   plugins: ['oxc', 'typescript', 'unicorn'],
   jsPlugins: ['eslint-plugin-svelte'],
@@ -90,6 +96,7 @@ export default defineConfig({
     'valid-typeof': 'error',
     'no-array-constructor': 'error',
     'no-unused-expressions': 'error',
+    'no-restricted-imports': ['error', { paths: [lucideBarrel] }],
     'svelte/comment-directive': 'error',
     'svelte/infinite-reactive-loop': 'error',
     'svelte/no-at-debug-tags': 'warn',
@@ -195,6 +202,7 @@ export default defineConfig({
         'no-restricted-imports': [
           'error',
           {
+            paths: [lucideBarrel],
             patterns: [
               {
                 group: ['**/lib/kodi', '**/lib/kodi/**'],

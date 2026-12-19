@@ -1,4 +1,5 @@
-import { Disc3, Settings } from '@lucide/svelte';
+import Disc3 from '@lucide/svelte/icons/disc-3';
+import Settings from '@lucide/svelte/icons/settings';
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import TabBar from '../../src/ui/TabBar.svelte';

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Pause, Play } from '@lucide/svelte';
+  import Pause from '@lucide/svelte/icons/pause';
+  import Play from '@lucide/svelte/icons/play';
   import { cubicIn, cubicOut } from 'svelte/easing';
   import { fly, scale } from 'svelte/transition';
   import { motionMs } from './motion';

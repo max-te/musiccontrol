@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { ChevronRight, ListMusic, Plus } from '@lucide/svelte';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import ListMusic from '@lucide/svelte/icons/list-music';
+  import Plus from '@lucide/svelte/icons/plus';
   import { untrack } from 'svelte';
   import { getServices } from '../app/context';
   import { m } from '../lib/i18n';
