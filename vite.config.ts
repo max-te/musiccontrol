@@ -49,6 +49,9 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       setupFiles: ['@testing-library/svelte/vitest', './tests/setup.ts'],
+      // Files in one worker share modules and the jsdom window, so each test must clean up its own
+      // state. A fresh environment per file makes the run about three times slower.
+      isolate: false,
       // The projects inherit the options above. Vitest merges arrays, so include stays per project.
       projects: [
         {
