@@ -146,17 +146,15 @@
   let confirmingClear = $state<ClearScope | null>(null);
   const canClear = $derived(!player.playing || queueRows.length > 1);
 
-  // The action captures the scope: ActionSheet calls onclose (clearing it) before onselect.
-  const clearActions = $derived.by((): SheetAction[] => {
-    const scope = confirmingClear;
-    return [
-      {
-        label: m.queue_clear(),
-        onselect: () =>
-          act(() => (scope === 'all' ? queueService.clear() : queueService.clearUpcoming())),
+  const clearActions = $derived<SheetAction[]>([
+    {
+      label: m.queue_clear(),
+      onselect: () => {
+        const all = confirmingClear === 'all';
+        act(() => (all ? queueService.clear() : queueService.clearUpcoming()));
       },
-    ];
-  });
+    },
+  ]);
 
   function moveInQueue(from: number, to: number) {
     const trackId = queue.items[from]?.trackId ?? null;

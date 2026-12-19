@@ -40,7 +40,6 @@
     if (created) toasts.show(m.toast_playlist_added({ name }), 'info');
   }
 
-  // Each action captures its tracks: ActionSheet calls onclose (clearing target) before onselect.
   const actions = $derived.by((): SheetAction[] => {
     const tracks = target?.tracks ?? [];
     const { recent, rest } = splitRecent(playlists.items ?? [], recentPlaylists.names);

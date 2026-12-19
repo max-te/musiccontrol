@@ -193,20 +193,18 @@
     else router.replace({ name: 'playlists' });
   }
 
-  // Each action captures its values: ActionSheet calls onclose (clearing menuFor) before onselect.
   const headerActions = $derived.by((): SheetAction[] => {
-    const list = tracks;
-    const noTracks = !canControl || list.length === 0;
+    const noTracks = !canControl || tracks.length === 0;
     return [
       {
         label: m.queue_play_next(),
         disabled: noTracks,
-        onselect: () => void enqueueTracks(queueService, 'next', list),
+        onselect: () => void enqueueTracks(queueService, 'next', tracks),
       },
       {
         label: m.queue_add(),
         disabled: noTracks,
-        onselect: () => void enqueueTracks(queueService, 'end', list),
+        onselect: () => void enqueueTracks(queueService, 'end', tracks),
       },
       { label: m.playlist_rename(), disabled: !canControl, onselect: () => (renaming = true) },
       {

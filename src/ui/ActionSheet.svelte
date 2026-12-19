@@ -18,9 +18,13 @@
     else if (!open && dialog.open) dialog.close();
   });
 
+  /** Runs the chosen action's `onselect` before `onclose`, so it can still read the menu target. */
   function choose(action: SheetAction) {
-    onclose();
-    action.onselect();
+    try {
+      action.onselect();
+    } finally {
+      onclose();
+    }
   }
 
   function onkeydown(event: KeyboardEvent) {

@@ -30,12 +30,43 @@ describe('ActionSheet', () => {
     expect(container.querySelector('dialog')).toHaveAttribute('data-no-sheet-drag');
   });
 
-  it('closes first, then runs the chosen action', async () => {
+  it('runs the chosen action, then closes', async () => {
     const { onclose, onselect } = setup();
     await fireEvent.click(screen.getByRole('button', { name: 'Als Nächstes spielen' }));
     expect(onclose).toHaveBeenCalledOnce();
     expect(onselect).toHaveBeenCalledOnce();
-    expect(onclose.mock.invocationCallOrder[0]).toBeLessThan(onselect.mock.invocationCallOrder[0]!);
+    expect(onselect.mock.invocationCallOrder[0]).toBeLessThan(onclose.mock.invocationCallOrder[0]!);
+  });
+
+  it('still closes when the chosen action throws', async () => {
+    const onclose = vi.fn();
+    const failure = new Error('boom');
+    render(ActionSheet, {
+      open: true,
+      title: 'Fernando',
+      actions: [
+        {
+          label: 'Kaputt',
+          onselect: () => {
+            throw failure;
+          },
+        },
+      ],
+      onclose,
+    });
+    const errors: unknown[] = [];
+    const onerror = (event: ErrorEvent) => {
+      event.preventDefault();
+      errors.push(event.error);
+    };
+    window.addEventListener('error', onerror);
+    try {
+      await fireEvent.click(screen.getByRole('button', { name: 'Kaputt' }));
+    } finally {
+      window.removeEventListener('error', onerror);
+    }
+    expect(errors).toEqual([failure]);
+    expect(onclose).toHaveBeenCalledOnce();
   });
 
   it('cancels via the cancel button', async () => {

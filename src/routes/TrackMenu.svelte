@@ -21,9 +21,7 @@
   );
   let picking = $state<TrackMenuTarget | null>(null);
 
-  // Each action captures its tracks: ActionSheet calls onclose (clearing target) before onselect.
   const actions = $derived.by((): SheetAction[] => {
-    const picked = target;
     const tracks = target?.tracks ?? [];
     return [
       {
@@ -39,7 +37,7 @@
       {
         label: m.playlist_add(),
         disabled: !playlistsAvailable,
-        onselect: () => (picking = picked),
+        onselect: () => (picking = target),
       },
     ];
   });

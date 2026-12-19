@@ -46,7 +46,7 @@
     if (menuFor !== null && menuPosition < 1) menuFor = null;
   });
 
-  /** Runs a menu action against the row's position at selection time (the sheet closes first). */
+  /** Runs a menu action against the row's position at selection time. */
   function withRow(key: string, action: (position: number) => void) {
     const position = positionOf(key);
     if (position >= 1) action(position);
