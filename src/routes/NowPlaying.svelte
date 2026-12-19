@@ -29,6 +29,7 @@
   import ArtworkBackdrop from '../ui/ArtworkBackdrop.svelte';
   import Cover from '../ui/Cover.svelte';
   import { formatDuration } from '../ui/format';
+  import { HeldValue } from '../ui/held-value.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import QueueList from '../ui/QueueList.svelte';
   import type { QueueRow } from '../ui/queue-list';
@@ -43,45 +44,24 @@
 
   let now = $state(Date.now());
   let preview = $state<number | null>(null);
-  // After a seek, keep showing the committed value until Kodi's OnSeek updates the clock (or 1.5 s).
-  let committed = $state.raw<{ value: number; clock: unknown } | null>(null);
-  let committedTimer: ReturnType<typeof setTimeout> | undefined;
+  // Show a committed slider value until Kodi reports the change.
+  const seekHold = new HeldValue<number>(() => player.clock);
+  const volumeHold = new HeldValue<number>(() => player.volume);
 
   function commitSeek(value: number) {
-    clearTimeout(committedTimer);
-    committed = { value, clock: player.clock };
-    committedTimer = setTimeout(() => (committed = null), 1500);
+    seekHold.hold(value);
     act(() => playback.seek(value));
   }
 
-  $effect(() => {
-    if (committed && player.clock !== committed.clock) {
-      clearTimeout(committedTimer);
-      committed = null;
-    }
-  });
-
-  $effect(() => () => clearTimeout(committedTimer));
-
-  // Same hold for the volume slider, until Kodi reports a new volume (or 1.5 s).
-  let committedVolume = $state.raw<{ level: number; previous: number } | null>(null);
-  let committedVolumeTimer: ReturnType<typeof setTimeout> | undefined;
-
   function commitVolume(level: number) {
-    clearTimeout(committedVolumeTimer);
-    committedVolume = { level, previous: player.volume };
-    committedVolumeTimer = setTimeout(() => (committedVolume = null), 1500);
+    volumeHold.hold(level);
     act(() => playback.setVolume(level));
   }
 
-  $effect(() => {
-    if (committedVolume && player.volume !== committedVolume.previous) {
-      clearTimeout(committedVolumeTimer);
-      committedVolume = null;
-    }
+  $effect(() => () => {
+    seekHold.release();
+    volumeHold.release();
   });
-
-  $effect(() => () => clearTimeout(committedVolumeTimer));
 
   $effect(() => {
     if (!open) return;
@@ -95,7 +75,7 @@
     player.item ? (artwork(player.item.artwork) ?? (player.item.album || player.item.title)) : '',
   );
   const duration = $derived(player.clock.duration);
-  const position = $derived(preview ?? committed?.value ?? positionAt(player.clock, now));
+  const position = $derived(preview ?? seekHold.value ?? positionAt(player.clock, now));
   const disabled = $derived(connection.status !== 'connected' || player.item === null);
   const repeatLabel = $derived(
     player.repeat === 'all'
@@ -108,7 +88,7 @@
   $effect(() => {
     if (!open || disabled) {
       preview = null;
-      committed = null;
+      seekHold.release();
     }
   });
 
@@ -358,7 +338,7 @@
         </IconButton>
         {#if volumeControl.style === 'slider'}
           <Slider
-            value={committedVolume?.level ?? player.volume}
+            value={volumeHold.value ?? player.volume}
             max={100}
             label={m.player_volume()}
             disabled={connection.status !== 'connected'}
