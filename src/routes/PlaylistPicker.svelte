@@ -3,6 +3,7 @@
   import { getServices } from '../app/context';
   import { m } from '../lib/i18n';
   import type { Track } from '../lib/library/types';
+  import { canEditPlaylists } from '../lib/playlists/availability';
   import { splitRecent } from '../lib/playlists/recent-playlists.svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
   import type { SheetAction } from '../ui/action-sheet';
@@ -14,7 +15,7 @@
   let { target, onclose }: { target: TrackMenuTarget | null; onclose: () => void } = $props();
 
   const { playlistService, playlists, recentPlaylists, connection } = getServices();
-  const disabled = $derived(connection.status !== 'connected' || connection.mode !== 'websocket');
+  const disabled = $derived(!canEditPlaylists(connection));
   // Kept apart from target, which is cleared before the name dialog is answered.
   let creatingFor = $state<readonly Track[] | null>(null);
 

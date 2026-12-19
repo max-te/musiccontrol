@@ -7,6 +7,7 @@
 <script lang="ts">
   import { getServices } from '../app/context';
   import { m } from '../lib/i18n';
+  import { canEditPlaylists } from '../lib/playlists/availability';
   import ActionSheet from '../ui/ActionSheet.svelte';
   import type { SheetAction } from '../ui/action-sheet';
   import { enqueueTracks } from './enqueue';
@@ -16,9 +17,7 @@
 
   const { queueService, connection } = getServices();
   const disabled = $derived(connection.status !== 'connected');
-  const playlistsAvailable = $derived(
-    connection.status === 'connected' && connection.mode === 'websocket',
-  );
+  const playlistsAvailable = $derived(canEditPlaylists(connection));
   let picking = $state<TrackMenuTarget | null>(null);
 
   const actions = $derived.by((): SheetAction[] => {

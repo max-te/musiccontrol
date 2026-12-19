@@ -5,6 +5,7 @@
   import { untrack } from 'svelte';
   import { getServices } from '../app/context';
   import { m } from '../lib/i18n';
+  import { playlistsUnsupported } from '../lib/playlists/availability';
   import { hrefFor } from '../lib/router/router.svelte';
   import LibrarySectionTitle from './LibrarySectionTitle.svelte';
   import { runPlaylistCommand } from './playlist-command';
@@ -12,7 +13,7 @@
 
   const { playlists, playlistService, connection } = getServices();
 
-  const live = $derived(connection.mode !== 'http');
+  const live = $derived(!playlistsUnsupported(connection));
   let creating = $state(false);
 
   $effect(() => {

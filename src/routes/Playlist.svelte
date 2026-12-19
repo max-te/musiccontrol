@@ -5,6 +5,7 @@
   import Shuffle from '@lucide/svelte/icons/shuffle';
   import { getServices } from '../app/context';
   import { m, trackCount } from '../lib/i18n';
+  import { playlistsUnsupported } from '../lib/playlists/availability';
   import { PlaylistHelperError } from '../lib/playlists/errors';
   import { detailOf, withKnown } from '../lib/playlists/mappers';
   import type { PlaylistDetail, PlaylistEntry } from '../lib/playlists/types';
@@ -30,7 +31,7 @@
   const { playlistService, playback, queueService, player, connection, router } = getServices();
 
   const detail = new DetailResource(readSettled);
-  const live = $derived(connection.mode !== 'http');
+  const live = $derived(!playlistsUnsupported(connection));
   // Assigned on a move or removal, so the list changes before the save completes.
   let entries = $derived(detail.value?.entries ?? []);
   const complete = $derived(entries.every((entry) => entry.kind !== 'pending'));
