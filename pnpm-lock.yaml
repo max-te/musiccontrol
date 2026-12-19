@@ -235,7 +235,7 @@ importers:
         specifier: ^31.3.0
         version: 31.3.0
       node:
-        specifier: runtime:26.15.1
+        specifier: runtime:^26.15.0
         version: runtime:26.15.1
       oxfmt:
         specifier: 0.83.0
