@@ -1,5 +1,9 @@
 import { defineConfig } from 'oxlint';
 
+// The type-aware lint needs this variable to run the Svelte content mapper from tsconfig.json.
+// Oxlint does not forward --runExternalCode to tsrs-lint, but tsrs-lint reads this variable.
+process.env.TSRS_LINT_RUN_EXTERNAL_CODE = '1';
+
 export default defineConfig({
   plugins: ['oxc', 'typescript', 'unicorn'],
   jsPlugins: ['eslint-plugin-svelte'],

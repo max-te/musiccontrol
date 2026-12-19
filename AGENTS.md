@@ -12,9 +12,16 @@ as a Kodi webinterface addon. The README describes the development setup. The de
 - `pnpm-workspace.yaml` enforces a supply-chain policy. pnpm refuses package versions younger than
   three days and blocks dependency build scripts unless they are allowed. Do not weaken these
   settings to make an install pass.
-- `package.json` pins Vite, Vitest, Oxlint, Oxfmt and `oxlint-tsgolint` to exact versions.
+- `package.json` pins Vite, Vitest, Oxlint, Oxfmt and `tsrs` to exact versions.
   `oxlint.config.ts` and `oxfmt.config.ts` configure the linter and the formatter. Oxlint runs
-  type-aware rules and type checking through `oxlint-tsgolint`.
+  type-aware rules and type checking through `tsrs-lint`, which `tsrs` provides.
+- There is no `typescript` package. `package.json` installs `tsrs`, the Rust port of TypeScript 7.1,
+  under the alias `typescript` (`npm:tsrs@…`), so `svelte-check`, `oxlint` and the check script
+  share one compiler. The compiler command is `tsrs`. There is no `tsc`.
+- `tsconfig.json` registers the content mapper `@sveltejs/ts-content-mapper`, which turns
+  `.svelte` files into TypeScript. `svelte-check` and the type-aware lint use it. `tsrs-lint` needs
+  `TSRS_LINT_RUN_EXTERNAL_CODE`, which `oxlint.config.ts` sets. To run `tsrs` on `tsconfig.json`
+  directly, pass `--runExternalCode`.
 - Python is used only for helper tests and tools. Run it through `uv run`, as the mise tasks do.
 
 ## Commands
@@ -24,7 +31,7 @@ mise tasks are the entry points. Several of them do more than the tool of the sa
 | Purpose                      | Command                   | Notes                                                                                             |
 | ---------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
 | Format, lint, TypeScript     | `mise run lint`           | Oxfmt, Oxlint and type-aware lint. `mise run fix` applies fixes.                                  |
-| Svelte type check            | `mise run check`          | Runs `svelte-check` and `tsc -p tsconfig.node.json`. `mise run lint` does not type-check Svelte.  |
+| Svelte type check            | `mise run check`          | Runs `svelte-check` and `tsrs -p tsconfig.node.json`. `mise run lint` does not type-check Svelte. |
 | Tests                        | `mise run test`           | Runs Vitest and the pytest suite in `tests/addon`. `pnpm test` runs only Vitest.                  |
 | Build                        | `mise run build`          | Runs `vite build` and then writes `dist/addon.xml`. `vite build` alone omits `addon.xml`.         |
 | Dev server                   | `mise run dev`            | Proxies JSON-RPC to Kodi at `KODI_URL`. Start Kodi first (see below).                             |

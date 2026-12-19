@@ -14,6 +14,7 @@
     "resolveJsonModule": true,
     "types": ["vite/client", "node"]
   },
+  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
   "include": [
     "src/**/*",
     "tests/setup.ts",
@@ -21,7 +22,8 @@
     "tests/unit/**/*",
     "tests/component/**/*",
     "tests/integration/**/*",
-    "scripts/**/*.d.mts"
+    "scripts/**/*.d.mts",
+    "oxlint.config.ts"
   ],
   "exclude": ["src/paraglide"]
 }
