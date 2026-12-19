@@ -246,17 +246,6 @@ describe('PlaylistService with a library mirror', () => {
     expect(await service.get('P')).toEqual(toDetail('P', [songEntry(1)]));
     expect(commands(rpc)).toEqual(['read']);
   });
-
-  it('add reads only the paths', async () => {
-    const { rpc, helper, service } = setup({ mirror: [track(1)] });
-    helper.playlists.set('P', [songEntry(1), { file: '/x/weg.mp3', song: null }]);
-    expect(await service.add('P', [track(1), track(2)])).toBe(1);
-    expect(helperCalls(rpc)).toEqual([
-      ['paths', 'r1', 'P'],
-      ['look_up', 'r2', '/x/weg.mp3'],
-      ['save', 'r3', 'P', 'song:1', 'file:/x/weg.mp3', 'song:2'],
-    ]);
-  });
 });
 
 describe('PlaylistService arguments', () => {
@@ -264,10 +253,7 @@ describe('PlaylistService arguments', () => {
     const { rpc, helper, service } = setup();
     helper.playlists.set('Rock, Pop 100%', [{ file: '/x/A, B.mp3', song: null }]);
     expect(await service.add('Rock, Pop 100%', [track(2)])).toBe(1);
-    expect(helperCalls(rpc)).toEqual([
-      ['read', 'r1', 'Rock%2C%20Pop%20100%25'],
-      ['save', 'r2', 'Rock%2C%20Pop%20100%25', 'file:/x/A%2C%20B.mp3', 'song:2'],
-    ]);
+    expect(helperCalls(rpc)).toEqual([['append', 'r1', 'Rock%2C%20Pop%20100%25', 'song:2']]);
     expect(helper.playlists.get('Rock, Pop 100%')).toEqual([
       { file: '/x/A, B.mp3', song: null },
       songEntry(2),
@@ -276,22 +262,19 @@ describe('PlaylistService arguments', () => {
 });
 
 describe('PlaylistService.add', () => {
-  it('add appends new songs and skips present ones', async () => {
+  it('sends one append with the given songs and resolves with the count', async () => {
     const { rpc, helper, recent, service } = setup();
     helper.playlists.set('P', [songEntry(1)]);
-    expect(await service.add('P', [track(1), track(2), track(2)])).toBe(1);
-    expect(helperCalls(rpc)).toEqual([
-      ['read', 'r1', 'P'],
-      ['save', 'r2', 'P', 'song:1', 'song:2'],
-    ]);
+    expect(await service.add('P', [track(1), track(2), track(3)])).toBe(2);
+    expect(helperCalls(rpc)).toEqual([['append', 'r1', 'P', 'song:1', 'song:2', 'song:3']]);
+    expect(songIds(helper.playlists.get('P'))).toEqual([1, 2, 3]);
     expect(recent.names).toEqual(['P']);
   });
 
-  it('add with nothing new sends no save and touches nothing', async () => {
-    const { rpc, helper, recent, service } = setup();
+  it('with nothing new resolves with 0 and touches nothing', async () => {
+    const { helper, recent, service } = setup();
     helper.playlists.set('P', [songEntry(1)]);
     expect(await service.add('P', [track(1)])).toBe(0);
-    expect(commands(rpc)).toEqual(['read']);
     expect(recent.names).toEqual([]);
   });
 
@@ -302,19 +285,28 @@ describe('PlaylistService.add', () => {
     expect(songIds(helper.playlists.get('P'))).toEqual([1, 2, 3]);
   });
 
-  it('add to a missing playlist', async () => {
-    const { rpc, service } = setup();
+  it('to a missing playlist rejects with not_found', async () => {
+    const { rpc, recent, service } = setup();
     const error = await service.add('P', [track(1)]).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(PlaylistHelperError);
     expect((error as PlaylistHelperError).code).toBe('not_found');
-    expect(commands(rpc)).toEqual(['read']);
+    expect(commands(rpc)).toEqual(['append']);
+    expect(recent.names).toEqual([]);
   });
 
-  it('keeps entries that are not in the library', async () => {
+  it('to a playlist of 5,000 entries sends only the new songs', async () => {
     const { rpc, helper, service } = setup();
-    helper.playlists.set('P', [songEntry(1), { file: '/x/weg.mp3', song: null }]);
-    await service.add('P', [track(2)]);
-    expect(helperCalls(rpc)[1]).toEqual(['save', 'r2', 'P', 'song:1', 'file:/x/weg.mp3', 'song:2']);
+    helper.playlists.set(
+      'P',
+      Array.from({ length: 5_000 }, (_, i) => ({
+        file: `/x/${'ü'.repeat(30)}/${i}.mp3`,
+        song: null,
+      })),
+    );
+    const tracks = Array.from({ length: 50 }, (_, i) => track(i + 1));
+    expect(await service.add('P', tracks)).toBe(50);
+    expect(commands(rpc)).toEqual(['append']);
+    expect(helper.playlists.get('P')).toHaveLength(5_050);
   });
 });
 
@@ -373,7 +365,7 @@ describe('PlaylistService edits', () => {
   it('failed edits leave recent alone', async () => {
     const { helper, recent, service } = setup();
     helper.playlists.set('P', [songEntry(1)]);
-    helper.failure = { command: 'save', error: 'failed' };
+    helper.failure = { command: 'append', error: 'failed' };
     const error = await service.add('P', [track(2)]).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(PlaylistHelperError);
     expect((error as PlaylistHelperError).code).toBe('failed');
@@ -452,7 +444,7 @@ describe('PlaylistService replies', () => {
     helper.playlists.set('P', [songEntry(1)]);
     const tracks = Array.from({ length: 10_000 }, (_, i) => track(i + 2));
     await expect(service.add('P', tracks)).rejects.toBeInstanceOf(PlaylistTooLargeError);
-    expect(commands(rpc)).toEqual(['read']);
+    expect(commands(rpc)).toEqual([]);
   });
 
   it('stop unsubscribes', async () => {

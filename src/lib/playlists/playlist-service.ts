@@ -124,13 +124,9 @@ export class PlaylistService {
   /** Appends the songs not yet in the playlist; resolves with how many it added. */
   add(name: string, tracks: readonly Track[]): Promise<number> {
     return this.#edits.run(async () => {
-      const current = await this.#readArgs(name);
-      const present = new Set(current);
-      const added = [...new Set(songArgs(tracks))].filter((arg) => !present.has(arg));
-      if (added.length === 0) return 0;
-      await this.#call('save', [name, ...current, ...added]);
-      this.#recent.touch(name);
-      return added.length;
+      const { added = 0 } = await this.#call('append', [name, ...songArgs(tracks)]);
+      if (added > 0) this.#recent.touch(name);
+      return added;
     });
   }
 
@@ -162,14 +158,6 @@ export class PlaylistService {
       await this.#call('delete', [name]);
       this.#recent.forget(name);
     });
-  }
-
-  /** The playlist's entries as `save` arguments, in file order. */
-  async #readArgs(name: string): Promise<string[]> {
-    const { entries } = await this.get(name);
-    return entries.map((entry) =>
-      entry.kind === 'track' ? songArg(entry.track) : `file:${entry.file}`,
-    );
   }
 
   /**
@@ -222,10 +210,6 @@ export class PlaylistService {
 
 function songArgs(tracks: readonly Track[]): string[] {
   return songIdsOf(tracks).map((songid) => `song:${songid}`);
-}
-
-function songArg(track: Track): string {
-  return `song:${songIdsOf([track])[0]}`;
 }
 
 /** Splits files into `look_up` calls whose requests stay within MAX_REQUEST_BYTES. */
