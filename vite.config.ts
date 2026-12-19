@@ -34,6 +34,10 @@ export default defineConfig(({ mode }) => {
         outdir: './src/paraglide',
         strategy: ['localStorage', 'preferredLanguage', 'baseLocale'],
         localStorageKey: 'mc.locale',
+        // Pin layout and dev flag so build, dev, and vitest share one Paraglide cache.
+        outputStructure: 'locale-modules',
+        emitTsDeclarations: true,
+        isDevelopment: 'import.meta.env.DEV',
       }),
       svelte(),
       // The plugin adds its cleanup file only to the root config, which the projects do not
