@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Play from '@lucide/svelte/icons/play';
   import Shuffle from '@lucide/svelte/icons/shuffle';
@@ -13,33 +12,27 @@
   import { ALBUM_COVER_ID } from '../ui/cover-transition';
   import { formatDuration } from '../ui/format';
   import IconButton from '../ui/IconButton.svelte';
+  import ResourceState from '../ui/ResourceState.svelte';
   import TrackRow from '../ui/TrackRow.svelte';
   import { withErrorToast } from '../ui/toasts.svelte';
   import { groupByDisc, randomStartIndex, trackArtistLabel } from './album-view';
   import BackButton from './BackButton.svelte';
-  import { DetailResource } from './detail-resource.svelte';
   import TrackMenu, { type TrackMenuTarget } from './TrackMenu.svelte';
 
   let { id }: { id: AlbumId } = $props();
 
-  const { library, playback, player, artwork, connection, router } = getServices();
+  const { playback, player, artwork, connection, router, album: openAlbum } = getServices();
 
-  const detail = new DetailResource(() => library.getAlbum(id));
-  const album = $derived(detail.value);
+  // The page is keyed by id, so one resource serves one id.
+  // svelte-ignore state_referenced_locally
+  const detail = openAlbum(id);
   const canControl = $derived(connection.status === 'connected');
   let menu = $state<TrackMenuTarget | null>(null);
 
-  $effect(() => {
-    // A reconnect gives a failed load another chance.
-    if (connection.status === 'connected') untrack(() => detail.clearError());
-  });
-
-  $effect(() => {
-    if (connection.status === 'connected' && detail.needsLoad) void detail.load();
-  });
+  $effect(() => detail.watch());
 
   function play(index: number, shuffled = false) {
-    const tracks = album?.tracks;
+    const tracks = detail.value?.tracks;
     if (!tracks) return;
     void withErrorToast(
       () => playback.playTracks(tracks, index, { shuffled }),
@@ -52,83 +45,76 @@
   <BackButton fallback={{ name: 'albums' }} />
 </div>
 
-{#if detail.error}
-  <div class="message">
-    <p>{m.album_load_error()}</p>
-    <button type="button" class="button primary" onclick={() => void detail.load()}>
-      {m.retry()}
-    </button>
-  </div>
-{:else if detail.loading && !album}
-  <p class="loading">{m.loading()}</p>
-{:else if album}
-  <header>
-    <ArtworkBackdrop src={artwork(album.artwork)} hue={placeholderFor(album.title).hue} />
-    <Cover
-      id={ALBUM_COVER_ID}
-      src={artwork(album.artwork)}
-      placeholder={placeholderFor(album.title)}
-      alt=""
-      size="hero"
-    />
-    <h1>{album.title}</h1>
-    <ArtistLink
-      class="artist"
-      label={album.displayArtist}
-      artists={album.albumArtists}
-      onselect={(artist) => router.navigate({ name: 'artist', id: artist.id })}
-    />
-    <p class="meta">
-      {[album.year, trackCount(album.tracks.length), formatDuration(album.totalDuration)]
-        .filter(Boolean)
-        .join(' · ')}
-    </p>
-    <div class="actions">
-      <button type="button" class="button primary" disabled={!canControl} onclick={() => play(0)}>
-        <Play size={20} aria-hidden="true" />
-        {m.album_play()}
-      </button>
-      <button
-        type="button"
-        class="button"
-        disabled={!canControl}
-        onclick={() => play(randomStartIndex(album?.tracks.length ?? 0), true)}
-      >
-        <Shuffle size={20} aria-hidden="true" />
-        {m.album_shuffle()}
-      </button>
-      <IconButton
-        label={m.more_actions()}
-        disabled={!canControl}
-        onclick={() => album && (menu = { title: album.title, tracks: album.tracks })}
-      >
-        <Ellipsis />
-      </IconButton>
-    </div>
-  </header>
+<ResourceState resource={detail} errorMessage={m.album_load_error()}>
+  {#snippet children(album)}
+    <header>
+      <ArtworkBackdrop src={artwork(album.artwork)} hue={placeholderFor(album.title).hue} />
+      <Cover
+        id={ALBUM_COVER_ID}
+        src={artwork(album.artwork)}
+        placeholder={placeholderFor(album.title)}
+        alt=""
+        size="hero"
+      />
+      <h1>{album.title}</h1>
+      <ArtistLink
+        class="artist"
+        label={album.displayArtist}
+        artists={album.albumArtists}
+        onselect={(artist) => router.navigate({ name: 'artist', id: artist.id })}
+      />
+      <p class="meta">
+        {[album.year, trackCount(album.tracks.length), formatDuration(album.totalDuration)]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      <div class="actions">
+        <button type="button" class="button primary" disabled={!canControl} onclick={() => play(0)}>
+          <Play size={20} aria-hidden="true" />
+          {m.album_play()}
+        </button>
+        <button
+          type="button"
+          class="button"
+          disabled={!canControl}
+          onclick={() => play(randomStartIndex(album.tracks.length), true)}
+        >
+          <Shuffle size={20} aria-hidden="true" />
+          {m.album_shuffle()}
+        </button>
+        <IconButton
+          label={m.more_actions()}
+          disabled={!canControl}
+          onclick={() => (menu = { title: album.title, tracks: album.tracks })}
+        >
+          <Ellipsis />
+        </IconButton>
+      </div>
+    </header>
 
-  {#each groupByDisc(album.tracks) as group (group.disc)}
-    {#if album.discCount > 1}
-      <h2 class="disc">{m.album_disc({ number: group.disc })}</h2>
-    {/if}
-    <ol class="tracks">
-      {#each group.tracks as track (track.id)}
-        <li>
-          <TrackRow
-            number={track.trackNumber}
-            title={track.title}
-            artist={trackArtistLabel(track, album)}
-            duration={track.duration}
-            playing={player.item?.trackId === track.id}
-            disabled={!canControl}
-            onplay={() => play(album?.tracks.indexOf(track) ?? 0)}
-            onmore={() => (menu = { title: track.title, tracks: [track] })}
-          />
-        </li>
-      {/each}
-    </ol>
-  {/each}
-{/if}
+    {#each groupByDisc(album.tracks) as group (group.disc)}
+      {#if album.discCount > 1}
+        <h2 class="disc">{m.album_disc({ number: group.disc })}</h2>
+      {/if}
+      <ol class="tracks">
+        {#each group.tracks as track (track.id)}
+          <li>
+            <TrackRow
+              number={track.trackNumber}
+              title={track.title}
+              artist={trackArtistLabel(track, album)}
+              duration={track.duration}
+              playing={player.item?.trackId === track.id}
+              disabled={!canControl}
+              onplay={() => play(album.tracks.indexOf(track))}
+              onmore={() => (menu = { title: track.title, tracks: [track] })}
+            />
+          </li>
+        {/each}
+      </ol>
+    {/each}
+  {/snippet}
+</ResourceState>
 
 <TrackMenu target={menu} onclose={() => (menu = null)} />
 
@@ -196,18 +182,6 @@
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-  .loading {
-    margin-top: 20vh;
-    color: var(--color-text-muted);
-    text-align: center;
-  }
-  .message {
-    display: grid;
-    gap: var(--space-3);
-    justify-items: center;
-    margin-top: 20vh;
-    color: var(--color-text-muted);
   }
   @media (min-width: 900px) {
     header {

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Play from '@lucide/svelte/icons/play';
   import Shuffle from '@lucide/svelte/icons/shuffle';
@@ -15,31 +14,27 @@
   import Cover from '../ui/Cover.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import MediaRow from '../ui/MediaRow.svelte';
+  import ResourceState from '../ui/ResourceState.svelte';
   import { withErrorToast } from '../ui/toasts.svelte';
   import AlbumGrid from './AlbumGrid.svelte';
   import { randomStartIndex } from './album-view';
   import { sortAlbums } from './albums-grid';
   import BackButton from './BackButton.svelte';
-  import { DetailResource } from './detail-resource.svelte';
   import TrackMenu, { type TrackMenuTarget } from './TrackMenu.svelte';
 
   let { id }: { id: ArtistId } = $props();
 
-  const { library, playback, player, artwork, connection } = getServices();
+  const { library, playback, player, artwork, connection, artist: openArtist } = getServices();
 
-  const detail = new DetailResource(() => library.getArtist(id));
+  // The page is keyed by id, so one resource serves one id.
+  // svelte-ignore state_referenced_locally
+  const detail = openArtist(id);
   const ownAlbums = $derived(detail.value ? sortAlbums(detail.value.albums, 'artist') : []);
   const others = $derived(detail.value ? appearsOn(detail.value) : []);
   const canControl = $derived(connection.status === 'connected');
   let menu = $state<TrackMenuTarget | null>(null);
 
-  $effect(() => {
-    if (connection.status === 'connected') untrack(() => detail.clearError());
-  });
-
-  $effect(() => {
-    if (connection.status === 'connected' && detail.needsLoad) void detail.load();
-  });
+  $effect(() => detail.watch());
 
   function playAll(shuffled: boolean) {
     const tracks = detail.value?.tracks;
@@ -60,91 +55,90 @@
   <BackButton fallback={{ name: 'artists' }} />
 </div>
 
-{#if detail.error instanceof ArtistNotFoundError}
+{#if !detail.value && detail.error instanceof ArtistNotFoundError}
   <div class="message">
     <p>{m.artist_not_found()}</p>
     <a class="button" href={hrefFor({ name: 'artists' })}>{m.artist_back_to_list()}</a>
   </div>
-{:else if detail.error}
-  <div class="message">
-    <p>{m.artist_load_error()}</p>
-    <button type="button" class="button primary" onclick={() => void detail.load()}>
-      {m.retry()}
-    </button>
-  </div>
-{:else if detail.loading && !detail.value}
-  <p class="message">{m.loading()}</p>
-{:else if detail.value}
-  {@const artist = detail.value.artist}
-  <header>
-    <div class="portrait">
-      <Cover
-        src={artwork(artist.artwork)}
-        placeholder={placeholderFor(artist.name)}
-        alt=""
-        size="hero"
-      />
-    </div>
-    <h1>{artist.name}</h1>
-    {#if detail.value.tracks.length > 0}
-      <div class="actions">
-        <button
-          type="button"
-          class="button primary"
-          disabled={!canControl}
-          onclick={() => playAll(false)}
-        >
-          <Play size={20} aria-hidden="true" />
-          {m.album_play()}
-        </button>
-        <button type="button" class="button" disabled={!canControl} onclick={() => playAll(true)}>
-          <Shuffle size={20} aria-hidden="true" />
-          {m.album_shuffle()}
-        </button>
-        <IconButton
-          label={m.more_actions()}
-          disabled={!canControl}
-          onclick={() =>
-            detail.value && (menu = { title: artist.name, tracks: detail.value.tracks })}
-        >
-          <Ellipsis />
-        </IconButton>
-      </div>
-    {/if}
-  </header>
-
-  {#if ownAlbums.length > 0}
-    <section>
-      <h2>{m.artist_albums()}</h2>
-      <AlbumGrid albums={ownAlbums} />
-    </section>
-  {/if}
-
-  {#if others.length > 0}
-    <section>
-      <h2>{m.artist_appears_on()}</h2>
-      <ul class="rows">
-        {#each others as track (track.id)}
-          <li>
-            <MediaRow
-              title={track.title}
-              subtitle={track.albumTitle}
-              coverSrc={artwork(track.artwork)}
-              placeholder={placeholderFor(track.albumTitle || track.title)}
-              playing={player.item?.trackId === track.id}
+{:else}
+  <ResourceState resource={detail} errorMessage={m.artist_load_error()}>
+    {#snippet children(data)}
+      {@const artist = data.artist}
+      <header>
+        <div class="portrait">
+          <Cover
+            src={artwork(artist.artwork)}
+            placeholder={placeholderFor(artist.name)}
+            alt=""
+            size="hero"
+          />
+        </div>
+        <h1>{artist.name}</h1>
+        {#if data.tracks.length > 0}
+          <div class="actions">
+            <button
+              type="button"
+              class="button primary"
               disabled={!canControl}
-              onclick={() => playTrack(track)}
-              onmore={() => (menu = { title: track.title, tracks: [track] })}
-            />
-          </li>
-        {/each}
-      </ul>
-    </section>
-  {/if}
+              onclick={() => playAll(false)}
+            >
+              <Play size={20} aria-hidden="true" />
+              {m.album_play()}
+            </button>
+            <button
+              type="button"
+              class="button"
+              disabled={!canControl}
+              onclick={() => playAll(true)}
+            >
+              <Shuffle size={20} aria-hidden="true" />
+              {m.album_shuffle()}
+            </button>
+            <IconButton
+              label={m.more_actions()}
+              disabled={!canControl}
+              onclick={() => (menu = { title: artist.name, tracks: data.tracks })}
+            >
+              <Ellipsis />
+            </IconButton>
+          </div>
+        {/if}
+      </header>
 
-  {#if ownAlbums.length === 0 && others.length === 0}
-    <p class="message">{m.artist_no_songs()}</p>
-  {/if}
+      {#if ownAlbums.length > 0}
+        <section>
+          <h2>{m.artist_albums()}</h2>
+          <AlbumGrid albums={ownAlbums} />
+        </section>
+      {/if}
+
+      {#if others.length > 0}
+        <section>
+          <h2>{m.artist_appears_on()}</h2>
+          <ul class="rows">
+            {#each others as track (track.id)}
+              <li>
+                <MediaRow
+                  title={track.title}
+                  subtitle={track.albumTitle}
+                  coverSrc={artwork(track.artwork)}
+                  placeholder={placeholderFor(track.albumTitle || track.title)}
+                  playing={player.item?.trackId === track.id}
+                  disabled={!canControl}
+                  onclick={() => playTrack(track)}
+                  onmore={() => (menu = { title: track.title, tracks: [track] })}
+                />
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
+
+      {#if ownAlbums.length === 0 && others.length === 0}
+        <p class="message">{m.artist_no_songs()}</p>
+      {/if}
+    {/snippet}
+  </ResourceState>
 {/if}
 
 <TrackMenu target={menu} onclose={() => (menu = null)} />

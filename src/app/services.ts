@@ -1,3 +1,4 @@
+import type { AlbumId, ArtistId, GenreId } from '../lib/library/ids';
 import { artworkUrl, type ArtworkRef } from '../lib/artwork/artwork';
 import { Connection } from '../lib/connection/connection.svelte';
 import {
@@ -28,7 +29,13 @@ import {
   type HistoryShelf,
   type Shelf,
 } from '../lib/library/shelves';
-import type { AlbumSummary, ArtistSummary, GenreSummary } from '../lib/library/types';
+import type {
+  AlbumDetail,
+  AlbumSummary,
+  ArtistDetail,
+  ArtistSummary,
+  GenreSummary,
+} from '../lib/library/types';
 import { FallbackRepository, settleWithin } from '../lib/mirror/fallback-repository.svelte';
 import { MediaSessionBridge } from '../lib/media-session/media-session.svelte';
 import { MirrorRepository } from '../lib/mirror/mirror-repository';
@@ -48,6 +55,8 @@ import { Router } from '../lib/router/router.svelte';
 import { startScrollMemory } from '../lib/router/scroll-memory';
 import { createCoverTransition } from '../ui/cover-transition';
 
+type GenreAlbums = { genre: GenreSummary; albums: AlbumSummary[] };
+
 export interface Services {
   connection: Connection;
   library: FallbackRepository;
@@ -55,6 +64,10 @@ export interface Services {
   albums: LiveResource<AlbumSummary[]>;
   artists: LiveResource<ArtistSummary[]>;
   genres: LiveResource<GenreSummary[]>;
+  /** A detail page's data. Refreshes only while watched. */
+  album: (id: AlbumId) => LiveResource<AlbumDetail>;
+  artist: (id: ArtistId) => LiveResource<ArtistDetail>;
+  genre: (id: GenreId) => LiveResource<GenreAlbums>;
   /** The Library page shelves. */
   shelves: Record<Shelf, CachedList<AlbumSummary>>;
   /** The longer lists on the see-all pages. */
@@ -132,6 +145,10 @@ export function createServices(win: Window = window): Services {
   const albums = live(() => library.getAlbums(), { on: [libraryChanged, reconnected] });
   const artists = live(() => library.getArtists(), { on: [libraryChanged, reconnected] });
   const genres = live(() => library.getGenres(), { on: [libraryChanged, reconnected] });
+  const detailOptions = {
+    on: [libraryChanged, reconnected],
+    staleWhenUnwatched: true,
+  };
   const shelfList = (shelf: Shelf, limit: number) =>
     new CachedList(() => loadShelf(api, shelf, limit));
   const shelves = {
@@ -230,6 +247,9 @@ export function createServices(win: Window = window): Services {
     albums,
     artists,
     genres,
+    album: (id) => live(() => library.getAlbum(id), detailOptions),
+    artist: (id) => live(() => library.getArtist(id), detailOptions),
+    genre: (id) => live(() => library.getGenreAlbums(id), detailOptions),
     shelves,
     shelfPages,
     search,
