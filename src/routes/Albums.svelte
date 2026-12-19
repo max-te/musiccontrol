@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import { getServices } from '../app/context';
   import { m } from '../lib/i18n';
   import AlphabetScrubber from '../ui/AlphabetScrubber.svelte';
@@ -12,19 +11,17 @@
     type AlbumSort,
   } from './albums-grid';
   import AlbumGrid from './AlbumGrid.svelte';
+  import ResourceState from '../ui/ResourceState.svelte';
   import LibrarySectionTitle from './LibrarySectionTitle.svelte';
 
-  const { albums, connection } = getServices();
+  const { albums } = getServices();
 
   let sort = $state<AlbumSort>(loadSort(localStorage));
-  const sorted = $derived(albums.items ? sortAlbums(albums.items, sort) : []);
+  const sorted = $derived(albums.value ? sortAlbums(albums.value, sort) : []);
   const anchors = $derived(letterAnchors(sorted, sort));
   const anchorIds = $derived(new Set(anchors.values()));
 
-  $effect(() => {
-    // Only the connection status should re-trigger loading, not the list's own state.
-    if (connection.status === 'connected') untrack(() => void albums.ensureLoaded());
-  });
+  $effect(() => albums.watch());
 
   function setSort(next: AlbumSort) {
     sort = next;
@@ -49,30 +46,25 @@
   </div>
 </header>
 
-{#if albums.error && !albums.items}
-  <div class="message">
-    <p>{m.albums_load_error()}</p>
-    <button type="button" class="button primary" onclick={() => void albums.refresh()}>
-      {m.retry()}
-    </button>
-  </div>
-{:else if albums.loading && !albums.items}
-  <p class="loading">{m.loading()}</p>
-{:else if albums.items && albums.items.length === 0}
-  <div class="message">
-    <h2>{m.albums_empty_title()}</h2>
-    <p>{m.albums_empty_body()}</p>
-  </div>
-{:else}
-  <AlbumGrid
-    albums={sorted}
-    anchorIdFor={(id) => (anchorIds.has(id) ? tileDomId(id) : undefined)}
-    scrubberGap
-  />
-  {#if anchors.size > 1}
-    <AlphabetScrubber letters={[...anchors.keys()]} onselect={jump} />
-  {/if}
-{/if}
+<ResourceState resource={albums} errorMessage={m.albums_load_error()}>
+  {#snippet children(items)}
+    {#if items.length === 0}
+      <div class="message">
+        <h2>{m.albums_empty_title()}</h2>
+        <p>{m.albums_empty_body()}</p>
+      </div>
+    {:else}
+      <AlbumGrid
+        albums={sorted}
+        anchorIdFor={(id) => (anchorIds.has(id) ? tileDomId(id) : undefined)}
+        scrubberGap
+      />
+      {#if anchors.size > 1}
+        <AlphabetScrubber letters={[...anchors.keys()]} onselect={jump} />
+      {/if}
+    {/if}
+  {/snippet}
+</ResourceState>
 
 <style>
   header {
@@ -102,11 +94,6 @@
     background: var(--color-surface-2);
     color: var(--color-text);
     font-weight: 600;
-  }
-  .loading {
-    margin-top: 20vh;
-    color: var(--color-text-muted);
-    text-align: center;
   }
   .message {
     display: grid;

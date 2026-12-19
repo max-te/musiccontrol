@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import { getServices } from '../app/context';
   import { placeholderFor } from '../lib/artwork/artwork';
   import { m } from '../lib/i18n';
@@ -7,17 +6,16 @@
   import AlphabetScrubber from '../ui/AlphabetScrubber.svelte';
   import MediaRow from '../ui/MediaRow.svelte';
   import { artistDomId, artistLetterAnchors, sortArtists } from './artists-list';
+  import ResourceState from '../ui/ResourceState.svelte';
   import LibrarySectionTitle from './LibrarySectionTitle.svelte';
 
-  const { artists, artwork, connection } = getServices();
+  const { artists, artwork } = getServices();
 
-  const sorted = $derived(artists.items ? sortArtists(artists.items) : []);
+  const sorted = $derived(artists.value ? sortArtists(artists.value) : []);
   const anchors = $derived(artistLetterAnchors(sorted));
   const anchorIds = $derived(new Set(anchors.values()));
 
-  $effect(() => {
-    if (connection.status === 'connected') untrack(() => void artists.ensureLoaded());
-  });
+  $effect(() => artists.watch());
 
   function jump(letter: string) {
     const id = anchors.get(letter);
@@ -29,35 +27,30 @@
   <LibrarySectionTitle title={m.artists_title()} />
 </header>
 
-{#if artists.error && !artists.items}
-  <div class="message">
-    <p>{m.artists_load_error()}</p>
-    <button type="button" class="button primary" onclick={() => void artists.refresh()}>
-      {m.retry()}
-    </button>
-  </div>
-{:else if artists.loading && !artists.items}
-  <p class="message">{m.loading()}</p>
-{:else if artists.items && artists.items.length === 0}
-  <p class="message">{m.artists_empty()}</p>
-{:else}
-  <ul class="list">
-    {#each sorted as artist (artist.id)}
-      <li id={anchorIds.has(artist.id) ? artistDomId(artist.id) : undefined}>
-        <MediaRow
-          href={hrefFor({ name: 'artist', id: artist.id })}
-          title={artist.name}
-          coverSrc={artwork(artist.artwork)}
-          placeholder={placeholderFor(artist.name)}
-          round
-        />
-      </li>
-    {/each}
-  </ul>
-  {#if anchors.size > 1}
-    <AlphabetScrubber letters={[...anchors.keys()]} onselect={jump} />
-  {/if}
-{/if}
+<ResourceState resource={artists} errorMessage={m.artists_load_error()}>
+  {#snippet children(items)}
+    {#if items.length === 0}
+      <p class="message">{m.artists_empty()}</p>
+    {:else}
+      <ul class="list">
+        {#each sorted as artist (artist.id)}
+          <li id={anchorIds.has(artist.id) ? artistDomId(artist.id) : undefined}>
+            <MediaRow
+              href={hrefFor({ name: 'artist', id: artist.id })}
+              title={artist.name}
+              coverSrc={artwork(artist.artwork)}
+              placeholder={placeholderFor(artist.name)}
+              round
+            />
+          </li>
+        {/each}
+      </ul>
+      {#if anchors.size > 1}
+        <AlphabetScrubber letters={[...anchors.keys()]} onselect={jump} />
+      {/if}
+    {/if}
+  {/snippet}
+</ResourceState>
 
 <style>
   header {
@@ -79,9 +72,6 @@
     outline-offset: -2px;
   }
   .message {
-    display: grid;
-    gap: var(--space-3);
-    justify-items: center;
     margin-top: 20vh;
     color: var(--color-text-muted);
     text-align: center;

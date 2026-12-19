@@ -31,9 +31,7 @@
     if (initial !== search.query) search.setQuery(initial, { immediate: true });
   });
 
-  $effect(() => {
-    if (connection.status === 'connected') untrack(() => void genres.ensureLoaded());
-  });
+  $effect(() => genres.watch());
 
   function oninput(event: Event & { currentTarget: HTMLInputElement }) {
     const value = event.currentTarget.value;
@@ -81,16 +79,16 @@
 
 {#if view.kind === 'genres'}
   <h2>{m.search_genres()}</h2>
-  {#if genres.error && !genres.items}
+  {#if genres.error && !genres.value}
     <div class="message">
       <p>{m.genres_load_error()}</p>
-      <button type="button" class="button primary" onclick={() => void genres.refresh()}>
+      <button type="button" class="button primary" onclick={() => genres.retry()}>
         {m.retry()}
       </button>
     </div>
-  {:else if genres.items}
+  {:else if genres.value}
     <ul class="genres">
-      {#each genres.items as genre (genre.id)}
+      {#each genres.value as genre (genre.id)}
         <li>
           <GenreTile
             href={hrefFor({ name: 'genre', id: genre.id })}

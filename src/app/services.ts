@@ -11,6 +11,12 @@ import { KodiApi } from '../lib/kodi/api/api';
 import { HttpTransport } from '../lib/kodi/rpc/http-transport';
 import { WebSocketTransport } from '../lib/kodi/rpc/websocket-transport';
 import { CachedList } from '../lib/library/cached-list.svelte';
+import {
+  connectionGate,
+  makeLive,
+  type LiveResource,
+  type RefreshTrigger,
+} from '../lib/live-resource.svelte';
 import { KodiLiveRepository } from '../lib/library/kodi-live-repository';
 import { LibraryMaintenanceStore } from '../lib/library/maintenance.svelte';
 import { SEARCH_DELAY_MS, SearchStore } from '../lib/library/search-store.svelte';
@@ -46,9 +52,9 @@ export interface Services {
   connection: Connection;
   library: FallbackRepository;
   mirror: MirrorSync;
-  albums: CachedList<AlbumSummary>;
-  artists: CachedList<ArtistSummary>;
-  genres: CachedList<GenreSummary>;
+  albums: LiveResource<AlbumSummary[]>;
+  artists: LiveResource<ArtistSummary[]>;
+  genres: LiveResource<GenreSummary[]>;
   /** The Library page shelves. */
   shelves: Record<Shelf, CachedList<AlbumSummary>>;
   /** The longer lists on the see-all pages. */
@@ -107,9 +113,25 @@ export function createServices(win: Window = window): Services {
   if ('storage' in win.navigator) {
     void win.navigator.storage.persist().catch(logBackground('Persistent storage request'));
   }
-  const albums = new CachedList(() => library.getAlbums());
-  const artists = new CachedList(() => library.getArtists());
-  const genres = new CachedList(() => library.getGenres());
+  const gate = connectionGate(connection, win);
+  const live = makeLive(gate);
+  const reconnected: RefreshTrigger = (markStale) => gate.onOpen(markStale);
+  // With a mirror, the lists refresh when the new snapshot arrives. A mirror that can no longer be
+  // saved keeps answering as of its last sync until the app is reopened (spec §8).
+  const libraryChanged: RefreshTrigger = (markStale) => {
+    const stops = [
+      maintenance.onJobFinished(() => {
+        if (library.source === 'live') markStale();
+      }),
+      library.onSnapshotChanged(markStale),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  };
+  const albums = live(() => library.getAlbums(), { on: [libraryChanged, reconnected] });
+  const artists = live(() => library.getArtists(), { on: [libraryChanged, reconnected] });
+  const genres = live(() => library.getGenres(), { on: [libraryChanged, reconnected] });
   const shelfList = (shelf: Shelf, limit: number) =>
     new CachedList(() => loadShelf(api, shelf, limit));
   const shelves = {
@@ -171,20 +193,8 @@ export function createServices(win: Window = window): Services {
       for (const list of [...Object.values(shelves), ...Object.values(shelfPages)]) {
         void list.refreshIfLoaded();
       }
-      // With a mirror, the lists refresh when the new snapshot arrives (below). A mirror that can no
-      // longer be saved keeps answering as of its last sync until the app is reopened (spec §8).
-      if (library.source === 'live') {
-        void albums.refreshIfLoaded();
-        void artists.refreshIfLoaded();
-        void genres.refreshIfLoaded();
-      }
     }),
-    library.onSnapshotChanged(() => {
-      void albums.refreshIfLoaded();
-      void artists.refreshIfLoaded();
-      void genres.refreshIfLoaded();
-      void search.run();
-    }),
+    library.onSnapshotChanged(() => void search.run()),
     connection.onConnected((info) => {
       player.setPolling(connection.mode === 'http');
       maintenance.setPolling(connection.mode === 'http');
@@ -248,6 +258,7 @@ export function createServices(win: Window = window): Services {
       for (const stop of stops) stop();
       search.dispose();
       router.destroy();
+      gate.stop();
       connection.stop();
     },
   };
