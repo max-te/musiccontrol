@@ -24,3 +24,7 @@ save is pending. A read that overlaps an edit is dropped and repeated.
 Edit failure
 : The named outcome of a failed playlist edit: `too_large`, `name_taken`, `gone` or `failed`. The
 UI turns it into text; nothing outside `src/lib/playlists` reads helper error codes.
+
+Protocol case
+: A checked-in example of one helper request, with the playlists before, the messages sent and the
+playlists after. The helper's tests and FakeHelper's tests run every case.

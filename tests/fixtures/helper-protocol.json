@@ -1,0 +1,1627 @@
+{
+  "library": [
+    {
+      "id": 1,
+      "type": "song",
+      "label": "Daddy Cool",
+      "file": "/music/a/01.mp3",
+      "title": "Daddy Cool",
+      "displayartist": "Boney M.",
+      "albumid": 1,
+      "album": "Take the Heat Off Me",
+      "track": 1,
+      "disc": 1,
+      "duration": 210,
+      "thumbnail": ""
+    },
+    {
+      "id": 2,
+      "type": "song",
+      "label": "Rasputin",
+      "file": "/music/a/02.mp3",
+      "title": "Rasputin",
+      "displayartist": "Boney M.",
+      "albumid": 1,
+      "album": "Nightflight to Venus",
+      "track": 2,
+      "disc": 1,
+      "duration": 230,
+      "thumbnail": ""
+    },
+    {
+      "id": 3,
+      "type": "song",
+      "label": "Come Together",
+      "file": "/music/b/01 Come Together.mp3",
+      "title": "Come Together",
+      "displayartist": "The Beatles",
+      "albumid": 2,
+      "album": "Abbey Road",
+      "track": 1,
+      "disc": 1,
+      "duration": 259,
+      "thumbnail": ""
+    },
+    {
+      "id": 4,
+      "type": "song",
+      "label": "Straße",
+      "file": "/music/c/Straße.mp3",
+      "title": "Straße",
+      "displayartist": "Nena",
+      "albumid": 3,
+      "album": "Nena",
+      "track": 4,
+      "disc": 1,
+      "duration": 180,
+      "thumbnail": ""
+    }
+  ],
+  "cases": [
+    {
+      "name": "paths_lists_files",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      },
+      "request": [
+        "paths",
+        "r1",
+        "X"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [],
+          "files": [
+            "/music/a/01.mp3",
+            "/music/a/02.mp3",
+            "/music/a/01.mp3"
+          ]
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      }
+    },
+    {
+      "name": "paths_of_missing_playlist",
+      "playlists": {},
+      "request": [
+        "paths",
+        "r1",
+        "X"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "not_found"
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "read_sends_paths_then_entries",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/x/weg.mp3"
+        ]
+      },
+      "request": [
+        "read",
+        "r1",
+        "X"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "partial": true,
+          "changed": [],
+          "files": [
+            "/music/a/01.mp3",
+            "/x/weg.mp3"
+          ]
+        },
+        {
+          "request": "r1",
+          "ok": true,
+          "partial": true,
+          "changed": [],
+          "offset": 0,
+          "entries": [
+            {
+              "file": "/music/a/01.mp3",
+              "song": {
+                "type": "song",
+                "label": "Daddy Cool",
+                "file": "/music/a/01.mp3",
+                "title": "Daddy Cool",
+                "displayartist": "Boney M.",
+                "albumid": 1,
+                "album": "Take the Heat Off Me",
+                "track": 1,
+                "disc": 1,
+                "duration": 210,
+                "thumbnail": "",
+                "songid": 1
+              }
+            },
+            {
+              "file": "/x/weg.mp3",
+              "song": null
+            }
+          ]
+        },
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [],
+          "entries": [
+            {
+              "file": "/music/a/01.mp3",
+              "song": {
+                "type": "song",
+                "label": "Daddy Cool",
+                "file": "/music/a/01.mp3",
+                "title": "Daddy Cool",
+                "displayartist": "Boney M.",
+                "albumid": 1,
+                "album": "Take the Heat Off Me",
+                "track": 1,
+                "disc": 1,
+                "duration": 210,
+                "thumbnail": "",
+                "songid": 1
+              }
+            },
+            {
+              "file": "/x/weg.mp3",
+              "song": null
+            }
+          ]
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/x/weg.mp3"
+        ]
+      }
+    },
+    {
+      "name": "read_of_empty_playlist",
+      "playlists": {
+        "X": []
+      },
+      "request": [
+        "read",
+        "r1",
+        "X"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "partial": true,
+          "changed": [],
+          "files": []
+        },
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [],
+          "entries": []
+        }
+      ],
+      "after": {
+        "X": []
+      }
+    },
+    {
+      "name": "read_of_26_entries_sends_two_batches",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/b/01 Come Together.mp3",
+          "/music/c/Straße.mp3",
+          "/x/3.mp3",
+          "/x/4.mp3",
+          "/x/5.mp3",
+          "/x/6.mp3",
+          "/x/7.mp3",
+          "/x/8.mp3",
+          "/x/9.mp3",
+          "/x/10.mp3",
+          "/x/11.mp3",
+          "/x/12.mp3",
+          "/x/13.mp3",
+          "/x/14.mp3",
+          "/x/15.mp3",
+          "/x/16.mp3",
+          "/x/17.mp3",
+          "/x/18.mp3",
+          "/x/19.mp3",
+          "/x/20.mp3",
+          "/x/21.mp3",
+          "/x/22.mp3",
+          "/x/23.mp3",
+          "/x/24.mp3",
+          "/x/25.mp3"
+        ]
+      },
+      "request": [
+        "read",
+        "r1",
+        "X"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "partial": true,
+          "changed": [],
+          "files": [
+            "/music/a/01.mp3",
+            "/music/b/01 Come Together.mp3",
+            "/music/c/Straße.mp3",
+            "/x/3.mp3",
+            "/x/4.mp3",
+            "/x/5.mp3",
+            "/x/6.mp3",
+            "/x/7.mp3",
+            "/x/8.mp3",
+            "/x/9.mp3",
+            "/x/10.mp3",
+            "/x/11.mp3",
+            "/x/12.mp3",
+            "/x/13.mp3",
+            "/x/14.mp3",
+            "/x/15.mp3",
+            "/x/16.mp3",
+            "/x/17.mp3",
+            "/x/18.mp3",
+            "/x/19.mp3",
+            "/x/20.mp3",
+            "/x/21.mp3",
+            "/x/22.mp3",
+            "/x/23.mp3",
+            "/x/24.mp3",
+            "/x/25.mp3"
+          ]
+        },
+        {
+          "request": "r1",
+          "ok": true,
+          "partial": true,
+          "changed": [],
+          "offset": 0,
+          "entries": [
+            {
+              "file": "/music/a/01.mp3",
+              "song": {
+                "type": "song",
+                "label": "Daddy Cool",
+                "file": "/music/a/01.mp3",
+                "title": "Daddy Cool",
+                "displayartist": "Boney M.",
+                "albumid": 1,
+                "album": "Take the Heat Off Me",
+                "track": 1,
+                "disc": 1,
+                "duration": 210,
+                "thumbnail": "",
+                "songid": 1
+              }
+            },
+            {
+              "file": "/music/b/01 Come Together.mp3",
+              "song": {
+                "type": "song",
+                "label": "Come Together",
+                "file": "/music/b/01 Come Together.mp3",
+                "title": "Come Together",
+                "displayartist": "The Beatles",
+                "albumid": 2,
+                "album": "Abbey Road",
+                "track": 1,
+                "disc": 1,
+                "duration": 259,
+                "thumbnail": "",
+                "songid": 3
+              }
+            },
+            {
+              "file": "/music/c/Straße.mp3",
+              "song": {
+                "type": "song",
+                "label": "Straße",
+                "file": "/music/c/Straße.mp3",
+                "title": "Straße",
+                "displayartist": "Nena",
+                "albumid": 3,
+                "album": "Nena",
+                "track": 4,
+                "disc": 1,
+                "duration": 180,
+                "thumbnail": "",
+                "songid": 4
+              }
+            },
+            {
+              "file": "/x/3.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/4.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/5.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/6.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/7.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/8.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/9.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/10.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/11.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/12.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/13.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/14.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/15.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/16.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/17.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/18.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/19.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/20.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/21.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/22.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/23.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/24.mp3",
+              "song": null
+            }
+          ]
+        },
+        {
+          "request": "r1",
+          "ok": true,
+          "partial": true,
+          "changed": [],
+          "offset": 25,
+          "entries": [
+            {
+              "file": "/x/25.mp3",
+              "song": null
+            }
+          ]
+        },
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [],
+          "entries": [
+            {
+              "file": "/music/a/01.mp3",
+              "song": {
+                "type": "song",
+                "label": "Daddy Cool",
+                "file": "/music/a/01.mp3",
+                "title": "Daddy Cool",
+                "displayartist": "Boney M.",
+                "albumid": 1,
+                "album": "Take the Heat Off Me",
+                "track": 1,
+                "disc": 1,
+                "duration": 210,
+                "thumbnail": "",
+                "songid": 1
+              }
+            },
+            {
+              "file": "/music/b/01 Come Together.mp3",
+              "song": {
+                "type": "song",
+                "label": "Come Together",
+                "file": "/music/b/01 Come Together.mp3",
+                "title": "Come Together",
+                "displayartist": "The Beatles",
+                "albumid": 2,
+                "album": "Abbey Road",
+                "track": 1,
+                "disc": 1,
+                "duration": 259,
+                "thumbnail": "",
+                "songid": 3
+              }
+            },
+            {
+              "file": "/music/c/Straße.mp3",
+              "song": {
+                "type": "song",
+                "label": "Straße",
+                "file": "/music/c/Straße.mp3",
+                "title": "Straße",
+                "displayartist": "Nena",
+                "albumid": 3,
+                "album": "Nena",
+                "track": 4,
+                "disc": 1,
+                "duration": 180,
+                "thumbnail": "",
+                "songid": 4
+              }
+            },
+            {
+              "file": "/x/3.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/4.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/5.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/6.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/7.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/8.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/9.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/10.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/11.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/12.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/13.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/14.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/15.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/16.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/17.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/18.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/19.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/20.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/21.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/22.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/23.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/24.mp3",
+              "song": null
+            },
+            {
+              "file": "/x/25.mp3",
+              "song": null
+            }
+          ]
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/b/01 Come Together.mp3",
+          "/music/c/Straße.mp3",
+          "/x/3.mp3",
+          "/x/4.mp3",
+          "/x/5.mp3",
+          "/x/6.mp3",
+          "/x/7.mp3",
+          "/x/8.mp3",
+          "/x/9.mp3",
+          "/x/10.mp3",
+          "/x/11.mp3",
+          "/x/12.mp3",
+          "/x/13.mp3",
+          "/x/14.mp3",
+          "/x/15.mp3",
+          "/x/16.mp3",
+          "/x/17.mp3",
+          "/x/18.mp3",
+          "/x/19.mp3",
+          "/x/20.mp3",
+          "/x/21.mp3",
+          "/x/22.mp3",
+          "/x/23.mp3",
+          "/x/24.mp3",
+          "/x/25.mp3"
+        ]
+      }
+    },
+    {
+      "name": "read_of_missing_playlist",
+      "playlists": {},
+      "request": [
+        "read",
+        "r1",
+        "X"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "not_found"
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "read_decodes_the_name",
+      "playlists": {
+        "Rock, Pop (\"alt\") 100%": [
+          "/music/b/01 Come Together.mp3"
+        ]
+      },
+      "request": [
+        "read",
+        "r1",
+        "Rock%2C%20Pop%20(%22alt%22)%20100%25"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "partial": true,
+          "changed": [],
+          "files": [
+            "/music/b/01 Come Together.mp3"
+          ]
+        },
+        {
+          "request": "r1",
+          "ok": true,
+          "partial": true,
+          "changed": [],
+          "offset": 0,
+          "entries": [
+            {
+              "file": "/music/b/01 Come Together.mp3",
+              "song": {
+                "type": "song",
+                "label": "Come Together",
+                "file": "/music/b/01 Come Together.mp3",
+                "title": "Come Together",
+                "displayartist": "The Beatles",
+                "albumid": 2,
+                "album": "Abbey Road",
+                "track": 1,
+                "disc": 1,
+                "duration": 259,
+                "thumbnail": "",
+                "songid": 3
+              }
+            }
+          ]
+        },
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [],
+          "entries": [
+            {
+              "file": "/music/b/01 Come Together.mp3",
+              "song": {
+                "type": "song",
+                "label": "Come Together",
+                "file": "/music/b/01 Come Together.mp3",
+                "title": "Come Together",
+                "displayartist": "The Beatles",
+                "albumid": 2,
+                "album": "Abbey Road",
+                "track": 1,
+                "disc": 1,
+                "duration": 259,
+                "thumbnail": "",
+                "songid": 3
+              }
+            }
+          ]
+        }
+      ],
+      "after": {
+        "Rock, Pop (\"alt\") 100%": [
+          "/music/b/01 Come Together.mp3"
+        ]
+      }
+    },
+    {
+      "name": "read_of_non_ascii_name",
+      "playlists": {
+        "Sonntagsfrühstück": [
+          "/music/c/Straße.mp3"
+        ]
+      },
+      "request": [
+        "read",
+        "r1",
+        "Sonntagsfr%C3%BChst%C3%BCck"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "partial": true,
+          "changed": [],
+          "files": [
+            "/music/c/Straße.mp3"
+          ]
+        },
+        {
+          "request": "r1",
+          "ok": true,
+          "partial": true,
+          "changed": [],
+          "offset": 0,
+          "entries": [
+            {
+              "file": "/music/c/Straße.mp3",
+              "song": {
+                "type": "song",
+                "label": "Straße",
+                "file": "/music/c/Straße.mp3",
+                "title": "Straße",
+                "displayartist": "Nena",
+                "albumid": 3,
+                "album": "Nena",
+                "track": 4,
+                "disc": 1,
+                "duration": 180,
+                "thumbnail": "",
+                "songid": 4
+              }
+            }
+          ]
+        },
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [],
+          "entries": [
+            {
+              "file": "/music/c/Straße.mp3",
+              "song": {
+                "type": "song",
+                "label": "Straße",
+                "file": "/music/c/Straße.mp3",
+                "title": "Straße",
+                "displayartist": "Nena",
+                "albumid": 3,
+                "album": "Nena",
+                "track": 4,
+                "disc": 1,
+                "duration": 180,
+                "thumbnail": "",
+                "songid": 4
+              }
+            }
+          ]
+        }
+      ],
+      "after": {
+        "Sonntagsfrühstück": [
+          "/music/c/Straße.mp3"
+        ]
+      }
+    },
+    {
+      "name": "read_without_name",
+      "playlists": {},
+      "request": [
+        "read",
+        "r1"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "failed"
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "read_with_invalid_name",
+      "playlists": {},
+      "request": [
+        "read",
+        "r1",
+        "a%2Fb"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "invalid_name"
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "look_up_finds_songs_and_misses",
+      "playlists": {},
+      "request": [
+        "look_up",
+        "r1",
+        "/music/b/01%20Come%20Together.mp3",
+        "/x/weg.mp3"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "partial": true,
+          "changed": [],
+          "offset": 0,
+          "entries": [
+            {
+              "file": "/music/b/01 Come Together.mp3",
+              "song": {
+                "type": "song",
+                "label": "Come Together",
+                "file": "/music/b/01 Come Together.mp3",
+                "title": "Come Together",
+                "displayartist": "The Beatles",
+                "albumid": 2,
+                "album": "Abbey Road",
+                "track": 1,
+                "disc": 1,
+                "duration": 259,
+                "thumbnail": "",
+                "songid": 3
+              }
+            },
+            {
+              "file": "/x/weg.mp3",
+              "song": null
+            }
+          ]
+        },
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [],
+          "entries": [
+            {
+              "file": "/music/b/01 Come Together.mp3",
+              "song": {
+                "type": "song",
+                "label": "Come Together",
+                "file": "/music/b/01 Come Together.mp3",
+                "title": "Come Together",
+                "displayartist": "The Beatles",
+                "albumid": 2,
+                "album": "Abbey Road",
+                "track": 1,
+                "disc": 1,
+                "duration": 259,
+                "thumbnail": "",
+                "songid": 3
+              }
+            },
+            {
+              "file": "/x/weg.mp3",
+              "song": null
+            }
+          ]
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "look_up_without_files",
+      "playlists": {},
+      "request": [
+        "look_up",
+        "r1"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [],
+          "entries": []
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "create_with_a_song_and_a_file",
+      "playlists": {},
+      "request": [
+        "create",
+        "r1",
+        "New",
+        "song:3",
+        "file:/x/weg.mp3"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [
+            "New"
+          ]
+        }
+      ],
+      "after": {
+        "New": [
+          "/music/b/01 Come Together.mp3",
+          "/x/weg.mp3"
+        ]
+      }
+    },
+    {
+      "name": "create_without_entries",
+      "playlists": {},
+      "request": [
+        "create",
+        "r1",
+        "New"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [
+            "New"
+          ]
+        }
+      ],
+      "after": {
+        "New": []
+      }
+    },
+    {
+      "name": "create_decodes_name_and_file",
+      "playlists": {},
+      "request": [
+        "create",
+        "r1",
+        "Rock%2C%20Pop%20(%22alt%22)%20100%25",
+        "song:3",
+        "file:/x/A%2C%20B.mp3"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [
+            "Rock, Pop (\"alt\") 100%"
+          ]
+        }
+      ],
+      "after": {
+        "Rock, Pop (\"alt\") 100%": [
+          "/music/b/01 Come Together.mp3",
+          "/x/A, B.mp3"
+        ]
+      }
+    },
+    {
+      "name": "create_with_non_ascii_name",
+      "playlists": {},
+      "request": [
+        "create",
+        "r1",
+        "Sonntagsfr%C3%BChst%C3%BCck",
+        "song:4"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [
+            "Sonntagsfrühstück"
+          ]
+        }
+      ],
+      "after": {
+        "Sonntagsfrühstück": [
+          "/music/c/Straße.mp3"
+        ]
+      }
+    },
+    {
+      "name": "create_strips_the_name",
+      "playlists": {},
+      "request": [
+        "create",
+        "r1",
+        "%20%20Padded%20%20",
+        "song:1"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [
+            "Padded"
+          ]
+        }
+      ],
+      "after": {
+        "Padded": [
+          "/music/a/01.mp3"
+        ]
+      }
+    },
+    {
+      "name": "create_of_existing_playlist",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3"
+        ]
+      },
+      "request": [
+        "create",
+        "r1",
+        "X",
+        "song:3"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "exists"
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3"
+        ]
+      }
+    },
+    {
+      "name": "create_with_unknown_song_writes_nothing",
+      "playlists": {},
+      "request": [
+        "create",
+        "r1",
+        "New",
+        "song:3",
+        "song:99"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "unknown_song"
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "create_with_malformed_entry",
+      "playlists": {},
+      "request": [
+        "create",
+        "r1",
+        "New",
+        "song:x"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "failed"
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "create_with_unknown_entry_kind",
+      "playlists": {},
+      "request": [
+        "create",
+        "r1",
+        "New",
+        "path:/x/a.mp3"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "failed"
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "create_with_invalid_name",
+      "playlists": {},
+      "request": [
+        "create",
+        "r1",
+        ".hidden",
+        "song:3"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "invalid_name"
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "remove_drops_one_entry",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      },
+      "request": [
+        "remove",
+        "r1",
+        "X",
+        "2"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [
+            "X"
+          ]
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3"
+        ]
+      }
+    },
+    {
+      "name": "remove_beyond_the_end",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      },
+      "request": [
+        "remove",
+        "r1",
+        "X",
+        "3"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "bad_position"
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      }
+    },
+    {
+      "name": "remove_from_missing_playlist",
+      "playlists": {},
+      "request": [
+        "remove",
+        "r1",
+        "X",
+        "0"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "not_found"
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "remove_with_malformed_position",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      },
+      "request": [
+        "remove",
+        "r1",
+        "X",
+        "-1"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "failed"
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      }
+    },
+    {
+      "name": "move_reorders_entries",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      },
+      "request": [
+        "move",
+        "r1",
+        "X",
+        "0",
+        "2"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [
+            "X"
+          ]
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/02.mp3",
+          "/music/a/01.mp3",
+          "/music/a/01.mp3"
+        ]
+      }
+    },
+    {
+      "name": "move_to_a_position_beyond_the_end",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      },
+      "request": [
+        "move",
+        "r1",
+        "X",
+        "0",
+        "3"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "bad_position"
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      }
+    },
+    {
+      "name": "move_with_malformed_position",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      },
+      "request": [
+        "move",
+        "r1",
+        "X",
+        "1.5",
+        "0"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "failed"
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      }
+    },
+    {
+      "name": "move_checks_the_first_position_first",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      },
+      "request": [
+        "move",
+        "r1",
+        "X",
+        "5",
+        "x"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "bad_position"
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      }
+    },
+    {
+      "name": "move_with_missing_argument",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      },
+      "request": [
+        "move",
+        "r1",
+        "X",
+        "0"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "failed"
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      }
+    },
+    {
+      "name": "rename_moves_the_playlist",
+      "playlists": {
+        "A": [
+          "/music/a/01.mp3"
+        ]
+      },
+      "request": [
+        "rename",
+        "r1",
+        "A",
+        "B"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [
+            "A",
+            "B"
+          ]
+        }
+      ],
+      "after": {
+        "B": [
+          "/music/a/01.mp3"
+        ]
+      }
+    },
+    {
+      "name": "rename_of_missing_playlist",
+      "playlists": {},
+      "request": [
+        "rename",
+        "r1",
+        "A",
+        "B"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "not_found"
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "rename_to_existing_playlist",
+      "playlists": {
+        "A": [
+          "/music/a/01.mp3"
+        ],
+        "B": [
+          "/music/a/02.mp3"
+        ]
+      },
+      "request": [
+        "rename",
+        "r1",
+        "A",
+        "B"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "exists"
+        }
+      ],
+      "after": {
+        "A": [
+          "/music/a/01.mp3"
+        ],
+        "B": [
+          "/music/a/02.mp3"
+        ]
+      }
+    },
+    {
+      "name": "rename_to_invalid_name",
+      "playlists": {
+        "A": [
+          "/music/a/01.mp3"
+        ]
+      },
+      "request": [
+        "rename",
+        "r1",
+        "A",
+        "a%2Fb"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "invalid_name"
+        }
+      ],
+      "after": {
+        "A": [
+          "/music/a/01.mp3"
+        ]
+      }
+    },
+    {
+      "name": "delete_removes_the_playlist",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      },
+      "request": [
+        "delete",
+        "r1",
+        "X"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [
+            "X"
+          ]
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "delete_of_missing_playlist_succeeds",
+      "playlists": {},
+      "request": [
+        "delete",
+        "r1",
+        "X"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [
+            "X"
+          ]
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "delete_with_blank_name",
+      "playlists": {},
+      "request": [
+        "delete",
+        "r1",
+        "%20%20"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "invalid_name"
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "unknown_command",
+      "playlists": {},
+      "request": [
+        "explode",
+        "r1"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "failed"
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "missing_request_id",
+      "playlists": {},
+      "request": [
+        "read"
+      ],
+      "messages": [
+        {
+          "request": "",
+          "ok": false,
+          "error": "failed"
+        }
+      ],
+      "after": {}
+    }
+  ]
+}

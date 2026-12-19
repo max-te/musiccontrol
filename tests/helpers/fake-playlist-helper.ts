@@ -58,6 +58,32 @@ export type ServeOptions = {
 
 export type Hold = { release(): void };
 
+/** A song as `Files.GetFileDetails` returns it. */
+export type LibraryRecord = Omit<KodiSong, 'songid'> & { id: number; type: 'song'; file: string };
+
+class Rejection extends Error {
+  constructor(readonly code: HelperErrorCode) {
+    super(code);
+  }
+}
+
+/** Mirrors `check_name` in addon/playlists.py. */
+function checkName(raw: string): string {
+  const name = raw.trim();
+  if (!name || name.includes('/') || name.includes('\\') || name.startsWith('.')) {
+    throw new Rejection('invalid_name');
+  }
+  return name;
+}
+
+/** Mirrors `position_in` in addon/playlists.py. */
+function positionIn(length: number, raw: string): number {
+  if (!/^\d+$/.test(raw)) throw new Rejection('failed');
+  const position = Number(raw);
+  if (position >= length) throw new Rejection('bad_position');
+  return position;
+}
+
 /**
  * In-memory stand-in for addon/playlists.py. A request changes the playlists when it arrives.
  * Replies are not ordered, because nothing in the helper orders them: a held request answers
@@ -66,7 +92,13 @@ export type Hold = { release(): void };
 export class FakeHelper {
   readonly playlists = new Map<string, HelperEntry[]>();
   failure: Failure | null = null;
+  readonly #library: readonly LibraryRecord[] | undefined;
   readonly #holds = new Map<string, Promise<void>[]>();
+
+  /** Without a library, every `/m/N.mp3` is song N, as `song()` builds it. */
+  constructor(library?: readonly LibraryRecord[]) {
+    this.#library = library;
+  }
 
   /**
    * Delays the next request to `command` until `release()`. Its progress and reply then go out
@@ -111,80 +143,113 @@ export class FakeHelper {
 
   reply(params: readonly string[]): HelperReply {
     const [command = '', request = '', ...encoded] = params;
-    const args = encoded.map(decodeURIComponent);
     if (this.failure?.command === command) return { request, ok: false, error: this.failure.error };
-    const ok = (changed: string[], entries?: HelperEntry[]): HelperReply =>
-      entries ? { request, ok: true, changed, entries } : { request, ok: true, changed };
-    const fail = (error: HelperErrorCode): HelperReply => ({ request, ok: false, error });
-    const [name = '', ...rest] = args;
+    try {
+      return { request, ok: true, ...this.#run(command, encoded.map(decodeURIComponent)) };
+    } catch (error) {
+      if (error instanceof Rejection) return { request, ok: false, error: error.code };
+      throw error;
+    }
+  }
+
+  #run(
+    command: string,
+    args: string[],
+  ): { changed: string[]; entries?: HelperEntry[]; files?: string[] } {
+    const [first = '', second = '', third = ''] = args;
     switch (command) {
-      case 'read': {
-        const entries = this.playlists.get(name);
-        return entries ? ok([], [...entries]) : fail('not_found');
-      }
-      case 'paths': {
-        const entries = this.playlists.get(name);
-        if (!entries) return fail('not_found');
-        return { request, ok: true, changed: [], files: entries.map((entry) => entry.file) };
-      }
+      case 'read':
+        if (args.length !== 1) break;
+        return {
+          changed: [],
+          entries: this.#playlist(checkName(first)).map((entry) => this.#lookUp(entry.file)),
+        };
+      case 'paths':
+        if (args.length !== 1) break;
+        return { changed: [], files: this.#playlist(checkName(first)).map((entry) => entry.file) };
       case 'look_up':
-        return ok(
-          [],
-          args.map((file) => this.#lookUp(file)),
-        );
+        return { changed: [], entries: args.map((file) => this.#lookUp(file)) };
       case 'create':
-        if (this.playlists.has(name)) return fail('exists');
-        return this.#save(name, rest, ok);
-      case 'save':
-        return this.#save(name, rest, ok);
+      case 'save': {
+        if (args.length < 1) break;
+        const name = checkName(first);
+        if (command === 'create' && this.playlists.has(name)) throw new Rejection('exists');
+        const files = args.slice(1).map((entry) => this.#resolve(entry));
+        this.playlists.set(
+          name,
+          files.map((file) => this.#lookUp(file)),
+        );
+        return { changed: [name] };
+      }
       case 'rename': {
-        const [to = ''] = rest;
-        const entries = this.playlists.get(name);
-        if (!entries) return fail('not_found');
-        if (this.playlists.has(to)) return fail('exists');
-        this.playlists.delete(name);
+        if (args.length !== 2) break;
+        const [from, to] = [checkName(first), checkName(second)];
+        const entries = this.#playlist(from);
+        if (this.playlists.has(to)) throw new Rejection('exists');
+        this.playlists.delete(from);
         this.playlists.set(to, entries);
-        return ok([name, to]);
+        return { changed: [from, to] };
       }
-      case 'delete':
+      case 'delete': {
+        if (args.length !== 1) break;
+        const name = checkName(first);
         this.playlists.delete(name);
-        return ok([name]);
-      case 'remove':
-      case 'move': {
-        const entries = this.playlists.get(name);
-        if (!entries) return fail('not_found');
-        const positions = rest.map(Number);
-        if (positions.some((position) => position >= entries.length)) return fail('bad_position');
-        const [from = 0, to = from] = positions;
-        const [entry] = entries.splice(from, 1);
-        if (command === 'move' && entry) entries.splice(to, 0, entry);
-        return ok([name]);
+        return { changed: [name] };
       }
-      default:
-        return fail('failed');
+      case 'remove': {
+        if (args.length !== 2) break;
+        const name = checkName(first);
+        const entries = this.#playlist(name);
+        entries.splice(positionIn(entries.length, second), 1);
+        return { changed: [name] };
+      }
+      case 'move': {
+        if (args.length !== 3) break;
+        const name = checkName(first);
+        const entries = this.#playlist(name);
+        const from = positionIn(entries.length, second);
+        const to = positionIn(entries.length, third);
+        entries.splice(to, 0, ...entries.splice(from, 1));
+        return { changed: [name] };
+      }
     }
+    throw new Rejection('failed');
   }
 
-  /** Finds the file in any playlist, as Files.GetFileDetails finds it in the library. */
+  #playlist(name: string): HelperEntry[] {
+    const entries = this.playlists.get(name);
+    if (!entries) throw new Rejection('not_found');
+    return entries;
+  }
+
+  /** The file of a `song:N` or `file:PATH` entry, as `resolve_entry` finds it. */
+  #resolve(entry: string): string {
+    const [kind = '', ...rest] = entry.split(':');
+    const value = rest.join(':');
+    if (kind === 'file' && value) return value;
+    if (kind === 'song' && /^\d+$/.test(value)) {
+      const file = this.#fileOfSong(Number(value));
+      if (file === undefined) throw new Rejection('unknown_song');
+      return file;
+    }
+    throw new Rejection('failed');
+  }
+
+  #fileOfSong(songid: number): string | undefined {
+    if (!this.#library) return `/m/${songid}.mp3`;
+    return this.#library.find((record) => record.id === songid)?.file;
+  }
+
+  /** Finds the file in the library, as Files.GetFileDetails does. */
   #lookUp(file: string): HelperEntry {
-    for (const entries of this.playlists.values()) {
-      const found = entries.find((entry) => entry.file === file);
-      if (found) return found;
+    if (!this.#library) {
+      const songid = /^\/m\/(\d+)\.mp3$/.exec(file)?.[1];
+      return songid === undefined ? { file, song: null } : songEntry(Number(songid));
     }
-    return { file, song: null };
-  }
-
-  #save(
-    name: string,
-    entries: readonly string[],
-    ok: (changed: string[]) => HelperReply,
-  ): HelperReply {
-    const written = entries.map((entry): HelperEntry => {
-      if (entry.startsWith('song:')) return songEntry(Number(entry.slice('song:'.length)));
-      return { file: entry.slice('file:'.length), song: null };
-    });
-    this.playlists.set(name, written);
-    return ok([name]);
+    const record = this.#library.find((candidate) => candidate.file === file);
+    if (!record) return { file, song: null };
+    const { id, ...rest } = record;
+    return { file, song: { ...rest, songid: id } };
   }
 }
 
