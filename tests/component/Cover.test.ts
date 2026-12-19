@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import Cover from '../../src/ui/Cover.svelte';
 import CoverRow from '../helpers/CoverRow.svelte';
 
@@ -47,6 +47,18 @@ describe('Cover', () => {
     expect(screen.getByRole('img')).not.toHaveClass('loaded');
     await fireEvent.load(screen.getByRole('img'));
     expect(screen.getByRole('img')).toHaveClass('loaded');
+  });
+
+  it('shows a cached image at once, without waiting for the load event', () => {
+    const complete = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+    const width = vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(600);
+    try {
+      render(Cover, { src: '/image/x', placeholder, alt: 'Arrival' });
+      expect(screen.getByRole('img')).toHaveClass('loaded');
+    } finally {
+      complete.mockRestore();
+      width.mockRestore();
+    }
   });
 
   it('keeps the initials when a new row passes the same broken src', async () => {

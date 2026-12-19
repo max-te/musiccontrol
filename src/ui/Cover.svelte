@@ -18,12 +18,20 @@
   let failedSrc = $state<string>();
   const loaded = $derived(src !== undefined && loadedSrc === src);
   const failed = $derived(src !== undefined && failedSrc === src);
+
+  let img = $state<HTMLImageElement>();
+  // A cached image is complete before the first paint. Marking it loaded at once skips the fade-in,
+  // so a view transition that morphs this cover ends on the image and not on the placeholder.
+  $effect(() => {
+    if (img?.complete && img.naturalWidth > 0) loadedSrc = src;
+  });
 </script>
 
 <div class="cover {size}" style:--hue={placeholder.hue}>
   {#if src && !failed}
     <!-- draggable="false" and -webkit-user-drag: none stop native image drag from hijacking sheet drag gestures (and crashing WebKit); keep both. -->
     <img
+      bind:this={img}
       {src}
       {alt}
       loading={size === 'hero' ? 'eager' : 'lazy'}
