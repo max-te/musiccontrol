@@ -40,7 +40,8 @@ test('add to queue from search and play next from the album', async ({ page }) =
     .getByRole('dialog', { name: 'Vierter Titel' })
     .getByRole('button', { name: 'Als Nächstes spielen' })
     .click();
-  await expect(page.getByText('Wird als Nächstes gespielt')).toBeVisible();
+  // Tapping a toast dismisses it, so it does not cover the sheet's buttons later.
+  await page.getByText('Wird als Nächstes gespielt').click();
 
   // Add to queue: Fernando goes to the end.
   await page.getByRole('link', { name: 'Suche', exact: true }).click();
@@ -55,7 +56,7 @@ test('add to queue from search and play next from the album', async ({ page }) =
     .getByRole('dialog', { name: 'Fernando' })
     .getByRole('button', { name: 'Zur Warteschlange hinzufügen' })
     .click();
-  await expect(page.getByText('Zur Warteschlange hinzugefügt')).toBeVisible();
+  await page.getByText('Zur Warteschlange hinzugefügt').click();
 
   const sheet = await openQueue(page);
   await expect
