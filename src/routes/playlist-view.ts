@@ -1,16 +1,20 @@
 import { m } from '../lib/i18n';
-import { PlaylistHelperError, PlaylistTooLargeError } from '../lib/playlists/errors';
+import type { EditFailure } from '../lib/playlists/errors';
 import type { NameProblem } from '../lib/playlists/names';
 import type { PlaylistEntry } from '../lib/playlists/types';
 import type { PlaylistRow } from '../ui/playlist-tracks';
 
-export function playlistErrorMessage(error: unknown): string {
-  if (error instanceof PlaylistTooLargeError) return m.toast_playlist_too_large();
-  if (error instanceof PlaylistHelperError) {
-    if (error.code === 'not_found') return m.playlist_gone();
-    if (error.code === 'exists') return m.playlist_name_taken();
+export function editFailureMessage(failure: EditFailure): string {
+  switch (failure) {
+    case 'too_large':
+      return m.toast_playlist_too_large();
+    case 'gone':
+      return m.playlist_gone();
+    case 'name_taken':
+      return m.playlist_name_taken();
+    case 'failed':
+      return m.toast_playlist_failed();
   }
-  return m.toast_playlist_failed();
 }
 
 export function nameProblemMessage(problem: NameProblem): string {

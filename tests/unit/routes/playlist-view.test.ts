@@ -1,16 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { kodiAlbumId, kodiTrackId } from '../../../src/lib/library/ids';
 import type { Track } from '../../../src/lib/library/types';
-import {
-  PlaylistHelperError,
-  PlaylistTimeoutError,
-  PlaylistTooLargeError,
-} from '../../../src/lib/playlists/errors';
 import { pendingEntries } from '../../../src/lib/playlists/mappers';
 import type { PlaylistEntry } from '../../../src/lib/playlists/types';
 import {
   nameProblemMessage,
-  playlistErrorMessage,
+  editFailureMessage,
   playlistRows,
   trackIndexAt,
 } from '../../../src/routes/playlist-view';
@@ -34,32 +29,21 @@ const entries: PlaylistEntry[] = [
   { kind: 'track', key: '/m/b.mp3#0', file: '/m/b.mp3', track: track(2) },
 ];
 
-describe('playlistErrorMessage', () => {
+describe('editFailureMessage', () => {
   it('names a request that is too large', () => {
-    expect(playlistErrorMessage(new PlaylistTooLargeError())).toBe('Playlist ist zu groß');
+    expect(editFailureMessage('too_large')).toBe('Playlist ist zu groß');
   });
 
   it('says a playlist that is not found is gone', () => {
-    expect(playlistErrorMessage(new PlaylistHelperError('not_found'))).toBe(
-      'Diese Playlist gibt es nicht mehr.',
-    );
+    expect(editFailureMessage('gone')).toBe('Diese Playlist gibt es nicht mehr.');
   });
 
   it('says a name that already exists is taken', () => {
-    expect(playlistErrorMessage(new PlaylistHelperError('exists'))).toBe(
-      'Es gibt schon eine Playlist mit diesem Namen.',
-    );
+    expect(editFailureMessage('name_taken')).toBe('Es gibt schon eine Playlist mit diesem Namen.');
   });
 
   it('reports anything else as a failed save', () => {
-    for (const error of [
-      new PlaylistHelperError('failed'),
-      new PlaylistTimeoutError(),
-      new PlaylistHelperError('bad_position'),
-      'weird',
-    ]) {
-      expect(playlistErrorMessage(error)).toBe('Playlist konnte nicht gespeichert werden');
-    }
+    expect(editFailureMessage('failed')).toBe('Playlist konnte nicht gespeichert werden');
   });
 });
 

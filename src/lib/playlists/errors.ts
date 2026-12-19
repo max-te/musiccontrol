@@ -23,3 +23,14 @@ export class PlaylistTooLargeError extends Error {
     this.name = 'PlaylistTooLargeError';
   }
 }
+
+export type EditFailure = 'too_large' | 'name_taken' | 'gone' | 'failed';
+
+export function editFailureOf(error: unknown): EditFailure {
+  if (error instanceof PlaylistTooLargeError) return 'too_large';
+  if (error instanceof PlaylistHelperError) {
+    if (error.code === 'not_found') return 'gone';
+    if (error.code === 'exists') return 'name_taken';
+  }
+  return 'failed';
+}
