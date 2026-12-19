@@ -2,11 +2,11 @@ import { render } from '@testing-library/svelte';
 import type { Component } from 'svelte';
 import { vi } from 'vitest';
 import type { Services } from '../../src/app/services';
-import { CachedList } from '../../src/lib/library/cached-list.svelte';
 import { liveShelves, type ShelfSize } from '../../src/lib/library/live-shelves';
 import { HISTORY_SHELVES, type Shelf } from '../../src/lib/library/shelves';
 import type { AlbumSummary } from '../../src/lib/library/types';
 import { changeOf, connectionGate, makeLive } from '../../src/lib/live-resource.svelte';
+import { helperGate } from '../../src/lib/playlists/availability';
 import type { PlaylistEditor } from '../../src/lib/playlists/playlist-editor.svelte';
 import { RecentPlaylists } from '../../src/lib/playlists/recent-playlists.svelte';
 import ServicesHost from './ServicesHost.svelte';
@@ -70,6 +70,12 @@ export function stubServices() {
         ? loaders.shelf[shelf]()
         : loaders.page[shelf as (typeof HISTORY_SHELVES)[number]](),
   );
+  const playlists = makeLive(helperGate(gate, connection))(() => playlistService.list(), {
+    on: [
+      (markStale) => gate.onOpen(markStale),
+      (markStale) => playlistService.onChange(() => markStale()),
+    ],
+  });
   const stub = {
     connection,
     playlistService,
@@ -77,7 +83,7 @@ export function stubServices() {
     openPlaylist: vi.fn((_name: string): PlaylistEditor => {
       throw new Error('openPlaylist is not stubbed');
     }),
-    playlists: new CachedList(() => playlistService.list()),
+    playlists,
     recentPlaylists: new RecentPlaylists(),
     playback: { playTracks: vi.fn(async () => {}) },
     queueService: {

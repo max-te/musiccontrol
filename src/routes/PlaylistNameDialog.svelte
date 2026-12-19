@@ -27,13 +27,13 @@
     if (!open) return;
     untrack(() => {
       error = null;
-      // The names are needed to refuse a name that is taken.
-      void playlists.ensureLoaded();
     });
+    // The names are needed to refuse a name that is taken.
+    return playlists.watch();
   });
 
   function submit(raw: string) {
-    const problem = validateName(raw, playlists.items ?? [], current);
+    const problem = validateName(raw, playlists.value ?? [], current);
     error = problem ? nameProblemMessage(problem) : null;
     if (!problem) onsubmit(raw.trim());
   }

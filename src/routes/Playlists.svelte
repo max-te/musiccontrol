@@ -2,11 +2,11 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ListMusic from '@lucide/svelte/icons/list-music';
   import Plus from '@lucide/svelte/icons/plus';
-  import { untrack } from 'svelte';
   import { getServices } from '../app/context';
   import { m } from '../lib/i18n';
   import { playlistsUnsupported } from '../lib/playlists/availability';
   import { hrefFor } from '../lib/router/router.svelte';
+  import ResourceState from '../ui/ResourceState.svelte';
   import LibrarySectionTitle from './LibrarySectionTitle.svelte';
   import { runPlaylistCommand } from './playlist-command';
   import PlaylistNameDialog from './PlaylistNameDialog.svelte';
@@ -16,10 +16,7 @@
   const live = $derived(!playlistsUnsupported(connection));
   let creating = $state(false);
 
-  $effect(() => {
-    // Reload when the tab is shown and on every reconnect; services.ts covers visibility and broadcasts.
-    if (connection.status === 'connected' && live) untrack(() => void playlists.refresh());
-  });
+  $effect(() => playlists.watch());
 
   async function create(name: string) {
     creating = false;
@@ -27,7 +24,7 @@
       await playlistService.create(name, []);
       return true;
     });
-    if (!created) void playlists.refresh();
+    if (!created) playlists.retry();
   }
 </script>
 
@@ -48,29 +45,26 @@
 
 {#if !live}
   <p class="message">{m.playlists_need_websocket()}</p>
-{:else if playlists.error && !playlists.items}
-  <div class="message">
-    <p>{m.playlists_load_error()}</p>
-    <button type="button" class="button primary" onclick={() => void playlists.refresh()}>
-      {m.retry()}
-    </button>
-  </div>
-{:else if playlists.loading && !playlists.items}
-  <p class="message">{m.loading()}</p>
-{:else if playlists.items && playlists.items.length === 0}
-  <p class="message">{m.playlists_empty()}</p>
-{:else if playlists.items}
-  <ul class="list">
-    {#each playlists.items as name (name)}
-      <li>
-        <a class="row" href={hrefFor({ name: 'playlist', playlist: name })}>
-          <ListMusic aria-hidden="true" />
-          <span class="name">{name}</span>
-          <ChevronRight aria-hidden="true" />
-        </a>
-      </li>
-    {/each}
-  </ul>
+{:else}
+  <ResourceState resource={playlists} errorMessage={m.playlists_load_error()}>
+    {#snippet children(names)}
+      {#if names.length === 0}
+        <p class="message">{m.playlists_empty()}</p>
+      {:else}
+        <ul class="list">
+          {#each names as name (name)}
+            <li>
+              <a class="row" href={hrefFor({ name: 'playlist', playlist: name })}>
+                <ListMusic aria-hidden="true" />
+                <span class="name">{name}</span>
+                <ChevronRight aria-hidden="true" />
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    {/snippet}
+  </ResourceState>
 {/if}
 
 <PlaylistNameDialog
@@ -122,10 +116,5 @@
     margin-top: 20vh;
     color: var(--color-text-muted);
     text-align: center;
-  }
-  div.message {
-    display: grid;
-    gap: var(--space-3);
-    justify-items: center;
   }
 </style>

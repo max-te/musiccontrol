@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import { getServices } from '../app/context';
   import { m } from '../lib/i18n';
   import type { Track } from '../lib/library/types';
@@ -20,7 +19,7 @@
   let creatingFor = $state<readonly Track[] | null>(null);
 
   $effect(() => {
-    if (target) untrack(() => void playlists.ensureLoaded());
+    if (target) return playlists.watch();
   });
 
   async function addTo(name: string, tracks: readonly Track[]) {
@@ -43,7 +42,7 @@
 
   const actions = $derived.by((): SheetAction[] => {
     const tracks = target?.tracks ?? [];
-    const { recent, rest } = splitRecent(playlists.items ?? [], recentPlaylists.names);
+    const { recent, rest } = splitRecent(playlists.value ?? [], recentPlaylists.names);
     const grouped = recent.length > 0;
     const entry = (name: string, group: string | undefined): SheetAction => ({
       label: name,
@@ -56,7 +55,7 @@
       disabled,
       onselect: () => (creatingFor = tracks),
     };
-    if (playlists.items === null && playlists.error) {
+    if (playlists.value === null && playlists.error) {
       return [create, { label: m.playlists_load_error(), disabled: true, onselect: () => {} }];
     }
     return [

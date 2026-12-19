@@ -11,7 +11,6 @@ import { loadOverrides, saveOverrides } from '../lib/connection/settings';
 import { KodiApi } from '../lib/kodi/api/api';
 import { HttpTransport } from '../lib/kodi/rpc/http-transport';
 import { WebSocketTransport } from '../lib/kodi/rpc/websocket-transport';
-import { CachedList } from '../lib/library/cached-list.svelte';
 import {
   changeOf,
   connectionGate,
@@ -46,6 +45,7 @@ import { CommandQueue } from '../lib/playback/command-queue';
 import { PlaybackService } from '../lib/playback/playback-service';
 import { VolumeControl } from '../lib/playback/volume-control.svelte';
 import { DEFAULT_VOLUME_MODE } from '../lib/playback/volume-mode';
+import { helperGate } from '../lib/playlists/availability';
 import { PlaylistEditor } from '../lib/playlists/playlist-editor.svelte';
 import { PlaylistService } from '../lib/playlists/playlist-service';
 import { RecentPlaylists } from '../lib/playlists/recent-playlists.svelte';
@@ -82,7 +82,7 @@ export interface Services {
   queueService: QueueService;
   playlistService: PlaylistService;
   openPlaylist: (name: string) => PlaylistEditor;
-  playlists: CachedList<string>;
+  playlists: LiveResource<string[]>;
   recentPlaylists: RecentPlaylists;
   maintenance: LibraryMaintenanceStore;
   router: Router;
@@ -185,7 +185,11 @@ export function createServices(win: Window = window): Services {
     recent: recentPlaylists,
     tracksByFile: () => library.tracksByFile(),
   });
-  const playlists = new CachedList(() => playlistService.list());
+  const playlistsChanged: RefreshTrigger = (markStale) =>
+    playlistService.onChange(() => markStale());
+  const playlists = makeLive(helperGate(gate, connection))(() => playlistService.list(), {
+    on: [reconnected, playlistsChanged],
+  });
   const router = new Router(win, createCoverTransition(win));
   const artwork = (ref: ArtworkRef | undefined) =>
     ref ? artworkUrl(ref, endpoints.httpBase) : undefined;
@@ -199,7 +203,6 @@ export function createServices(win: Window = window): Services {
     startScrollMemory(win),
     player.start(),
     playlistService.start(),
-    playlistService.onChange(() => void playlists.refreshIfLoaded()),
     mediaSession.start(),
     maintenance.start(),
     maintenance.onJobFinished(() => {
@@ -217,14 +220,12 @@ export function createServices(win: Window = window): Services {
         .catch(logBackground('Maintenance resync'));
       void search.run();
       void mirror.check();
-      void playlists.refreshIfLoaded();
     }),
   ];
 
   const onVisibility = () => {
     if (win.document.visibilityState === 'visible') {
       void connection.enterForeground();
-      void playlists.refreshIfLoaded();
     } else {
       connection.enterBackground();
     }
