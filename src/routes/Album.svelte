@@ -8,6 +8,7 @@
   import ArtistLink from '../ui/ArtistLink.svelte';
   import ArtworkBackdrop from '../ui/ArtworkBackdrop.svelte';
   import Cover from '../ui/Cover.svelte';
+  import { ALBUM_COVER_ID } from '../ui/cover-transition';
   import { formatDuration } from '../ui/format';
   import IconButton from '../ui/IconButton.svelte';
   import TrackRow from '../ui/TrackRow.svelte';
@@ -62,6 +63,7 @@
   <header>
     <ArtworkBackdrop src={artwork(album.artwork)} hue={placeholderFor(album.title).hue} />
     <Cover
+      id={ALBUM_COVER_ID}
       src={artwork(album.artwork)}
       placeholder={placeholderFor(album.title)}
       alt=""

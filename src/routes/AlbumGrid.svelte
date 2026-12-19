@@ -54,8 +54,10 @@
     scroll-margin-top: calc(var(--safe-top) + var(--space-4));
     content-visibility: auto;
   }
-  /* Always rendered, so the rows know the tile height from the first layout. */
-  li:first-child {
+  /* Always rendered, so the rows know the tile height from the first layout. A morphing cover is
+     rendered too, because a view transition ignores skipped content. */
+  li:first-child,
+  li:has(:global(.morphing-cover)) {
     content-visibility: visible;
   }
 </style>

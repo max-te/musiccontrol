@@ -115,6 +115,15 @@ a {
   white-space: nowrap;
 }
 
+/* cover-transition.ts sets this class on the album cover that a view transition morphs. */
+.morphing-cover {
+  view-transition-name: album-cover;
+}
+::view-transition-group(album-cover) {
+  animation-duration: 350ms;
+  animation-timing-function: var(--ease);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

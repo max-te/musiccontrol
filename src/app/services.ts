@@ -39,6 +39,7 @@ import { QueueService } from '../lib/queue/queue-service';
 import { QueueStore } from '../lib/queue/queue-store.svelte';
 import { Router } from '../lib/router/router.svelte';
 import { startScrollMemory } from '../lib/router/scroll-memory';
+import { createCoverTransition } from '../ui/cover-transition';
 
 export interface Services {
   connection: Connection;
@@ -146,7 +147,7 @@ export function createServices(win: Window = window): Services {
     tracksByFile: () => library.tracksByFile(),
   });
   const playlists = new CachedList(() => playlistService.list());
-  const router = new Router(win);
+  const router = new Router(win, createCoverTransition(win));
   const artwork = (ref: ArtworkRef | undefined) =>
     ref ? artworkUrl(ref, endpoints.httpBase) : undefined;
   const mediaSession = new MediaSessionBridge(win, {

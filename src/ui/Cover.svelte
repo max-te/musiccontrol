@@ -4,11 +4,13 @@
     placeholder,
     alt = '',
     size = 'tile',
+    id,
   }: {
     src?: string;
     placeholder: { initials: string; hue: number };
     alt?: string;
     size?: 'thumb' | 'tile' | 'hero';
+    id?: string;
   } = $props();
 
   // The load state is stored per src instead of being reset in an effect. A parent that passes
@@ -27,7 +29,7 @@
   });
 </script>
 
-<div class="cover {size}" style:--hue={placeholder.hue}>
+<div class="cover {size}" {id} style:--hue={placeholder.hue}>
   {#if src && !failed}
     <!-- draggable="false" and -webkit-user-drag: none stop native image drag from hijacking sheet drag gestures (and crashing WebKit); keep both. -->
     <img
