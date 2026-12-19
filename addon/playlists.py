@@ -100,9 +100,9 @@ def write_playlist(path: bytes, files: list[str]) -> None:
         raise
 
 
-def save(folder: str, name: str, entries: list[str], rpc: Callable[[str, dict], dict], must_be_new: bool) -> dict:
+def create(folder: str, name: str, entries: list[str], rpc: Callable[[str, dict], dict]) -> dict:
     path = path_of(folder, name)
-    if must_be_new and os.path.exists(path):
+    if os.path.exists(path):
         raise PlaylistError("exists")
     files = [resolve_entry(entry, rpc) for entry in entries]
     write_playlist(path, files)
@@ -183,8 +183,8 @@ def run_command(
         return {"changed": [], "files": read_paths(path_of(folder, check_name(args[0])))}
     if command == "look_up":
         return {"changed": [], "entries": look_up_entries(args, rpc, progress)}
-    if command in ("create", "save") and len(args) >= 1:
-        return save(folder, check_name(args[0]), args[1:], rpc, must_be_new=command == "create")
+    if command == "create" and len(args) >= 1:
+        return create(folder, check_name(args[0]), args[1:], rpc)
     if command == "append" and len(args) >= 1:
         return append(folder, check_name(args[0]), args[1:], rpc)
     if command == "rename" and len(args) == 2:

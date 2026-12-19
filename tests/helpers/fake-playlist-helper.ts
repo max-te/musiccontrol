@@ -169,11 +169,10 @@ export class FakeHelper {
         return { changed: [], files: this.#playlist(checkName(first)).map((entry) => entry.file) };
       case 'look_up':
         return { changed: [], entries: args.map((file) => this.#lookUp(file)) };
-      case 'create':
-      case 'save': {
+      case 'create': {
         if (args.length < 1) break;
         const name = checkName(first);
-        if (command === 'create' && this.playlists.has(name)) throw new Rejection('exists');
+        if (this.playlists.has(name)) throw new Rejection('exists');
         const files = args.slice(1).map((entry) => this.#resolve(entry));
         this.playlists.set(
           name,

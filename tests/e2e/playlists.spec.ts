@@ -294,13 +294,20 @@ test('another device sees changes without reloading', async ({ page, browser }, 
   }
 });
 
-/** Saves, reads, renames and deletes through the helper; Kodi re-parses every argument. */
+/** Creates, appends, reads, renames and deletes through the helper; Kodi re-parses every argument. */
 async function roundTripName(name: string, renamed: string) {
   const songs = await zweiSeitenSongArgs();
-  expect(await callHelper('create', name, ...songs)).toMatchObject({ ok: true, changed: [name] });
-  const reversed = [...songs].reverse();
-  expect(await callHelper('save', name, ...reversed)).toMatchObject({ ok: true, changed: [name] });
-  expect(await storedTitles(name)).toEqual([...ZWEI_SEITEN].reverse());
+  const rest = songs.slice(2);
+  expect(await callHelper('create', name, ...songs.slice(0, 2))).toMatchObject({
+    ok: true,
+    changed: [name],
+  });
+  expect(await callHelper('append', name, ...rest)).toMatchObject({
+    ok: true,
+    changed: [name],
+    added: rest.length,
+  });
+  expect(await storedTitles(name)).toEqual(ZWEI_SEITEN);
   expect(await storedNames()).toEqual([name]);
   expect(await callHelper('rename', name, renamed)).toMatchObject({
     ok: true,

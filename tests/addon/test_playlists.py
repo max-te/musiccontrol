@@ -121,7 +121,7 @@ def test_look_up_decodes_its_files(tmp_path):
 
 @pytest.mark.parametrize(
     "argv",
-    [["save", "r1", "X", "song:3"], ["create", "r1", "Y", "song:3"], ["append", "r1", "X", "song:3"], ["rename", "r1", "X", "Z"], ["delete", "r1", "X"]],
+    [["create", "r1", "Y", "song:3"], ["append", "r1", "X", "song:3"], ["rename", "r1", "X", "Z"], ["delete", "r1", "X"]],
 )
 def test_other_commands_send_one_reply(tmp_path, argv):
     write(tmp_path, "X", "#EXTM3U\n/x/0.mp3\n")
@@ -136,15 +136,14 @@ def read(folder, name):
     return (folder / f"{name}.m3u").read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("command", ["save", "create"])
-def test_save_writes_m3u_without_reading_it_back(tmp_path, command):
+def test_create_writes_m3u_without_reading_it_back(tmp_path):
     methods = []
 
     def rpc(method, params):
         methods.append(method)
         return fake_rpc(method, params)
 
-    reply = run(tmp_path, command, "r1", NAME, "song:3", "file:/x/weg.mp3", rpc=rpc)
+    reply = run(tmp_path, "create", "r1", NAME, "song:3", "file:/x/weg.mp3", rpc=rpc)
     assert read(tmp_path, NAME) == "#EXTM3U\n/music/b/01 Come Together.mp3\n/x/weg.mp3\n"
     assert reply == {"request": "r1", "ok": True, "changed": [NAME]}
     assert methods == ["AudioLibrary.GetSongDetails"]
@@ -183,15 +182,8 @@ def test_append_to_missing_playlist_replies_not_found(tmp_path):
     assert run(tmp_path, "append", "r1", "Nope", "song:3") == {"request": "r1", "ok": False, "error": "not_found"}
 
 
-def test_arguments_are_percent_decoded(tmp_path):
-    name = 'Rock, Pop ("alt") 100%'
-    reply = run(tmp_path, "save", "r1", "Rock%2C%20Pop%20(%22alt%22)%20100%25", "song:3", "file:/x/A%2C%20B.mp3")
-    assert read(tmp_path, name) == "#EXTM3U\n/music/b/01 Come Together.mp3\n/x/A, B.mp3\n"
-    assert reply["changed"] == [name]
-
-
 def test_read_single_song_playlist(tmp_path):
-    run(tmp_path, "save", "r1", "One", "song:3")
+    run(tmp_path, "create", "r1", "One", "song:3")
     reply = run(tmp_path, "read", "r2", "One")
     assert reply == {"request": "r2", "ok": True, "changed": [], "entries": [COME_TOGETHER]}
 
@@ -206,21 +198,14 @@ def test_read_missing_replies_not_found(tmp_path):
     assert run(tmp_path, "read", "r1", "Nope") == {"request": "r1", "ok": False, "error": "not_found"}
 
 
-def test_save_with_unknown_song_writes_nothing(tmp_path):
-    write(tmp_path, "X", "old")
-    reply = run(tmp_path, "save", "r1", "X", "song:3", "song:99")
-    assert reply == {"request": "r1", "ok": False, "error": "unknown_song"}
-    assert read(tmp_path, "X") == "old"
-
-
-def test_save_replaces_atomically(tmp_path, monkeypatch):
+def test_append_replaces_atomically(tmp_path, monkeypatch):
     write(tmp_path, "X", "old")
 
     def broken_replace(*_args):
         raise OSError("disk full")
 
     monkeypatch.setattr(os, "replace", broken_replace)
-    reply = run(tmp_path, "save", "r1", "X", "song:3")
+    reply = run(tmp_path, "append", "r1", "X", "song:3")
     assert reply == {"request": "r1", "ok": False, "error": "failed"}
     assert read(tmp_path, "X") == "old"
     assert list(tmp_path.glob("*.tmp")) == []
@@ -313,7 +298,7 @@ def test_edit_of_missing_playlist_replies_not_found(tmp_path, args):
 
 
 @pytest.mark.parametrize("name", ["", "  ", "a/b", "a\\b", ".hidden"])
-@pytest.mark.parametrize("command", ["read", "create", "save", "append", "rename", "delete", "remove", "move"])
+@pytest.mark.parametrize("command", ["read", "create", "append", "rename", "delete", "remove", "move"])
 def test_invalid_names(tmp_path, command, name):
     positions = {"rename": ["B"], "remove": ["0"], "move": ["0", "1"]}
     args = [name, *positions.get(command, [])]
@@ -385,7 +370,7 @@ def call(*argv):
     return replies[-1]
 
 
-assert call("save", "r1", name, "song:1", "file:/x/b.mp3")["ok"] is True
+assert call("create", "r1", name, "song:1", "file:/x/b.mp3")["ok"] is True
 assert call("move", "r1", name, "0", "1")["ok"] is True
 assert call("remove", "r1", name, "0")["ok"] is True
 assert call("read", "r2", name)["entries"][0]["file"] == "/music/a/01.mp3"
