@@ -13,7 +13,7 @@
     "test:watch": "vitest watch",
     "test:addon": "uv run --with pytest pytest -q tests/addon",
     "test:parity": "KODI_PARITY_URL=${KODI_URL:-http://localhost:8080} vitest run tests/integration",
-    "test:e2e": "playwright test",
+    "test:e2e": "pnpm run build && playwright test",
     "test:e2e:docker": "scripts/e2e-docker.sh",
     "check": "tsrs -p tsconfig.node.json && svelte-check --tsconfig ./tsconfig.json",
     "lint": "oxfmt --check && oxlint",

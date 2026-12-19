@@ -54,4 +54,5 @@ else
   args+=(--user "$(id -u):$(id -g)" --group-add "$(stat -c %g "$socket")" -e HOME=/tmp)
 fi
 
+pnpm run build
 docker run "${args[@]}" "mcr.microsoft.com/playwright:v${version}-noble" npx playwright test "$@"
