@@ -28,3 +28,15 @@ UI turns it into text; nothing outside `src/lib/playlists` reads helper error co
 Protocol case
 : A checked-in example of one helper request, with the playlists before, the messages sent and the
 playlists after. The helper's tests and FakeHelper's tests run every case.
+
+## Live resources
+
+Live resource
+: Library data that decides itself when to read: on its refresh triggers, when a page watches it, and
+when the connection returns while the page is visible. Routes only watch it and show `value`,
+`error` and `loading`. This "live" is not the live library source (`library.source === 'live'`),
+which reads Kodi directly instead of the mirror.
+
+Refresh trigger
+: An event that marks a live resource stale, such as a finished library scan, a reconnect or a
+playlist broadcast. A stale resource reads when it is watched and the page is visible and connected.
