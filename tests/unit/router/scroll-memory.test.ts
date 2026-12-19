@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startScrollMemory } from '../../../src/lib/router/scroll-memory';
 import { ENTRY_CHANGE_EVENT } from '../../../src/lib/router/router.svelte';
@@ -87,36 +88,36 @@ describe('startScrollMemory', () => {
     expect(setup().history.scrollRestoration).toBe('manual');
   });
 
-  it('opens a new page at the top', () => {
+  it('opens a new page at the top once it has rendered, without waiting for a frame', async () => {
     const win = setup();
     win.scroll(2400);
     win.open();
-    win.runFrames();
+    await tick();
     expect(win.scrollY).toBe(0);
   });
 
-  it('returns to the position a page was left at when going back', () => {
+  it('returns to the position a page was left at when going back', async () => {
     const win = setup();
     win.scroll(2400);
     win.open();
-    win.runFrames();
+    await tick();
     win.scroll(300);
     win.back();
-    win.runFrames();
+    await tick();
     expect(win.scrollY).toBe(2400);
     win.forward();
-    win.runFrames();
+    await tick();
     expect(win.scrollY).toBe(300);
   });
 
-  it('keeps trying while the page is still too short to scroll that far', () => {
+  it('keeps trying while the page is still too short to scroll that far', async () => {
     const win = setup();
     win.scroll(2400);
     win.open();
-    win.runFrames();
+    await tick();
     win.pageHeight = 800;
     win.back();
-    win.runFrames();
+    await tick();
     expect(win.scrollY).toBe(800);
     win.pageHeight = 10_000;
     win.runFrames();
@@ -124,37 +125,38 @@ describe('startScrollMemory', () => {
     expect(win.frames.size).toBe(0);
   });
 
-  it('stops restoring when the user touches the page', () => {
+  it('stops restoring when the user touches the page', async () => {
     const win = setup();
     win.scroll(2400);
     win.open();
-    win.runFrames();
+    await tick();
     win.pageHeight = 800;
     win.back();
-    win.runFrames();
+    await tick();
     win.dispatchEvent(new Event('touchstart'));
     win.pageHeight = 10_000;
     win.runFrames();
     expect(win.scrollY).toBe(800);
   });
 
-  it('ignores the scrolls it causes itself', () => {
+  it('ignores the scrolls it causes itself', async () => {
     const win = setup();
     win.scroll(2400);
     win.open();
     // A clamp while the new page renders must not overwrite anything.
     win.dispatchEvent(new Event('scroll'));
-    win.runFrames();
+    await tick();
     win.back();
-    win.runFrames();
+    await tick();
     expect(win.scrollY).toBe(2400);
   });
 
-  it('stops listening when stopped', () => {
+  it('stops listening when stopped', async () => {
     const win = setup();
     stop!();
     win.scroll(2400);
     win.open();
+    await tick();
     win.runFrames();
     expect(win.scrollY).toBe(2400);
   });

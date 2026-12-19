@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { ENTRY_CHANGE_EVENT } from './router.svelte';
 
 /** How long a restore keeps retrying while the restored page is still too short (lists still rendering). */
@@ -81,8 +82,11 @@ export function startScrollMemory(win: Window = window): () => void {
     win.addEventListener('touchstart', finish, { passive: true });
     win.addEventListener('wheel', finish, { passive: true });
     win.addEventListener('keydown', finish);
-    // Wait a frame so the new route has rendered.
-    frame = win.requestAnimationFrame(step);
+    // Wait until Svelte has rendered the new route, but not for a frame. A view transition captures
+    // the new page before that frame, so the position must be right by then.
+    void tick().then(() => {
+      if (restoring === handle) step();
+    });
   }
 
   function onEntryChange() {
