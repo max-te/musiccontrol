@@ -109,6 +109,21 @@ def save(folder: str, name: str, entries: list[str], rpc: Callable[[str, dict], 
     return {"changed": [name]}
 
 
+def append(folder: str, name: str, entries: list[str], rpc: Callable[[str, dict], dict]) -> dict:
+    path = path_of(folder, name)
+    files = read_paths(path)
+    known = set(files)
+    added: list[str] = []
+    for entry in entries:
+        file = resolve_entry(entry, rpc)
+        if file not in known:
+            known.add(file)
+            added.append(file)
+    if added:
+        write_playlist(path, files + added)
+    return {"changed": [name] if added else [], "added": len(added)}
+
+
 def position_in(files: list[str], raw: str) -> int:
     if not raw.isdecimal():
         raise ValueError(f"bad position: {raw}")
@@ -170,6 +185,8 @@ def run_command(
         return {"changed": [], "entries": look_up_entries(args, rpc, progress)}
     if command in ("create", "save") and len(args) >= 1:
         return save(folder, check_name(args[0]), args[1:], rpc, must_be_new=command == "create")
+    if command == "append" and len(args) >= 1:
+        return append(folder, check_name(args[0]), args[1:], rpc)
     if command == "rename" and len(args) == 2:
         old, new = check_name(args[0]), check_name(args[1])
         return rename(folder, old, new)

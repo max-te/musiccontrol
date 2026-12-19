@@ -1622,6 +1622,312 @@
         }
       ],
       "after": {}
+    },
+    {
+      "name": "append_adds_new_songs",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3"
+        ]
+      },
+      "request": [
+        "append",
+        "r1",
+        "X",
+        "song:3",
+        "song:4"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [
+            "X"
+          ],
+          "added": 2
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/b/01 Come Together.mp3",
+          "/music/c/Straße.mp3"
+        ]
+      }
+    },
+    {
+      "name": "append_skips_files_already_present",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3"
+        ]
+      },
+      "request": [
+        "append",
+        "r1",
+        "X",
+        "song:2",
+        "song:3"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [
+            "X"
+          ],
+          "added": 1
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/b/01 Come Together.mp3"
+        ]
+      }
+    },
+    {
+      "name": "append_skips_repeats_in_the_request",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3"
+        ]
+      },
+      "request": [
+        "append",
+        "r1",
+        "X",
+        "song:3",
+        "song:3",
+        "file:/music/b/01%20Come%20Together.mp3"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [
+            "X"
+          ],
+          "added": 1
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/b/01 Come Together.mp3"
+        ]
+      }
+    },
+    {
+      "name": "append_with_nothing_new_changes_nothing",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3"
+        ]
+      },
+      "request": [
+        "append",
+        "r1",
+        "X",
+        "song:1",
+        "song:2"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [],
+          "added": 0
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3"
+        ]
+      }
+    },
+    {
+      "name": "append_without_entries",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3"
+        ]
+      },
+      "request": [
+        "append",
+        "r1",
+        "X"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [],
+          "added": 0
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3"
+        ]
+      }
+    },
+    {
+      "name": "append_with_unknown_song_writes_nothing",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3"
+        ]
+      },
+      "request": [
+        "append",
+        "r1",
+        "X",
+        "song:3",
+        "song:99"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "unknown_song"
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3"
+        ]
+      }
+    },
+    {
+      "name": "append_to_missing_playlist",
+      "playlists": {},
+      "request": [
+        "append",
+        "r1",
+        "X",
+        "song:3"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "not_found"
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "append_a_file_outside_the_library",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3"
+        ]
+      },
+      "request": [
+        "append",
+        "r1",
+        "X",
+        "file:/x/weg.mp3"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [
+            "X"
+          ],
+          "added": 1
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/x/weg.mp3"
+        ]
+      }
+    },
+    {
+      "name": "append_keeps_duplicates_already_in_the_playlist",
+      "playlists": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3"
+        ]
+      },
+      "request": [
+        "append",
+        "r1",
+        "X",
+        "song:3"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": true,
+          "changed": [
+            "X"
+          ],
+          "added": 1
+        }
+      ],
+      "after": {
+        "X": [
+          "/music/a/01.mp3",
+          "/music/a/02.mp3",
+          "/music/a/01.mp3",
+          "/music/b/01 Come Together.mp3"
+        ]
+      }
+    },
+    {
+      "name": "append_with_invalid_name",
+      "playlists": {},
+      "request": [
+        "append",
+        "r1",
+        "a%2Fb",
+        "song:3"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "invalid_name"
+        }
+      ],
+      "after": {}
+    },
+    {
+      "name": "append_without_name",
+      "playlists": {},
+      "request": [
+        "append",
+        "r1"
+      ],
+      "messages": [
+        {
+          "request": "r1",
+          "ok": false,
+          "error": "failed"
+        }
+      ],
+      "after": {}
     }
   ]
 }

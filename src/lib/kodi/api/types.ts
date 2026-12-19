@@ -29,7 +29,14 @@ export type HelperErrorCode =
   | 'failed';
 export type HelperEntry = { file: string; song: KodiSong | null };
 export type HelperReply =
-  | { request: string; ok: true; changed: string[]; entries?: HelperEntry[]; files?: string[] }
+  | {
+      request: string;
+      ok: true;
+      changed: string[];
+      entries?: HelperEntry[];
+      files?: string[];
+      added?: number;
+    }
   | { request: string; ok: false; error: HelperErrorCode };
 /**
  * Sent before the reply. `read` sends all `files` first, then each batch of looked-up `entries`.

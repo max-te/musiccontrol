@@ -155,7 +155,7 @@ export class FakeHelper {
   #run(
     command: string,
     args: string[],
-  ): { changed: string[]; entries?: HelperEntry[]; files?: string[] } {
+  ): { changed: string[]; entries?: HelperEntry[]; files?: string[]; added?: number } {
     const [first = '', second = '', third = ''] = args;
     switch (command) {
       case 'read':
@@ -180,6 +180,20 @@ export class FakeHelper {
           files.map((file) => this.#lookUp(file)),
         );
         return { changed: [name] };
+      }
+      case 'append': {
+        if (args.length < 1) break;
+        const name = checkName(first);
+        const entries = this.#playlist(name);
+        const known = new Set(entries.map((entry) => entry.file));
+        const added: string[] = [];
+        for (const file of args.slice(1).map((entry) => this.#resolve(entry))) {
+          if (known.has(file)) continue;
+          known.add(file);
+          added.push(file);
+        }
+        entries.push(...added.map((file) => this.#lookUp(file)));
+        return { changed: added.length > 0 ? [name] : [], added: added.length };
       }
       case 'rename': {
         if (args.length !== 2) break;

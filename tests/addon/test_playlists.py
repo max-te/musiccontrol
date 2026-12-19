@@ -121,7 +121,7 @@ def test_look_up_decodes_its_files(tmp_path):
 
 @pytest.mark.parametrize(
     "argv",
-    [["save", "r1", "X", "song:3"], ["create", "r1", "Y", "song:3"], ["rename", "r1", "X", "Z"], ["delete", "r1", "X"]],
+    [["save", "r1", "X", "song:3"], ["create", "r1", "Y", "song:3"], ["append", "r1", "X", "song:3"], ["rename", "r1", "X", "Z"], ["delete", "r1", "X"]],
 )
 def test_other_commands_send_one_reply(tmp_path, argv):
     write(tmp_path, "X", "#EXTM3U\n/x/0.mp3\n")
@@ -148,6 +148,39 @@ def test_save_writes_m3u_without_reading_it_back(tmp_path, command):
     assert read(tmp_path, NAME) == "#EXTM3U\n/music/b/01 Come Together.mp3\n/x/weg.mp3\n"
     assert reply == {"request": "r1", "ok": True, "changed": [NAME]}
     assert methods == ["AudioLibrary.GetSongDetails"]
+
+
+def test_append_resolves_songs_and_writes_once(tmp_path, monkeypatch):
+    write(tmp_path, "X", "#EXTM3U\n/x/0.mp3\n")
+    writes = []
+    original = playlists.write_playlist
+    monkeypatch.setattr(playlists, "write_playlist", lambda path, files: (writes.append(files), original(path, files)))
+    reply = run(tmp_path, "append", "r1", "X", "song:3", "song:1")
+    assert reply == {"request": "r1", "ok": True, "changed": ["X"], "added": 2}
+    assert read(tmp_path, "X") == "#EXTM3U\n/x/0.mp3\n/music/b/01 Come Together.mp3\n/music/a/01.mp3\n"
+    assert len(writes) == 1
+
+
+def test_append_without_new_files_does_not_write(tmp_path, monkeypatch):
+    write(tmp_path, "X", "#EXTM3U\n/music/b/01 Come Together.mp3\n")
+
+    def no_write(*_args):
+        raise AssertionError("wrote the playlist")
+
+    monkeypatch.setattr(playlists, "write_playlist", no_write)
+    reply = run(tmp_path, "append", "r1", "X", "song:3", "file:/music/b/01 Come Together.mp3")
+    assert reply == {"request": "r1", "ok": True, "changed": [], "added": 0}
+
+
+def test_append_with_unknown_song_writes_nothing(tmp_path):
+    write(tmp_path, "X", "old\n")
+    reply = run(tmp_path, "append", "r1", "X", "song:3", "song:99")
+    assert reply == {"request": "r1", "ok": False, "error": "unknown_song"}
+    assert read(tmp_path, "X") == "old\n"
+
+
+def test_append_to_missing_playlist_replies_not_found(tmp_path):
+    assert run(tmp_path, "append", "r1", "Nope", "song:3") == {"request": "r1", "ok": False, "error": "not_found"}
 
 
 def test_arguments_are_percent_decoded(tmp_path):
@@ -280,7 +313,7 @@ def test_edit_of_missing_playlist_replies_not_found(tmp_path, args):
 
 
 @pytest.mark.parametrize("name", ["", "  ", "a/b", "a\\b", ".hidden"])
-@pytest.mark.parametrize("command", ["read", "create", "save", "rename", "delete", "remove", "move"])
+@pytest.mark.parametrize("command", ["read", "create", "save", "append", "rename", "delete", "remove", "move"])
 def test_invalid_names(tmp_path, command, name):
     positions = {"rename": ["B"], "remove": ["0"], "move": ["0", "1"]}
     args = [name, *positions.get(command, [])]
