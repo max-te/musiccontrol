@@ -15,7 +15,7 @@
     "test:parity": "KODI_PARITY_URL=${KODI_URL:-http://localhost:8080} vitest run tests/integration",
     "test:e2e": "playwright test",
     "test:e2e:docker": "scripts/e2e-docker.sh",
-    "check": "svelte-check --tsconfig ./tsconfig.json && tsrs -p tsconfig.node.json",
+    "check": "tsrs -p tsconfig.node.json && svelte-check --tsconfig ./tsconfig.json",
     "lint": "oxfmt --check && oxlint",
     "fix": "oxfmt && oxlint --fix",
     "sample:generate": "uv run tools/sample-library/generate.py tools/sample-library/library.yaml tools/sample-library/out",
