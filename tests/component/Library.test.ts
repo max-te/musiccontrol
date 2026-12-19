@@ -124,8 +124,7 @@ describe('Library', () => {
     renderWithServices(stub.services, Library, {});
     expect(screen.getByRole('button', { name: 'Zufallsmix' })).toBeDisabled();
     expect(loads(stub)).toEqual({ played: 0, added: 0, top: 0, random: 0 });
-    stub.connection.status = 'connected';
-    flushSync();
+    stub.connection.connect();
     await waitFor(() => expect(loads(stub)).toEqual({ played: 1, added: 1, top: 1, random: 1 }));
   });
 
@@ -135,8 +134,7 @@ describe('Library', () => {
     await waitFor(() => expect(loads(stub)).toEqual({ played: 1, added: 1, top: 1, random: 1 }));
     stub.connection.status = 'reconnecting';
     flushSync();
-    stub.connection.status = 'connected';
-    flushSync();
+    stub.connection.connect();
     await waitFor(() => expect(loads(stub)).toEqual({ played: 2, added: 2, top: 2, random: 1 }));
   });
 
@@ -147,8 +145,7 @@ describe('Library', () => {
     await screen.findByText('Einige Listen konnten nicht geladen werden.');
     stub.connection.status = 'reconnecting';
     flushSync();
-    stub.connection.status = 'connected';
-    flushSync();
+    stub.connection.connect();
     await waitFor(() => expect(stub.shelves.random.load).toHaveBeenCalledTimes(2));
   });
 

@@ -3,17 +3,36 @@ import type { Component } from 'svelte';
 import { vi } from 'vitest';
 import type { Services } from '../../src/app/services';
 import { CachedList } from '../../src/lib/library/cached-list.svelte';
+import { liveShelves, type ShelfSize } from '../../src/lib/library/live-shelves';
+import { HISTORY_SHELVES, type Shelf } from '../../src/lib/library/shelves';
 import type { AlbumSummary } from '../../src/lib/library/types';
+import { changeOf, connectionGate, makeLive } from '../../src/lib/live-resource.svelte';
 import type { PlaylistEditor } from '../../src/lib/playlists/playlist-editor.svelte';
 import { RecentPlaylists } from '../../src/lib/playlists/recent-playlists.svelte';
 import ServicesHost from './ServicesHost.svelte';
 import { StubConnection } from './stub-connection.svelte';
 import { StubPlayer } from './stub-player.svelte';
 
-/** A shelf list whose loader resolves to no albums until a test replaces it. */
-function shelfList() {
-  const load = vi.fn(async (): Promise<AlbumSummary[]> => []);
-  return Object.assign(new CachedList(load), { load });
+/** Loaders that resolve to no albums until a test replaces them, one per shelf and size. */
+function shelfLoaders() {
+  const loader = () => vi.fn(async (): Promise<AlbumSummary[]> => []);
+  return {
+    shelf: { played: loader(), added: loader(), top: loader(), random: loader() },
+    page: { played: loader(), added: loader(), top: loader() },
+  };
+}
+
+/** Gives each resource the mock that loads it, so tests can set and count its reads. */
+function withLoads<K extends string, R extends object, L>(
+  resources: Record<K, R>,
+  loads: Record<K, L>,
+): Record<K, R & { load: L }> {
+  return Object.fromEntries(
+    (Object.keys(resources) as K[]).map((key) => [
+      key,
+      Object.assign(resources[key], { load: loads[key] }),
+    ]),
+  ) as Record<K, R & { load: L }>;
 }
 
 /** The members the screens under test use; everything else is left out. */
@@ -33,8 +52,26 @@ export function stubServices() {
       return () => changeListeners.delete(listener);
     }),
   };
+  const connection = new StubConnection();
+  const player = new StubPlayer();
+  const loaders = shelfLoaders();
+  const gate = connectionGate(connection, window);
+  const live = makeLive(gate);
+  const { shelves, shelfPages } = liveShelves(
+    live,
+    {
+      // The stub has no maintenance jobs.
+      scanFinished: () => () => {},
+      reconnected: (markStale) => gate.onOpen(markStale),
+      trackChanged: changeOf(() => player.item?.trackId),
+    },
+    (shelf: Shelf, size: ShelfSize) =>
+      size === 'shelf'
+        ? loaders.shelf[shelf]()
+        : loaders.page[shelf as (typeof HISTORY_SHELVES)[number]](),
+  );
   const stub = {
-    connection: new StubConnection(),
+    connection,
     playlistService,
     /** Screens that open a playlist need a test to say how; see Playlist.test.ts. */
     openPlaylist: vi.fn((_name: string): PlaylistEditor => {
@@ -48,18 +85,9 @@ export function stubServices() {
       addToQueue: vi.fn(async () => {}),
       startPartyMode: vi.fn(async () => {}),
     },
-    player: new StubPlayer(),
-    shelves: {
-      played: shelfList(),
-      added: shelfList(),
-      top: shelfList(),
-      random: shelfList(),
-    },
-    shelfPages: {
-      played: shelfList(),
-      added: shelfList(),
-      top: shelfList(),
-    },
+    player,
+    shelves: withLoads(shelves, loaders.shelf),
+    shelfPages: withLoads(shelfPages, loaders.page),
     router: { navigate: vi.fn(), replace: vi.fn() },
     artwork: () => undefined,
   };

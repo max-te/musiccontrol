@@ -13,16 +13,17 @@ import { HttpTransport } from '../lib/kodi/rpc/http-transport';
 import { WebSocketTransport } from '../lib/kodi/rpc/websocket-transport';
 import { CachedList } from '../lib/library/cached-list.svelte';
 import {
+  changeOf,
   connectionGate,
   makeLive,
   type LiveResource,
   type RefreshTrigger,
 } from '../lib/live-resource.svelte';
+import { liveShelves } from '../lib/library/live-shelves';
 import { KodiLiveRepository } from '../lib/library/kodi-live-repository';
 import { LibraryMaintenanceStore } from '../lib/library/maintenance.svelte';
 import { SEARCH_DELAY_MS, SearchStore } from '../lib/library/search-store.svelte';
 import {
-  HISTORY_SHELVES,
   loadShelf,
   SEE_ALL_LIMIT,
   SHELF_LIMIT,
@@ -69,9 +70,9 @@ export interface Services {
   artist: (id: ArtistId) => LiveResource<ArtistDetail>;
   genre: (id: GenreId) => LiveResource<GenreAlbums>;
   /** The Library page shelves. */
-  shelves: Record<Shelf, CachedList<AlbumSummary>>;
+  shelves: Record<Shelf, LiveResource<AlbumSummary[]>>;
   /** The longer lists on the see-all pages. */
-  shelfPages: Record<HistoryShelf, CachedList<AlbumSummary>>;
+  shelfPages: Record<HistoryShelf, LiveResource<AlbumSummary[]>>;
   search: SearchStore;
   playback: PlaybackService;
   volumeControl: VolumeControl;
@@ -131,9 +132,10 @@ export function createServices(win: Window = window): Services {
   const reconnected: RefreshTrigger = (markStale) => gate.onOpen(markStale);
   // With a mirror, the lists refresh when the new snapshot arrives. A mirror that can no longer be
   // saved keeps answering as of its last sync until the app is reopened (spec §8).
+  const scanFinished: RefreshTrigger = (markStale) => maintenance.onJobFinished(markStale);
   const libraryChanged: RefreshTrigger = (markStale) => {
     const stops = [
-      maintenance.onJobFinished(() => {
+      scanFinished(() => {
         if (library.source === 'live') markStale();
       }),
       library.onSnapshotChanged(markStale),
@@ -149,22 +151,18 @@ export function createServices(win: Window = window): Services {
     on: [libraryChanged, reconnected],
     staleWhenUnwatched: true,
   };
-  const shelfList = (shelf: Shelf, limit: number) =>
-    new CachedList(() => loadShelf(api, shelf, limit));
-  const shelves = {
-    played: shelfList('played', SHELF_LIMIT),
-    added: shelfList('added', SHELF_LIMIT),
-    top: shelfList('top', SHELF_LIMIT),
-    random: shelfList('random', SHELF_LIMIT),
-  };
-  const shelfPages = Object.fromEntries(
-    HISTORY_SHELVES.map((shelf) => [shelf, shelfList(shelf, SEE_ALL_LIMIT)]),
-  ) as Record<HistoryShelf, CachedList<AlbumSummary>>;
+  const player = new PlayerStore(api);
+  const trackChanged = changeOf(() => player.item?.trackId);
+  // Shelves always come from Kodi, so they refresh whatever the library source is.
+  const { shelves, shelfPages } = liveShelves(
+    live,
+    { scanFinished, reconnected, trackChanged },
+    (shelf, size) => loadShelf(api, shelf, size === 'shelf' ? SHELF_LIMIT : SEE_ALL_LIMIT),
+  );
   const search = new SearchStore(library, {
     isConnected: () => connection.status === 'connected',
     delayMs: () => (library.source === 'mirror' ? 0 : SEARCH_DELAY_MS),
   });
-  const player = new PlayerStore(api);
   const commands = new CommandQueue();
   const playback = new PlaybackService(api, {
     activePlayerId: () => player.playerId,
@@ -206,10 +204,6 @@ export function createServices(win: Window = window): Services {
     maintenance.start(),
     maintenance.onJobFinished(() => {
       void mirror.check();
-      // Shelves always come from Kodi, so they refresh whatever the library source is.
-      for (const list of [...Object.values(shelves), ...Object.values(shelfPages)]) {
-        void list.refreshIfLoaded();
-      }
     }),
     library.onSnapshotChanged(() => void search.run()),
     connection.onConnected((info) => {

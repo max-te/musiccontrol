@@ -9,9 +9,8 @@
   import { hrefFor } from '../lib/router/router.svelte';
   import { withErrorToast } from '../ui/toasts.svelte';
   import AlbumShelf from './AlbumShelf.svelte';
-  import { keepShelvesFresh } from './shelf-refresh.svelte';
 
-  const { shelves, connection, player, queueService } = getServices();
+  const { shelves, connection, queueService } = getServices();
 
   const sections = [
     { href: hrefFor({ name: 'albums' }), label: m.nav_albums(), icon: Disc3 },
@@ -27,22 +26,10 @@
 
   const allShelves = Object.values(shelves);
   const someFailed = $derived(
-    allShelves.some((list) => list.items === null && list.error !== null),
+    allShelves.some((list) => list.value === null && list.error !== null),
   );
 
-  keepShelvesFresh({
-    connection,
-    player,
-    lists: () => allShelves,
-    history: () => [shelves.played, shelves.top],
-    // Random albums change only when the page is shown, unless they failed to load.
-    reconnect: () => [
-      shelves.played,
-      shelves.added,
-      shelves.top,
-      ...(shelves.random.items ? [] : [shelves.random]),
-    ],
-  });
+  for (const list of allShelves) $effect(() => list.watch());
 
   function startParty() {
     void withErrorToast(() => queueService.startPartyMode(), m.toast_playback_failed());

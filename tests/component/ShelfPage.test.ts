@@ -64,8 +64,7 @@ describe('ShelfPage', () => {
     stub.connection.status = 'connecting';
     renderWithServices(stub.services, ShelfPage, { shelf: 'played' });
     expect(stub.shelfPages.played.load).not.toHaveBeenCalled();
-    stub.connection.status = 'connected';
-    flushSync();
+    stub.connection.connect();
     await waitFor(() => expect(stub.shelfPages.played.load).toHaveBeenCalledOnce());
   });
 

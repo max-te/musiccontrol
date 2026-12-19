@@ -3,7 +3,6 @@
   import { getServices } from '../app/context';
   import { placeholderFor } from '../lib/artwork/artwork';
   import { m } from '../lib/i18n';
-  import type { CachedList } from '../lib/library/cached-list.svelte';
   import type { AlbumSummary } from '../lib/library/types';
   import { hrefFor } from '../lib/router/router.svelte';
   import { rememberedRowScroll, rememberRowScroll } from '../lib/router/scroll-memory';
@@ -18,7 +17,7 @@
     actions,
   }: {
     title: string;
-    list: Pick<CachedList<AlbumSummary>, 'items' | 'error'>;
+    list: { value: AlbumSummary[] | null; error: Error | null };
     seeAllHref?: string;
     /** Keep the header when loading fails, because its actions do not need the list. */
     keepHeader?: boolean;
@@ -39,10 +38,10 @@
     if (row && rememberScrollAs) rememberRowScroll(rememberScrollAs, row.scrollLeft);
   }
 
-  const loading = $derived(list.items === null && list.error === null);
-  const failed = $derived(list.items === null && list.error !== null);
+  const loading = $derived(list.value === null && list.error === null);
+  const failed = $derived(list.value === null && list.error !== null);
   const visible = $derived(
-    loading || (list.items !== null && list.items.length > 0) || (failed && keepHeader),
+    loading || (list.value !== null && list.value.length > 0) || (failed && keepHeader),
   );
 </script>
 
@@ -70,9 +69,9 @@
           </div>
         {/each}
       </div>
-    {:else if list.items}
+    {:else if list.value}
       <ul class="row" bind:this={row} onscroll={onRowScroll}>
-        {#each list.items as album (album.id)}
+        {#each list.value as album (album.id)}
           <li class="slot">
             <AlbumTile
               href={hrefFor({ name: 'album', id: album.id })}

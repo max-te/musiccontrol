@@ -4,11 +4,11 @@
   import type { HistoryShelf } from '../lib/library/shelves';
   import AlbumGrid from './AlbumGrid.svelte';
   import LibrarySectionTitle from './LibrarySectionTitle.svelte';
-  import { keepShelvesFresh } from './shelf-refresh.svelte';
+  import ResourceState from '../ui/ResourceState.svelte';
 
   let { shelf }: { shelf: HistoryShelf } = $props();
 
-  const { shelfPages, connection, player } = getServices();
+  const { shelfPages } = getServices();
   const list = $derived(shelfPages[shelf]);
 
   const titles: Record<HistoryShelf, () => string> = {
@@ -17,32 +17,22 @@
     top: m.shelf_top,
   };
 
-  keepShelvesFresh({
-    connection,
-    player,
-    lists: () => [list],
-    history: () => (shelf === 'added' ? [] : [list]),
-  });
+  $effect(() => list.watch());
 </script>
 
 <header>
   <LibrarySectionTitle title={titles[shelf]()} />
 </header>
 
-{#if list.loading && !list.items}
-  <p class="loading">{m.loading()}</p>
-{:else if list.items && list.items.length > 0}
-  <AlbumGrid albums={list.items} />
-{:else if list.items}
-  <p class="message">{m.shelf_empty()}</p>
-{:else if list.error}
-  <div class="message">
-    <p>{m.albums_load_error()}</p>
-    <button type="button" class="button primary" onclick={() => void list.refresh()}>
-      {m.retry()}
-    </button>
-  </div>
-{/if}
+<ResourceState resource={list} errorMessage={m.albums_load_error()}>
+  {#snippet children(albums)}
+    {#if albums.length > 0}
+      <AlbumGrid {albums} />
+    {:else}
+      <p class="message">{m.shelf_empty()}</p>
+    {/if}
+  {/snippet}
+</ResourceState>
 
 <style>
   header {
@@ -50,10 +40,5 @@
   }
   .message {
     color: var(--color-text-muted);
-  }
-  .loading {
-    margin-top: 20vh;
-    color: var(--color-text-muted);
-    text-align: center;
   }
 </style>

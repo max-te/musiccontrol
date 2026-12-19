@@ -1,6 +1,8 @@
+import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ConnectedInfo, ConnectionStatus } from '../../src/lib/connection/connection.svelte';
 import {
+  changeOf,
   connectionGate,
   LiveResource,
   makeLive,
@@ -8,6 +10,8 @@ import {
   type LiveOptions,
   type RefreshTrigger,
 } from '../../src/lib/live-resource.svelte';
+import { ReactiveValue } from '../helpers/reactive-value.svelte';
+import { watchInEffect } from '../helpers/watch-in-effect.svelte';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -312,6 +316,29 @@ describe('LiveResource', () => {
   });
 });
 
+describe('LiveResource watched from an effect', () => {
+  it('does not restart the effect when the gate opens or closes', async () => {
+    const connected = new ReactiveValue();
+    const gate: Gate = {
+      get open() {
+        return connected.value === 1;
+      },
+      onOpen: () => () => {},
+    };
+    const load = vi.fn(() => Promise.resolve('x'));
+    const { effect, stop } = watchInEffect(new LiveResource(load, gate));
+    flushSync();
+    await Promise.resolve();
+    connected.value = 0;
+    flushSync();
+    connected.value = 1;
+    flushSync();
+    expect(effect.runs).toBe(1);
+    expect(load).toHaveBeenCalledOnce();
+    stop();
+  });
+});
+
 describe('makeLive', () => {
   it('binds the gate', async () => {
     const gate = new FakeGate();
@@ -425,5 +452,43 @@ describe('connectionGate', () => {
     show('visible');
     expect(opened).not.toHaveBeenCalled();
     expect(connection.listeners.size).toBe(0);
+  });
+});
+
+describe('changeOf', () => {
+  it('fires when the value changes, not on the first run', () => {
+    const source = new ReactiveValue();
+    const markStale = vi.fn();
+    const stop = changeOf(() => source.value)(markStale);
+    flushSync();
+    expect(markStale).not.toHaveBeenCalled();
+    source.value = 2;
+    flushSync();
+    expect(markStale).toHaveBeenCalledOnce();
+    source.value = 2;
+    flushSync();
+    expect(markStale).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it('fires for a change made before the first run', () => {
+    const source = new ReactiveValue();
+    const markStale = vi.fn();
+    const stop = changeOf(() => source.value)(markStale);
+    source.value = 2;
+    flushSync();
+    expect(markStale).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it('stops firing after unsubscribe', () => {
+    const source = new ReactiveValue();
+    const markStale = vi.fn();
+    const stop = changeOf(() => source.value)(markStale);
+    flushSync();
+    stop();
+    source.value = 2;
+    flushSync();
+    expect(markStale).not.toHaveBeenCalled();
   });
 });

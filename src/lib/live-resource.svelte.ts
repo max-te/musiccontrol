@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import type { Connection } from './connection/connection.svelte';
 
 /** Subscribes a callback that marks a resource stale; returns the unsubscribe. */
@@ -46,8 +47,12 @@ export class LiveResource<T> {
     if (!this.#perWatch) this.#subscribeTriggers();
   }
 
-  /** Counts a watcher and returns its stop function. */
+  /** Counts a watcher and returns its stop function. The calling effect tracks no state here. */
   watch(): () => void {
+    return untrack(() => this.#watch());
+  }
+
+  #watch(): () => void {
     this.#watchers += 1;
     if (this.#watchers === 1) {
       if (this.#perWatch) this.#subscribeTriggers();
@@ -108,6 +113,20 @@ export class LiveResource<T> {
     }
     if (this.#again) this.#readIfDue();
   }
+}
+
+/** A trigger that fires when `read()` returns a different value. */
+export function changeOf(read: () => unknown): RefreshTrigger {
+  return (markStale) =>
+    $effect.root(() => {
+      let last = untrack(read);
+      $effect(() => {
+        const next = read();
+        if (next === last) return;
+        last = next;
+        untrack(markStale);
+      });
+    });
 }
 
 /** Binds a gate once, so services.ts declares resources as live(load, options). */
