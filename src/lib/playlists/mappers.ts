@@ -91,9 +91,7 @@ export function withKnown(
 }
 
 export function detailOf(name: string, entries: PlaylistEntry[]): PlaylistDetail {
-  const tracks = entries.flatMap((entry) => (entry.kind === 'track' ? [entry.track] : []));
-  const totalDuration = tracks.reduce((sum, track) => sum + track.duration, 0);
-  return { name, entries, tracks, totalDuration };
+  return { name, entries };
 }
 
 export function toDetail(name: string, entries: readonly HelperEntry[]): PlaylistDetail {

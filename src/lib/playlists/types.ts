@@ -9,6 +9,4 @@ export type PlaylistEntry =
 export type PlaylistDetail = {
   name: string;
   entries: PlaylistEntry[];
-  tracks: Track[];
-  totalDuration: number;
 };

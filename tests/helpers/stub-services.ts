@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import type { Services } from '../../src/app/services';
 import { CachedList } from '../../src/lib/library/cached-list.svelte';
 import type { AlbumSummary } from '../../src/lib/library/types';
+import type { PlaylistEditor } from '../../src/lib/playlists/playlist-editor.svelte';
 import { RecentPlaylists } from '../../src/lib/playlists/recent-playlists.svelte';
 import ServicesHost from './ServicesHost.svelte';
 import { StubConnection } from './stub-connection.svelte';
@@ -35,6 +36,10 @@ export function stubServices() {
   const stub = {
     connection: new StubConnection(),
     playlistService,
+    /** Screens that open a playlist need a test to say how; see Playlist.test.ts. */
+    openPlaylist: vi.fn((_name: string): PlaylistEditor => {
+      throw new Error('openPlaylist is not stubbed');
+    }),
     playlists: new CachedList(() => playlistService.list()),
     recentPlaylists: new RecentPlaylists(),
     playback: { playTracks: vi.fn(async () => {}) },

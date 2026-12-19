@@ -60,16 +60,14 @@ describe('mapHelperEntries', () => {
 });
 
 describe('toDetail', () => {
-  it('sums only available tracks', () => {
+  it('names the playlist and maps every entry', () => {
     const detail = toDetail('Oma', [
       { file: '/m/a.mp3', song: song(1) },
       { file: '/m/gone.mp3', song: null },
       { file: '/m/b.mp3', song: song(2) },
     ]);
     expect(detail.name).toBe('Oma');
-    expect(detail.entries).toHaveLength(3);
-    expect(detail.tracks).toHaveLength(2);
-    expect(detail.totalDuration).toBe(120);
+    expect(detail.entries.map((entry) => entry.kind)).toEqual(['track', 'missing', 'track']);
   });
 });
 
@@ -140,14 +138,11 @@ describe('withLibrary', () => {
 });
 
 describe('detailOf', () => {
-  it('counts only filled tracks', () => {
-    const entries = fillEntries(pendingEntries(['/m/a.mp3', '/m/b.mp3']), 0, [
-      { file: '/m/a.mp3', song: song(1, 90) },
-    ]);
+  it('keeps the entries it is given', () => {
+    const entries = pendingEntries(['/m/a.mp3']);
     const detail = detailOf('P', entries);
+    expect(detail.name).toBe('P');
     expect(detail.entries).toBe(entries);
-    expect(detail.tracks.map((t) => t.duration)).toEqual([90]);
-    expect(detail.totalDuration).toBe(90);
   });
 });
 

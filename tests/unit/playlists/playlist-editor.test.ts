@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KodiApi } from '../../../src/lib/kodi/api/api';
 import {
   MUSICCONTROL_ADDON_ID,
   type HelperEntry,
@@ -9,29 +8,20 @@ import {
 import type { Connection } from '../../../src/lib/connection/connection.svelte';
 import { PlaylistHelperError } from '../../../src/lib/playlists/errors';
 import { PlaylistEditor } from '../../../src/lib/playlists/playlist-editor.svelte';
-import { PlaylistService } from '../../../src/lib/playlists/playlist-service';
-import { RecentPlaylists } from '../../../src/lib/playlists/recent-playlists.svelte';
-import { FakeHelper, songEntry } from '../../helpers/fake-playlist-helper';
-import { FakeRpc } from '../../helpers/fake-rpc';
+import { songEntry } from '../../helpers/fake-playlist-helper';
+import { fakePlaylistService } from '../../helpers/fake-playlist-service';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function setup(songs: readonly number[] = [1, 2, 3]) {
-  const rpc = new FakeRpc();
-  const helper = new FakeHelper();
-  helper.serve(rpc);
+  const { rpc, helper, service, stop: stopService } = fakePlaylistService();
   if (songs.length > 0) helper.playlists.set('P', songs.map(songEntry));
-  let next = 0;
-  const service = new PlaylistService(new KodiApi(rpc), {
-    recent: new RecentPlaylists(),
-    requestId: () => `r${++next}`,
-  });
   const connection: Pick<Connection, 'status' | 'mode'> = {
     status: 'connected',
     mode: 'websocket',
   };
   const editor = new PlaylistEditor('P', { service, connection });
-  const stops = [service.start(), editor.start()];
+  const stops = [stopService, editor.start()];
   const emit = (data: HelperReply | HelperProgress) =>
     rpc.emit('Other.playlists', data, MUSICCONTROL_ADDON_ID);
   const helperCalls = () =>

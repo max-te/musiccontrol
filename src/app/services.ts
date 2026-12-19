@@ -32,6 +32,7 @@ import { CommandQueue } from '../lib/playback/command-queue';
 import { PlaybackService } from '../lib/playback/playback-service';
 import { VolumeControl } from '../lib/playback/volume-control.svelte';
 import { DEFAULT_VOLUME_MODE } from '../lib/playback/volume-mode';
+import { PlaylistEditor } from '../lib/playlists/playlist-editor.svelte';
 import { PlaylistService } from '../lib/playlists/playlist-service';
 import { RecentPlaylists } from '../lib/playlists/recent-playlists.svelte';
 import { PlayerStore } from '../lib/player/player-store.svelte';
@@ -60,6 +61,7 @@ export interface Services {
   queue: QueueStore;
   queueService: QueueService;
   playlistService: PlaylistService;
+  openPlaylist: (name: string) => PlaylistEditor;
   playlists: CachedList<string>;
   recentPlaylists: RecentPlaylists;
   maintenance: LibraryMaintenanceStore;
@@ -228,6 +230,7 @@ export function createServices(win: Window = window): Services {
     queue,
     queueService,
     playlistService,
+    openPlaylist: (name) => new PlaylistEditor(name, { service: playlistService, connection }),
     playlists,
     recentPlaylists,
     maintenance,
