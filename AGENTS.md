@@ -29,19 +29,22 @@ as a Kodi webinterface addon. The README describes the development setup. The de
 
 `package.json` scripts are the entry points. Several of them do more than the tool of the same name.
 
-| Purpose                      | Command                   | Notes                                                                                             |
-| ---------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
-| Format, lint, TypeScript     | `pnpm run lint`           | Oxfmt, Oxlint and type-aware lint. `pnpm run fix` applies fixes.                                  |
-| Svelte type check            | `pnpm run check`          | Runs `svelte-check` and `tsrs -p tsconfig.node.json`. `pnpm run lint` does not type-check Svelte. |
-| Tests                        | `pnpm test`               | Runs Vitest and the pytest suite in `tests/addon`. `pnpm run test:unit` runs only Vitest.         |
-| Build                        | `pnpm run build`          | Runs `vite build` and then writes `dist/addon.xml`. `vite build` alone omits `addon.xml`.         |
-| Dev server                   | `pnpm run dev`            | Proxies JSON-RPC to Kodi at `KODI_URL`. Start Kodi first (see below).                             |
-| Dockerized Kodi              | `pnpm run kodi:up sample` | Then `pnpm run kodi:scan`. Stop it with `pnpm run kodi:down`.                                     |
-| Mirror parity with live Kodi | `pnpm run test:parity`    | Needs dockerized Kodi with the sample library.                                                    |
-| End-to-end (Playwright)      | `pnpm run test:e2e`       | Needs dockerized Kodi. On Arch Linux use `pnpm run test:e2e:docker`, because native WebKit fails. |
+| Purpose                      | Command                   | Notes                                                                                              |
+| ---------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------- |
+| Format, lint, TypeScript     | `pnpm run lint`           | Oxfmt, Oxlint and type-aware lint. `pnpm run fix` applies fixes.                                   |
+| Svelte type check            | `pnpm run check`          | Runs `svelte-check` and `tsrs -p tsconfig.node.json`. `pnpm run lint` does not type-check Svelte.  |
+| Tests                        | `pnpm test`               | Runs Vitest and the pytest suite in `tests/addon`. `pnpm run test:unit` runs only Vitest.          |
+| Build                        | `pnpm run build`          | Runs `vite build` and then writes `dist/addon.xml`. `vite build` alone omits `addon.xml`.          |
+| Cached full check            | `pnpm pipeline`           | Runs `build`, `lint`, `check`, `test:unit`, and `test:addon` with caching. Pass `--full` if clean. |
+| Dev server                   | `pnpm run dev`            | Proxies JSON-RPC to Kodi at `KODI_URL`. Start Kodi first (see below).                              |
+| Dockerized Kodi              | `pnpm run kodi:up sample` | Then `pnpm run kodi:scan`. Stop it with `pnpm run kodi:down`.                                      |
+| Mirror parity with live Kodi | `pnpm run test:parity`    | Needs dockerized Kodi with the sample library.                                                     |
+| End-to-end (Playwright)      | `pnpm run test:e2e`       | Needs dockerized Kodi. On Arch Linux use `pnpm run test:e2e:docker`, because native WebKit fails.  |
 
 `pnpm run` lists the remaining scripts: packaging, deployment, fixture recording and icon
-generation.
+generation. `pnpm-workspace.yaml` defines `tasks`, `pipelines` (`default` and `release`), and
+`concurrencyGroups` (`paraglide` and `kodi`). Run `pnpm tasks status` to inspect running or waiting
+tasks in those groups.
 
 The pre-commit hook comes from `prek.toml`. It runs `oxlint --fix` and Oxfmt on staged files and
 re-stages the fixes. `pnpm install` registers the hook in the local git config via `prepare`.

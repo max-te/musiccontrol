@@ -16,3 +16,140 @@ allowBuilds:
   # The package ships a prebuilt fsevents.node. Its install script
   # runs node-gyp without sources and would fail on macOS.
   fsevents: false
+
+# Serialize Paraglide compiles and tasks sharing the single Kodi container.
+concurrencyGroups:
+  paraglide: 1
+  kodi: 1
+
+tasks:
+  build:
+    dependsOn: []
+    concurrencyGroup: paraglide
+    priority: 10
+    inputs:
+      - index.html
+      - package.json
+      - vite.config.ts
+      - svelte.config.js
+      - tsconfig.json
+      - src/**
+      - public/**
+      - messages/**
+      - project.inlang/settings.json
+      - addon/**
+      - scripts/write-addon-xml.mjs
+      - scripts/addon-xml.mjs
+      - scripts/addon-xml.d.mts
+    outputs:
+      - dist/**
+
+  lint:
+    # Type-aware oxlint reads declarations generated in src/paraglide/.
+    dependsOn: [build]
+    outputs: []
+
+  check:
+    # svelte-check reads declarations generated in src/paraglide/.
+    dependsOn: [build]
+    inputs:
+      - tsconfig.json
+      - tsconfig.node.json
+      - svelte.config.js
+      - vite.config.ts
+      - oxlint.config.ts
+      - oxfmt.config.ts
+      - playwright.config.ts
+      - package.json
+      - src/**
+      - messages/**
+      - project.inlang/settings.json
+      - scripts/**/*.mjs
+      - scripts/**/*.d.mts
+      - tests/setup.ts
+      - tests/helpers/**
+      - tests/unit/**
+      - tests/component/**
+      - tests/integration/**
+      - tests/e2e/**
+    outputs: []
+
+  test:unit:
+    dependsOn: []
+    concurrencyGroup: paraglide
+    inputs:
+      - vite.config.ts
+      - svelte.config.js
+      - tsconfig.json
+      - package.json
+      - src/**
+      - public/**
+      - messages/**
+      - project.inlang/settings.json
+      - addon/addon.xml.template
+      - scripts/addon-xml.mjs
+      - scripts/addon-xml.d.mts
+      - tests/setup.ts
+      - tests/helpers/**
+      - tests/fixtures/**
+      - tests/unit/**
+      - tests/component/**
+      - tests/integration/**
+    env:
+      - KODI_PARITY_URL
+    outputs: []
+
+  test:addon:
+    dependsOn: []
+    inputs:
+      - addon/*.py
+      - tests/addon/**
+    outputs: []
+
+  package:
+    dependsOn: []
+    concurrencyGroup: paraglide
+    inputs:
+      - index.html
+      - package.json
+      - vite.config.ts
+      - svelte.config.js
+      - tsconfig.json
+      - src/**
+      - public/**
+      - messages/**
+      - project.inlang/settings.json
+      - addon/**
+      - scripts/write-addon-xml.mjs
+      - scripts/addon-xml.mjs
+      - scripts/addon-xml.d.mts
+      - scripts/package.mjs
+    outputs:
+      - webinterface.musiccontrol-*.zip
+      - dist/**
+
+  kodi:up:
+    dependsOn: []
+    concurrencyGroup: kodi
+  kodi:down:
+    dependsOn: []
+    concurrencyGroup: kodi
+  kodi:scan:
+    dependsOn: []
+    concurrencyGroup: kodi
+  test:parity:
+    dependsOn: []
+    concurrencyGroup: kodi
+  test:e2e:
+    dependsOn: []
+    concurrencyGroup: kodi
+  test:e2e:docker:
+    dependsOn: []
+    concurrencyGroup: kodi
+  fixtures:record:
+    dependsOn: []
+    concurrencyGroup: kodi
+
+pipelines:
+  default: [lint, check, test:unit, test:addon, build]
+  release: [package]
