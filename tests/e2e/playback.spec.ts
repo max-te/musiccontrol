@@ -23,6 +23,11 @@ test('play a track from a multi-disc album and control it in Now Playing', async
   await expect(mini).toContainText('Dritter Titel');
   await expect(trackRow).toHaveAttribute('aria-current', 'true');
 
+  // Hidden, not only moved below the screen, because Chrome sizes the fixed sheet to the
+  // viewport with the URL bar shown. Once the URL bar hides, the sheet's top edge would show.
+  const closedSheet = page.getByRole('dialog', { name: 'Läuft gerade', includeHidden: true });
+  await expect(closedSheet).toBeHidden();
+
   await mini.getByRole('button', { name: /Dritter Titel/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Läuft gerade' });
   await expect(sheet).toBeVisible();
@@ -36,6 +41,7 @@ test('play a track from a multi-disc album and control it in Now Playing', async
 
   await sheet.getByRole('button', { name: 'Schließen' }).click();
   await expect(sheet).toBeHidden();
+  await expect(closedSheet).toBeHidden();
 
   // Drag down from the cover closes the sheet too.
   await mini.getByRole('button', { name: /Vierter Titel/ }).click();

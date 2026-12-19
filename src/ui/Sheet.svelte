@@ -70,6 +70,7 @@
 <div
   bind:this={dialog}
   class="sheet"
+  class:open
   class:dragging={startY !== null}
   role="dialog"
   tabindex="-1"
@@ -99,6 +100,16 @@
     padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
     overflow-y: auto;
     background: linear-gradient(180deg, var(--color-surface-2), var(--color-bg) 70%);
+    /* Chrome may size this box to the viewport with the URL bar shown.
+       translateY(100%) alone would then leave the top edge on screen. */
+    visibility: hidden;
+    /* The delay keeps the sheet visible while it slides down. */
+    transition:
+      transform 280ms var(--ease),
+      visibility 0s 280ms;
+  }
+  .sheet.open {
+    visibility: visible;
     transition: transform 280ms var(--ease);
   }
   .sheet.dragging {
