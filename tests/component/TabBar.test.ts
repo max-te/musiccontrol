@@ -15,6 +15,9 @@ describe('TabBar', () => {
     const albums = screen.getByRole('link', { name: 'Alben' });
     expect(albums).toHaveAttribute('href', '#/albums');
     expect(albums).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'Einstellungen' })).not.toHaveAttribute('aria-current');
+    expect(albums).toHaveClass('active');
+    const settings = screen.getByRole('link', { name: 'Einstellungen' });
+    expect(settings).not.toHaveAttribute('aria-current');
+    expect(settings).not.toHaveClass('active');
   });
 });

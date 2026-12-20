@@ -34,6 +34,7 @@
     -webkit-backdrop-filter: blur(20px);
   }
   a {
+    position: relative;
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -46,5 +47,16 @@
   }
   a.active {
     color: var(--color-accent);
+  }
+  a.active::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    inset-inline: 0;
+    width: 24px;
+    height: 3px;
+    margin-inline: auto;
+    border-radius: 3px;
+    background: currentColor;
   }
 </style>
