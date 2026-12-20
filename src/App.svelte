@@ -169,6 +169,8 @@
     inset-inline: 0;
     bottom: 0;
     z-index: 10;
+    /* Own transition group, so that the morphing album cover is painted below the bar. */
+    view-transition-name: bottom-bar;
     display: grid;
     /* minmax(0, …): otherwise a long track title widens the column past the viewport. */
     grid-template-columns: minmax(0, 1fr);
