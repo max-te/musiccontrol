@@ -15,13 +15,15 @@
 
   let { target, onclose }: { target: TrackMenuTarget | null; onclose: () => void } = $props();
 
-  const { queue, connection } = getServices();
+  const { queue, connection, router } = getServices();
   const disabled = $derived(connection.status !== 'connected');
   const playlistsAvailable = $derived(canEditPlaylists(connection));
   let picking = $state<TrackMenuTarget | null>(null);
 
   const actions = $derived.by((): SheetAction[] => {
     const tracks = target?.tracks ?? [];
+    const isAlbumPage = router.route.name === 'album';
+    const albumId = tracks.length === 1 && tracks[0]?.albumId;
     return [
       {
         label: m.queue_play_next(),
@@ -38,6 +40,15 @@
         disabled: !playlistsAvailable,
         onselect: () => (picking = target),
       },
+      ...(albumId && !isAlbumPage
+        ? [
+            {
+              label: m.go_to_album(),
+              disabled,
+              onselect: () => router.navigate({ name: 'album', id: albumId }),
+            },
+          ]
+        : []),
     ];
   });
 </script>

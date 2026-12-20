@@ -158,6 +158,11 @@
         onselect: () => void enqueueTracks(queue, 'end', list),
       },
       {
+        label: m.go_to_album(),
+        disabled: noTrack,
+        onselect: () => router.navigate({ name: 'album', id: list[0]!.albumId }),
+      },
+      {
         label: m.queue_move_up(),
         disabled: !canControl || position === 0,
         onselect: () =>

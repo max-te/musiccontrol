@@ -12,6 +12,7 @@ import { VolumeControl } from '../../src/lib/playback/volume-control.svelte';
 import { helperGate } from '../../src/lib/playlists/availability';
 import type { PlaylistEditor } from '../../src/lib/playlists/playlist-editor.svelte';
 import { RecentPlaylists } from '../../src/lib/playlists/recent-playlists.svelte';
+import type { Route } from '../../src/lib/router/router.svelte';
 import ServicesHost from './ServicesHost.svelte';
 import { StubConnection } from './stub-connection.svelte';
 import { StubLibrary, StubMirror } from './stub-library.svelte';
@@ -149,7 +150,7 @@ export function stubServices() {
     player,
     shelves: withLoads(shelves, loaders.shelf),
     shelfPages: withLoads(shelfPages, loaders.page),
-    router: { navigate: vi.fn(), replace: vi.fn() },
+    router: { route: { name: 'library' } as Route, navigate: vi.fn(), replace: vi.fn() },
     artwork: () => undefined,
   };
   return {

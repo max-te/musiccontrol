@@ -5,6 +5,7 @@ import {
   type HelperProgress,
   type HelperReply,
 } from '../../src/lib/kodi/api/types';
+import { kodiAlbumId } from '../../src/lib/library/ids';
 import { PlaylistEditor } from '../../src/lib/playlists/playlist-editor.svelte';
 import Playlist from '../../src/routes/Playlist.svelte';
 import { toasts } from '../../src/ui/toasts.svelte';
@@ -184,6 +185,33 @@ describe('Playlist', () => {
       broadcast(['Sonntag']);
       await waitFor(() => expect(shownTitles(container)).toEqual(['T1', 'T3']));
       expect(container.ownerDocument.querySelector('dialog[open]')).toBeNull();
+    });
+
+    it('goes to the album of its track', async () => {
+      const { stub, show } = setup();
+      show();
+      await screen.findByRole('button', { name: /T1/ });
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Weitere Aktionen', description: 'T2' }),
+      );
+      const menu = screen.getByRole('dialog', { name: 'T2' });
+      await fireEvent.click(within(menu).getByRole('button', { name: 'Zum Album' }));
+      expect(stub.router.navigate).toHaveBeenCalledExactlyOnceWith({
+        name: 'album',
+        id: kodiAlbumId(1),
+      });
+    });
+
+    it('offers no album for a file outside the library', async () => {
+      const { helper, show } = setup();
+      helper.playlists.set('Sonntag', [songEntry(1), { file: '/m/weg.mp3', song: null }]);
+      show();
+      await screen.findByRole('button', { name: /T1/ });
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Weitere Aktionen', description: 'weg.mp3' }),
+      );
+      const menu = screen.getByRole('dialog', { name: 'weg.mp3' });
+      expect(within(menu).getByRole('button', { name: 'Zum Album' })).toBeDisabled();
     });
   });
 });
