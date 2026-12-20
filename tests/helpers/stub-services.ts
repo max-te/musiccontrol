@@ -86,9 +86,9 @@ export function stubServices() {
     playlists,
     recentPlaylists: new RecentPlaylists(),
     playback: { playTracks: vi.fn(async () => {}) },
-    queueService: {
+    queue: {
       playNext: vi.fn(async () => {}),
-      addToQueue: vi.fn(async () => {}),
+      append: vi.fn(async () => {}),
       startPartyMode: vi.fn(async () => {}),
     },
     player,

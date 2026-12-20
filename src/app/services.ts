@@ -50,8 +50,7 @@ import { PlaylistEditor } from '../lib/playlists/playlist-editor.svelte';
 import { PlaylistService } from '../lib/playlists/playlist-service';
 import { RecentPlaylists } from '../lib/playlists/recent-playlists.svelte';
 import { PlayerStore } from '../lib/player/player-store.svelte';
-import { QueueService } from '../lib/queue/queue-service';
-import { QueueStore } from '../lib/queue/queue-store.svelte';
+import { Queue } from '../lib/queue/queue.svelte';
 import { Router } from '../lib/router/router.svelte';
 import { startScrollMemory } from '../lib/router/scroll-memory';
 import { createCoverTransition } from '../ui/cover-transition';
@@ -78,8 +77,7 @@ export interface Services {
   volumeControl: VolumeControl;
   player: PlayerStore;
   mediaSession: MediaSessionBridge;
-  queue: QueueStore;
-  queueService: QueueService;
+  queue: Queue;
   playlistService: PlaylistService;
   openPlaylist: (name: string) => PlaylistEditor;
   playlists: LiveResource<string[]>;
@@ -170,15 +168,11 @@ export function createServices(win: Window = window): Services {
     commands,
   });
   const volumeControl = new VolumeControl(win.localStorage);
-  const queue = new QueueStore(api);
-  const queueService = new QueueService(api, {
+  const queue = new Queue(api, {
     commands,
     activePlayerId: () => player.playerId,
-    onChanged: () => {
-      queue.scheduleReload();
-      // Party mode on/off and jumps change player state that may not be notified.
-      void player.resync().catch(logBackground('Player resync'));
-    },
+    // Party mode, jumps, clears and idle enqueues change player state that may not be notified.
+    onPlayerChanged: () => void player.resync().catch(logBackground('Player resync')),
   });
   const recentPlaylists = new RecentPlaylists();
   const playlistService = new PlaylistService(api, {
@@ -253,7 +247,6 @@ export function createServices(win: Window = window): Services {
     mediaSession,
     volumeControl,
     queue,
-    queueService,
     playlistService,
     openPlaylist: (name) => new PlaylistEditor(name, { service: playlistService, connection }),
     playlists,

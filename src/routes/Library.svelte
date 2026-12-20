@@ -10,7 +10,7 @@
   import { withErrorToast } from '../ui/toasts.svelte';
   import AlbumShelf from './AlbumShelf.svelte';
 
-  const { shelves, connection, queueService } = getServices();
+  const { shelves, connection, queue } = getServices();
 
   const sections = [
     { href: hrefFor({ name: 'albums' }), label: m.nav_albums(), icon: Disc3 },
@@ -32,7 +32,7 @@
   for (const list of allShelves) $effect(() => list.watch());
 
   function startParty() {
-    void withErrorToast(() => queueService.startPartyMode(), m.toast_playback_failed());
+    void withErrorToast(() => queue.startPartyMode(), m.toast_playback_failed());
   }
 </script>
 

@@ -1,4 +1,4 @@
-import type { QueueStatus } from '../lib/queue/queue-store.svelte';
+import type { QueueStatus } from '../lib/queue/queue.svelte';
 
 export type QueueView = 'error' | 'loading' | 'list';
 

@@ -17,8 +17,8 @@ const tracks: Track[] = [
   },
 ];
 
-function queueService() {
-  return { playNext: vi.fn(async () => {}), addToQueue: vi.fn(async () => {}) };
+function queue() {
+  return { playNext: vi.fn(async () => {}), append: vi.fn(async () => {}) };
 }
 
 const shown = () => toasts.items.map(({ message, kind }) => ({ message, kind }));
@@ -30,26 +30,26 @@ afterEach(() => {
 
 describe('enqueueTracks', () => {
   it('plays next and says so', async () => {
-    const service = queueService();
-    await enqueueTracks(service, 'next', tracks);
-    expect(service.playNext).toHaveBeenCalledExactlyOnceWith(tracks);
-    expect(service.addToQueue).not.toHaveBeenCalled();
+    const q = queue();
+    await enqueueTracks(q, 'next', tracks);
+    expect(q.playNext).toHaveBeenCalledExactlyOnceWith(tracks);
+    expect(q.append).not.toHaveBeenCalled();
     expect(shown()).toEqual([{ message: 'Wird als Nächstes gespielt', kind: 'info' }]);
   });
 
   it('adds to the end and says so', async () => {
-    const service = queueService();
-    await enqueueTracks(service, 'end', tracks);
-    expect(service.addToQueue).toHaveBeenCalledExactlyOnceWith(tracks);
-    expect(service.playNext).not.toHaveBeenCalled();
+    const q = queue();
+    await enqueueTracks(q, 'end', tracks);
+    expect(q.append).toHaveBeenCalledExactlyOnceWith(tracks);
+    expect(q.playNext).not.toHaveBeenCalled();
     expect(shown()).toEqual([{ message: 'Zur Warteschlange hinzugefügt', kind: 'info' }]);
   });
 
   it('shows only the error toast on failure', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const service = queueService();
-    service.addToQueue.mockRejectedValue(new Error('offline'));
-    await enqueueTracks(service, 'end', tracks);
+    const q = queue();
+    q.append.mockRejectedValue(new Error('offline'));
+    await enqueueTracks(q, 'end', tracks);
     expect(shown()).toEqual([{ message: 'Aktion fehlgeschlagen', kind: 'error' }]);
   });
 });

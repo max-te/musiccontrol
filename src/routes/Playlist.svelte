@@ -23,7 +23,7 @@
 
   let { name }: { name: string } = $props();
 
-  const { openPlaylist, playback, queueService, player, connection, router } = getServices();
+  const { openPlaylist, playback, queue, player, connection, router } = getServices();
 
   // The page is keyed by name, so one editor serves one name.
   // svelte-ignore state_referenced_locally
@@ -123,12 +123,12 @@
       {
         label: m.queue_play_next(),
         disabled: noTracks,
-        onselect: () => void enqueueTracks(queueService, 'next', editor.tracks),
+        onselect: () => void enqueueTracks(queue, 'next', editor.tracks),
       },
       {
         label: m.queue_add(),
         disabled: noTracks,
-        onselect: () => void enqueueTracks(queueService, 'end', editor.tracks),
+        onselect: () => void enqueueTracks(queue, 'end', editor.tracks),
       },
       { label: m.playlist_rename(), disabled: !canControl, onselect: () => (renaming = true) },
       {
@@ -150,12 +150,12 @@
       {
         label: m.queue_play_next(),
         disabled: noTrack,
-        onselect: () => void enqueueTracks(queueService, 'next', list),
+        onselect: () => void enqueueTracks(queue, 'next', list),
       },
       {
         label: m.queue_add(),
         disabled: noTrack,
-        onselect: () => void enqueueTracks(queueService, 'end', list),
+        onselect: () => void enqueueTracks(queue, 'end', list),
       },
       {
         label: m.queue_move_up(),

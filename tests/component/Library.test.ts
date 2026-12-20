@@ -106,7 +106,7 @@ describe('Library', () => {
     renderWithServices(stub.services, Library, {});
     const random = await screen.findByRole('region', { name: 'Zufällige Alben' });
     await userEvent.click(within(random).getByRole('button', { name: 'Zufallsmix' }));
-    expect(stub.queueService.startPartyMode).toHaveBeenCalledOnce();
+    expect(stub.queue.startPartyMode).toHaveBeenCalledOnce();
   });
 
   it('keeps party mode in reach when random albums fail to load', async () => {

@@ -15,7 +15,7 @@
 
   let { target, onclose }: { target: TrackMenuTarget | null; onclose: () => void } = $props();
 
-  const { queueService, connection } = getServices();
+  const { queue, connection } = getServices();
   const disabled = $derived(connection.status !== 'connected');
   const playlistsAvailable = $derived(canEditPlaylists(connection));
   let picking = $state<TrackMenuTarget | null>(null);
@@ -26,12 +26,12 @@
       {
         label: m.queue_play_next(),
         disabled,
-        onselect: () => void enqueueTracks(queueService, 'next', tracks),
+        onselect: () => void enqueueTracks(queue, 'next', tracks),
       },
       {
         label: m.queue_add(),
         disabled,
-        onselect: () => void enqueueTracks(queueService, 'end', tracks),
+        onselect: () => void enqueueTracks(queue, 'end', tracks),
       },
       {
         label: m.playlist_add(),

@@ -39,8 +39,7 @@
 
   let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
-  const { player, playback, artwork, connection, router, queue, queueService, volumeControl } =
-    getServices();
+  const { player, playback, artwork, connection, router, queue, volumeControl } = getServices();
 
   let now = $state(Date.now());
   let preview = $state<number | null>(null);
@@ -131,16 +130,10 @@
       label: m.queue_clear(),
       onselect: () => {
         const all = confirmingClear === 'all';
-        act(() => (all ? queueService.clear() : queueService.clearUpcoming()));
+        act(() => (all ? queue.clear() : queue.clearUpcoming()));
       },
     },
   ]);
-
-  function moveInQueue(from: number, to: number) {
-    const trackId = queue.items[from]?.trackId ?? null;
-    queue.applyMove(from, to);
-    act(() => queueService.move(from, to, trackId));
-  }
 
   function openAlbum() {
     const albumId = player.item?.albumId;
@@ -209,9 +202,9 @@
             <QueueList
               rows={queueRows}
               {disabled}
-              onjump={(index) => act(() => queueService.jumpTo(index))}
-              onremove={(index) => act(() => queueService.remove(index))}
-              onmove={moveInQueue}
+              onjump={(index) => act(() => queue.jumpTo(index))}
+              onremove={(index) => act(() => queue.remove(index))}
+              onmove={(from, to) => act(() => queue.move(from, to))}
             />
             {#if queueRows.length <= 1}
               <p class="queue-message">{m.queue_no_more()}</p>
@@ -260,7 +253,7 @@
             class="button"
             aria-label={m.party_stop_label()}
             {disabled}
-            onclick={() => act(() => queueService.stopPartyMode())}
+            onclick={() => act(() => queue.stopPartyMode())}
           >
             {m.party_stop()}
           </button>
