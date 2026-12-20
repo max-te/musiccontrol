@@ -21,7 +21,10 @@ function setup() {
   return { ...result, onjump, onremove, onmove };
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('QueueList', () => {
   it('marks the playing song and offers actions only on upcoming songs', () => {
@@ -161,5 +164,138 @@ describe('QueueList', () => {
       expect(screen.queryByRole('dialog', { name: 'Zwei' })).toBeNull();
       expect(onremove).not.toHaveBeenCalled();
     });
+  });
+
+  it('auto-scrolls its scrollable container instead of the window', async () => {
+    vi.useFakeTimers();
+    const manyRows: QueueRow[] = Array.from({ length: 20 }, (_, i) => ({
+      key: `q:${i}`,
+      index: 5 + i,
+      title: `Song ${i}`,
+      artist: 'A',
+      placeholder,
+    }));
+    const wrapper = document.createElement('div');
+    wrapper.style.overflowY = 'auto';
+    Object.defineProperty(wrapper, 'scrollHeight', { configurable: true, get: () => 1200 });
+    Object.defineProperty(wrapper, 'clientHeight', { configurable: true, get: () => 300 });
+    wrapper.scrollTop = 0;
+    document.body.appendChild(wrapper);
+
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this === wrapper) {
+        return { top: 100, bottom: 400, height: 300 } as DOMRect;
+      }
+      return { height: 56 } as DOMRect;
+    });
+
+    try {
+      const onmove = vi.fn();
+      render(QueueList, {
+        props: { rows: manyRows, onjump: vi.fn(), onremove: vi.fn(), onmove },
+        target: wrapper,
+      });
+      const handle = wrapper.querySelectorAll<HTMLElement>('[data-no-sheet-drag]')[0]!;
+      await fireEvent.pointerDown(handle, { clientY: 200, pointerId: 7 });
+      // Drag to the bottom edge of the wrapper (400px).
+      await fireEvent.pointerMove(window, { clientY: 400, pointerId: 7 });
+      await vi.advanceTimersByTimeAsync(150);
+
+      const scrolled = wrapper.scrollTop;
+      expect(scrolled).toBeGreaterThan(0);
+      expect(scrollTo).not.toHaveBeenCalled();
+
+      await fireEvent.pointerUp(window, { clientY: 400, pointerId: 7 });
+      const expectedTargetIndex =
+        5 + Math.min(manyRows.length - 1, 1 + Math.round((200 + scrolled) / 56));
+      expect(onmove).toHaveBeenCalledExactlyOnceWith(6, expectedTargetIndex);
+    } finally {
+      wrapper.remove();
+    }
+  });
+
+  it('clamps drag transform and stops auto-scrolling at the bottom of the queue', async () => {
+    vi.useFakeTimers();
+    const manyRows: QueueRow[] = Array.from({ length: 10 }, (_, i) => ({
+      key: `q:${i}`,
+      index: 5 + i,
+      title: `Song ${i}`,
+      artist: 'A',
+      placeholder,
+    }));
+    const clientHeight = 300;
+    const baseScrollHeight = manyRows.length * 56;
+    const wrapper = document.createElement('div');
+    wrapper.style.overflowY = 'auto';
+    let scrollTop = 0;
+
+    // Mirror browser overflow: a positive translateY on the last item extends scrollHeight.
+    const overflowBelow = () => {
+      const items = wrapper.querySelectorAll<HTMLElement>('li');
+      const last = items[items.length - 1];
+      const match = last?.style.transform.match(/translateY\(([-\d.]+)px\)/);
+      return match ? Math.max(0, Number(match[1])) : 0;
+    };
+    const scrollHeight = () => baseScrollHeight + overflowBelow();
+
+    Object.defineProperty(wrapper, 'scrollHeight', { configurable: true, get: scrollHeight });
+    Object.defineProperty(wrapper, 'clientHeight', { configurable: true, get: () => clientHeight });
+    Object.defineProperty(wrapper, 'scrollTop', {
+      configurable: true,
+      get: () => scrollTop,
+      set: (value: number) => {
+        scrollTop = Math.max(0, Math.min(scrollHeight() - clientHeight, value));
+      },
+    });
+    document.body.appendChild(wrapper);
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this === wrapper) {
+        return { top: 100, bottom: 400, height: clientHeight } as DOMRect;
+      }
+      return { height: 56 } as DOMRect;
+    });
+
+    try {
+      const onmove = vi.fn();
+      render(QueueList, {
+        props: { rows: manyRows, onjump: vi.fn(), onremove: vi.fn(), onmove },
+        target: wrapper,
+      });
+      const handle = wrapper.querySelectorAll<HTMLElement>('[data-no-sheet-drag]')[0]!;
+      await fireEvent.pointerDown(handle, { clientY: 200, pointerId: 8 });
+      await fireEvent.pointerMove(window, { clientY: 450, pointerId: 8 });
+      await vi.advanceTimersByTimeAsync(1500);
+
+      const dragging = wrapper.querySelector<HTMLElement>('li.dragging')!;
+      expect(dragging.style.transform).toBe('translateY(0px)');
+      expect(scrollTop).toBe(baseScrollHeight - clientHeight);
+
+      await fireEvent.pointerUp(window, { clientY: 450, pointerId: 8 });
+      expect(onmove).toHaveBeenCalledExactlyOnceWith(6, 14);
+    } finally {
+      wrapper.remove();
+    }
+  });
+
+  it('clamps drag transform at the top boundary so rows do not slide over the playing song', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      height: 56,
+    } as DOMRect);
+    const { container, onmove } = setup();
+    const handle = container.querySelectorAll<HTMLElement>('[data-no-sheet-drag]')[0]!;
+    await fireEvent.pointerDown(handle, { clientY: 300, pointerId: 9 });
+    await fireEvent.pointerMove(window, { clientY: 50, pointerId: 9 });
+
+    const dragging = container.querySelector<HTMLElement>('li.dragging')!;
+    expect(dragging.style.transform).toBe('translateY(0px)');
+
+    await fireEvent.pointerUp(window, { clientY: 50, pointerId: 9 });
+    expect(onmove).not.toHaveBeenCalled();
   });
 });

@@ -144,6 +144,15 @@
 <ToastHost />
 
 <style>
+  :global(html) {
+    scroll-padding-top: var(--safe-top);
+    scroll-padding-bottom: calc(var(--tabbar-height) + var(--safe-bottom));
+  }
+  :global(html:has(main.with-player)) {
+    scroll-padding-bottom: calc(
+      var(--tabbar-height) + var(--miniplayer-height) + var(--space-2) + var(--safe-bottom)
+    );
+  }
   main {
     min-height: 100dvh;
     padding: calc(var(--safe-top) + var(--space-4)) calc(var(--safe-right) + var(--space-4))

@@ -147,6 +147,7 @@
   }
   li.dragging {
     z-index: 1;
+    content-visibility: visible;
     background: var(--color-surface-2);
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
   }

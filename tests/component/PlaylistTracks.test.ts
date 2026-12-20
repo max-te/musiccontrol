@@ -17,7 +17,10 @@ function setup() {
   return { ...result, onplay, onmore, onmove };
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('PlaylistTracks', () => {
   it('plays a row by position', async () => {
@@ -99,5 +102,135 @@ describe('PlaylistTracks', () => {
     const more = screen.getAllByRole('button', { name: 'Weitere Aktionen' });
     expect(more[0]).toHaveAccessibleDescription('Come Together');
     expect(more[1]).toHaveAccessibleDescription('Something');
+  });
+
+  describe('edge auto-scrolling', () => {
+    const manyRows: PlaylistRow[] = Array.from({ length: 20 }, (_, i) => ({
+      key: `t-${i}`,
+      title: `Track ${i}`,
+      artist: 'A',
+      duration: 60,
+      available: true,
+    }));
+
+    function mockWindowScroll(innerHeight = 600, maxScroll = 1000) {
+      let y = 0;
+      const scrollYDesc = Object.getOwnPropertyDescriptor(window, 'scrollY');
+      const innerHeightDesc = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+      Object.defineProperty(window, 'scrollY', {
+        configurable: true,
+        get: () => y,
+      });
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        get: () => innerHeight,
+      });
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation((...args: unknown[]) => {
+        const nextY = typeof args[1] === 'number' ? args[1] : 0;
+        y = Math.max(0, Math.min(maxScroll, nextY));
+      });
+      return {
+        getY: () => y,
+        scrollTo,
+        restore: () => {
+          if (scrollYDesc) Object.defineProperty(window, 'scrollY', scrollYDesc);
+          if (innerHeightDesc) Object.defineProperty(window, 'innerHeight', innerHeightDesc);
+        },
+      };
+    }
+
+    it('scrolls the window down when dragging into the bottom edge and commits the combined move', async () => {
+      vi.useFakeTimers();
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        height: 56,
+      } as DOMRect);
+      const win = mockWindowScroll(600, 1000);
+      try {
+        const onmove = vi.fn();
+        const { container } = render(PlaylistTracks, {
+          rows: manyRows,
+          onplay: vi.fn(),
+          onmore: vi.fn(),
+          onmove,
+        });
+        const handle = container.querySelectorAll<HTMLElement>('[data-no-sheet-drag]')[0]!;
+        await fireEvent.pointerDown(handle, { clientY: 100, pointerId: 1 });
+        // Move to the very bottom edge (600px) so speed reaches max (900 px/s).
+        await fireEvent.pointerMove(window, { clientY: 600, pointerId: 1 });
+        await vi.advanceTimersByTimeAsync(150);
+
+        const scrolledY = win.getY();
+        expect(scrolledY).toBeGreaterThan(0);
+
+        await fireEvent.pointerUp(window, { clientY: 600, pointerId: 1 });
+        const expectedTo = Math.min(manyRows.length - 1, Math.round((500 + scrolledY) / 56));
+        expect(onmove).toHaveBeenCalledExactlyOnceWith(0, expectedTo);
+
+        // Auto-scrolling stops after pointerUp.
+        await vi.advanceTimersByTimeAsync(200);
+        expect(win.getY()).toBe(scrolledY);
+      } finally {
+        win.restore();
+      }
+    });
+
+    it('does not scroll down when a drag starts inside the bottom edge and moves upward', async () => {
+      vi.useFakeTimers();
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        height: 56,
+      } as DOMRect);
+      const win = mockWindowScroll(600, 1000);
+      try {
+        const onmove = vi.fn();
+        const { container } = render(PlaylistTracks, {
+          rows: manyRows,
+          onplay: vi.fn(),
+          onmore: vi.fn(),
+          onmove,
+        });
+        const handle = container.querySelectorAll<HTMLElement>('[data-no-sheet-drag]')[5]!;
+        await fireEvent.pointerDown(handle, { clientY: 580, pointerId: 2 });
+        await fireEvent.pointerMove(window, { clientY: 560, pointerId: 2 });
+        await vi.advanceTimersByTimeAsync(200);
+
+        expect(win.getY()).toBe(0);
+        expect(win.scrollTo).not.toHaveBeenCalled();
+
+        await fireEvent.pointerUp(window, { clientY: 560, pointerId: 2 });
+      } finally {
+        win.restore();
+      }
+    });
+
+    it('clamps drag transform and stops at the bottom of the playlist', async () => {
+      vi.useFakeTimers();
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        height: 56,
+      } as DOMRect);
+      const maxScroll = 600;
+      const win = mockWindowScroll(600, maxScroll);
+      try {
+        const onmove = vi.fn();
+        const { container } = render(PlaylistTracks, {
+          rows: manyRows,
+          onplay: vi.fn(),
+          onmore: vi.fn(),
+          onmove,
+        });
+        const handle = container.querySelectorAll<HTMLElement>('[data-no-sheet-drag]')[0]!;
+        await fireEvent.pointerDown(handle, { clientY: 100, pointerId: 4 });
+        await fireEvent.pointerMove(window, { clientY: 650, pointerId: 4 });
+        await vi.advanceTimersByTimeAsync(1500);
+
+        const dragging = container.querySelector<HTMLElement>('li.dragging')!;
+        expect(win.getY()).toBe(maxScroll);
+        expect(dragging.style.transform).toBe('translateY(0px)');
+
+        await fireEvent.pointerUp(window, { clientY: 650, pointerId: 4 });
+        expect(onmove).toHaveBeenCalledExactlyOnceWith(0, manyRows.length - 1);
+      } finally {
+        win.restore();
+      }
+    });
   });
 });
