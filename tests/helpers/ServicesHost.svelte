@@ -6,15 +6,15 @@
   let {
     services,
     component: Inner,
-    props,
+    innerProps,
   }: {
     services: Services;
     component: Component<Record<string, unknown>>;
-    props: Record<string, unknown>;
+    innerProps: Record<string, unknown>;
   } = $props();
 
   // svelte-ignore state_referenced_locally
   setServices(services);
 </script>
 
-<Inner {...props} />
+<Inner {...innerProps} />

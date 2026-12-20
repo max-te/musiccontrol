@@ -2,16 +2,39 @@ import { render } from '@testing-library/svelte';
 import type { Component } from 'svelte';
 import { vi } from 'vitest';
 import type { Services } from '../../src/app/services';
+import type { AlbumId, ArtistId, GenreId } from '../../src/lib/library/ids';
 import { liveShelves, type ShelfSize } from '../../src/lib/library/live-shelves';
+import { SearchStore } from '../../src/lib/library/search-store.svelte';
 import { HISTORY_SHELVES, type Shelf } from '../../src/lib/library/shelves';
 import type { AlbumSummary } from '../../src/lib/library/types';
 import { changeOf, connectionGate, makeLive } from '../../src/lib/live-resource.svelte';
+import { VolumeControl } from '../../src/lib/playback/volume-control.svelte';
 import { helperGate } from '../../src/lib/playlists/availability';
 import type { PlaylistEditor } from '../../src/lib/playlists/playlist-editor.svelte';
 import { RecentPlaylists } from '../../src/lib/playlists/recent-playlists.svelte';
 import ServicesHost from './ServicesHost.svelte';
 import { StubConnection } from './stub-connection.svelte';
+import { StubLibrary, StubMirror } from './stub-library.svelte';
 import { StubPlayer } from './stub-player.svelte';
+import { StubQueue } from './stub-queue.svelte';
+
+function memoryStorage(): Storage {
+  const data = new Map<string, string>();
+  return {
+    get length() {
+      return data.size;
+    },
+    clear: () => data.clear(),
+    getItem: (key) => data.get(key) ?? null,
+    key: (index) => [...data.keys()][index] ?? null,
+    removeItem: (key) => {
+      data.delete(key);
+    },
+    setItem: (key, value) => {
+      data.set(key, String(value));
+    },
+  };
+}
 
 /** Loaders that resolve to no albums until a test replaces them, one per shelf and size. */
 function shelfLoaders() {
@@ -53,16 +76,33 @@ export function stubServices() {
     }),
   };
   const connection = new StubConnection();
+  const library = new StubLibrary();
+  const mirror = new StubMirror();
   const player = new StubPlayer();
+  const queue = new StubQueue();
+  const volumeControl = new VolumeControl(memoryStorage());
   const loaders = shelfLoaders();
   const gate = connectionGate(connection, window);
   const live = makeLive(gate);
+  const reconnected = (markStale: () => void) => gate.onOpen(markStale);
+  const albums = live(() => library.getAlbums(), { on: [reconnected] });
+  const artists = live(() => library.getArtists(), { on: [reconnected] });
+  const genres = live(() => library.getGenres(), { on: [reconnected] });
+  const detailOptions = { on: [reconnected], staleWhenUnwatched: true };
+  const album = vi.fn((id: AlbumId) => live(() => library.getAlbum(id), detailOptions));
+  const artist = vi.fn((id: ArtistId) => live(() => library.getArtist(id), detailOptions));
+  const genre = vi.fn((id: GenreId) => live(() => library.getGenreAlbums(id), detailOptions));
+  const searchDelay = { ms: 0 };
+  const search = new SearchStore(library, {
+    isConnected: () => connection.status === 'connected',
+    delayMs: () => searchDelay.ms,
+  });
   const { shelves, shelfPages } = liveShelves(
     live,
     {
       // The stub has no maintenance jobs.
       scanFinished: () => () => {},
-      reconnected: (markStale) => gate.onOpen(markStale),
+      reconnected,
       trackChanged: changeOf(() => player.item?.trackId),
     },
     (shelf: Shelf, size: ShelfSize) =>
@@ -71,13 +111,19 @@ export function stubServices() {
         : loaders.page[shelf as (typeof HISTORY_SHELVES)[number]](),
   );
   const playlists = makeLive(helperGate(gate, connection))(() => playlistService.list(), {
-    on: [
-      (markStale) => gate.onOpen(markStale),
-      (markStale) => playlistService.onChange(() => markStale()),
-    ],
+    on: [reconnected, (markStale) => playlistService.onChange(() => markStale())],
   });
   const stub = {
     connection,
+    library,
+    mirror,
+    albums,
+    artists,
+    genres,
+    album,
+    artist,
+    genre,
+    search,
     playlistService,
     /** Screens that open a playlist need a test to say how; see Playlist.test.ts. */
     openPlaylist: vi.fn((_name: string): PlaylistEditor => {
@@ -85,12 +131,21 @@ export function stubServices() {
     }),
     playlists,
     recentPlaylists: new RecentPlaylists(),
-    playback: { playTracks: vi.fn(async () => {}) },
-    queue: {
-      playNext: vi.fn(async () => {}),
-      append: vi.fn(async () => {}),
-      startPartyMode: vi.fn(async () => {}),
+    playback: {
+      playTracks: vi.fn(async () => {}),
+      togglePause: vi.fn(async () => {}),
+      next: vi.fn(async () => {}),
+      previous: vi.fn(async () => {}),
+      seek: vi.fn(async () => {}),
+      setShuffle: vi.fn(async () => {}),
+      cycleRepeat: vi.fn(async () => {}),
+      toggleMute: vi.fn(async () => {}),
+      setVolume: vi.fn(async () => {}),
+      volumeUp: vi.fn(async () => {}),
+      volumeDown: vi.fn(async () => {}),
     },
+    volumeControl,
+    queue,
     player,
     shelves: withLoads(shelves, loaders.shelf),
     shelfPages: withLoads(shelfPages, loaders.page),
@@ -99,6 +154,7 @@ export function stubServices() {
   };
   return {
     ...stub,
+    searchDelay,
     services: stub as unknown as Services,
     /** Reports a helper broadcast to the screens' onChange listeners. */
     emitChange: (names: readonly string[]) => {
@@ -112,11 +168,16 @@ export function renderWithServices<Props extends Record<string, unknown>>(
   component: Component<Props>,
   props: Props,
 ) {
-  return render(ServicesHost, {
-    props: {
-      services,
-      component: component as unknown as Component<Record<string, unknown>>,
-      props,
-    },
+  let current = props;
+  const inner = component as unknown as Component<Record<string, unknown>>;
+  const result = render(ServicesHost, {
+    props: { services, component: inner, innerProps: current },
   });
+  return {
+    ...result,
+    rerender: (next: Partial<Props>) => {
+      current = { ...current, ...next };
+      return result.rerender({ services, component: inner, innerProps: current });
+    },
+  };
 }
