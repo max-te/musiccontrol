@@ -604,4 +604,101 @@ describe('Queue command coordination and onPlayerChanged', () => {
     await queue.clearUpcoming();
     expect(onPlayerChanged).not.toHaveBeenCalled();
   });
+
+  it('defers a mid-move Playlist.OnRemove reload until the move settles', async () => {
+    const { rpc, queue } = setup({ position: 0, items: songs(1, 2, 3, 4, 5) });
+    queue.activate();
+    await queue.reload();
+    rpc.reset();
+
+    let releaseInsert!: () => void;
+    rpc.respond(
+      'Playlist.Insert',
+      () => new Promise((resolve) => (releaseInsert = () => resolve('OK'))),
+    );
+
+    const moving = queue.move(4, 1);
+    await vi.advanceTimersByTimeAsync(0);
+    // Kodi emits Playlist.OnRemove between Remove and Insert on non-adjacent moves.
+    rpc.emit('Playlist.OnRemove', { playlistid: 0, position: 4 });
+    await vi.advanceTimersByTimeAsync(QUEUE_RELOAD_DEBOUNCE_MS);
+    expect(loads(rpc)).toBe(0);
+
+    releaseInsert();
+    await moving;
+    await vi.advanceTimersByTimeAsync(QUEUE_RELOAD_DEBOUNCE_MS);
+    expect(loads(rpc)).toBe(1);
+  });
+
+  it('defers reload until the last command of a rapid double drag settles', async () => {
+    const { rpc, queue } = setup({ position: 0, items: songs(1, 2, 3, 4) });
+    queue.activate();
+    await queue.reload();
+    rpc.reset();
+
+    const releases: Array<() => void> = [];
+    rpc.respond(
+      'Playlist.Insert',
+      () => new Promise((resolve) => releases.push(() => resolve('OK'))),
+    );
+    rpc.respond(
+      'Playlist.Swap',
+      () => new Promise((resolve) => releases.push(() => resolve('OK'))),
+    );
+
+    const first = queue.move(3, 1);
+    const second = queue.move(3, 2);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(releases).toHaveLength(1);
+
+    releases[0]!();
+    await first;
+    await vi.advanceTimersByTimeAsync(QUEUE_RELOAD_DEBOUNCE_MS);
+    expect(loads(rpc)).toBe(0);
+    expect(queue.items.map((item) => item.title)).toEqual(['S1', 'S4', 'S3', 'S2']);
+
+    releases[1]!();
+    await second;
+    await vi.advanceTimersByTimeAsync(QUEUE_RELOAD_DEBOUNCE_MS);
+    expect(loads(rpc)).toBe(1);
+  });
+
+  it('skips polling reloads while a command is in flight', async () => {
+    const { rpc, queue } = setup({ position: 0, items: songs(1, 2, 3) });
+    queue.setPolling(true);
+    queue.activate();
+    await queue.reload();
+    rpc.reset();
+
+    let release!: () => void;
+    rpc.respond('Playlist.Remove', () => new Promise((resolve) => (release = () => resolve('OK'))));
+
+    const removing = queue.remove(2);
+    await vi.advanceTimersByTimeAsync(QUEUE_POLL_INTERVAL_MS);
+    expect(loads(rpc)).toBe(0);
+
+    release();
+    await removing;
+    await vi.advanceTimersByTimeAsync(QUEUE_RELOAD_DEBOUNCE_MS);
+    expect(loads(rpc)).toBe(1);
+  });
+
+  it('resumes reloading after a held command rejects', async () => {
+    const { rpc, queue } = setup({ position: 0, items: songs(1, 2, 3, 4) });
+    queue.activate();
+    await queue.reload();
+    rpc.reset();
+
+    let fail!: (error: Error) => void;
+    rpc.respond('Playlist.Insert', () => new Promise((_, reject) => (fail = reject)));
+
+    const moving = queue.move(3, 1);
+    const expectation = expect(moving).rejects.toThrow('offline');
+    await vi.advanceTimersByTimeAsync(0);
+    fail(new Error('offline'));
+    await expectation;
+    await vi.advanceTimersByTimeAsync(QUEUE_RELOAD_DEBOUNCE_MS);
+    expect(loads(rpc)).toBe(1);
+    expect(queue.items.map((item) => item.title)).toEqual(['S1', 'S2', 'S3', 'S4']);
+  });
 });

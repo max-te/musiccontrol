@@ -38,6 +38,7 @@ export class Queue {
   readonly #onPlayerChanged: (() => void) | undefined;
   #activations = 0;
   #generation = 0;
+  #pendingCommands = 0;
   #unsubscribe: Array<() => void> = [];
   #debounce: ReturnType<typeof setTimeout> | undefined;
   #pollTimer: ReturnType<typeof setInterval> | undefined;
@@ -79,7 +80,7 @@ export class Queue {
   }
 
   reload(): Promise<void> {
-    if (!this.active) return Promise.resolve();
+    if (!this.active || this.#pendingCommands > 0) return Promise.resolve();
     if (this.#reloading) {
       this.#again = true;
       return this.#reloading;
@@ -88,7 +89,7 @@ export class Queue {
       do {
         this.#again = false;
         await this.#load();
-      } while (this.#again && this.active);
+      } while (this.#again && this.active && this.#pendingCommands === 0);
     })().finally(() => {
       this.#reloading = null;
     });
@@ -223,8 +224,15 @@ export class Queue {
     command: () => Promise<void>,
     affectsPlayer: boolean | (() => boolean) = false,
   ): Promise<void> {
+    // Reloads that started earlier or fire mid-command would read stale or partial Kodi state.
+    this.#pendingCommands++;
+    this.#generation++;
+    this.#again = false;
+    clearTimeout(this.#debounce);
+    this.#debounce = undefined;
     return this.#commands.run(command).finally(() => {
-      this.#scheduleReload();
+      this.#pendingCommands--;
+      if (this.#pendingCommands === 0) this.#scheduleReload();
       const notify = typeof affectsPlayer === 'function' ? affectsPlayer() : affectsPlayer;
       if (notify) this.#onPlayerChanged?.();
     });
@@ -235,7 +243,7 @@ export class Queue {
   }
 
   #scheduleReload(): void {
-    if (!this.active) return;
+    if (!this.active || this.#pendingCommands > 0) return;
     clearTimeout(this.#debounce);
     this.#debounce = setTimeout(() => {
       this.#debounce = undefined;
@@ -249,12 +257,6 @@ export class Queue {
     if (!moved) return;
     next.splice(to, 0, moved);
     this.items = next.map((item, index) => (item.index === index ? item : { ...item, index }));
-    // Loads under way or scheduled read Kodi before this move and would undo it.
-    // The follow-up reload after the command settles fetches the real state.
-    this.#generation++;
-    this.#again = false;
-    clearTimeout(this.#debounce);
-    this.#debounce = undefined;
   }
 
   #start(): void {
@@ -310,7 +312,7 @@ export class Queue {
 
   async #load(): Promise<void> {
     const generation = this.#generation;
-    const current = () => generation === this.#generation;
+    const current = () => generation === this.#generation && this.#pendingCommands === 0;
     try {
       const playerid = await this.#api.getAudioPlayerId();
       if (playerid === null) {
