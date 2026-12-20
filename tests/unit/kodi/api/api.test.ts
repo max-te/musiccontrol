@@ -112,6 +112,27 @@ describe('KodiApi requests', () => {
   });
 });
 
+describe('KodiApi.getAudioPlayerId', () => {
+  it('returns the audio player id when mixed players are active', async () => {
+    const rpc = new FakeRpc().respond('Player.GetActivePlayers', [
+      { playerid: 1, playertype: 'internal', type: 'video' },
+      { playerid: 0, playertype: 'internal', type: 'audio' },
+    ]);
+    expect(await new KodiApi(rpc).getAudioPlayerId()).toBe(0);
+    expect(rpc.calls).toEqual([{ method: 'Player.GetActivePlayers' }]);
+  });
+
+  it('returns null when no audio player is active', async () => {
+    const empty = new FakeRpc().respond('Player.GetActivePlayers', []);
+    expect(await new KodiApi(empty).getAudioPlayerId()).toBeNull();
+
+    const videoOnly = new FakeRpc().respond('Player.GetActivePlayers', [
+      { playerid: 1, playertype: 'internal', type: 'video' },
+    ]);
+    expect(await new KodiApi(videoOnly).getAudioPlayerId()).toBeNull();
+  });
+});
+
 describe('KodiApi.playlistSize', () => {
   it('reads the size of the music playlist', async () => {
     const rpc = new FakeRpc().respond('Playlist.GetProperties', { size: 7 });

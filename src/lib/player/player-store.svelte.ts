@@ -109,12 +109,11 @@ export class PlayerStore {
   async #doResync(lastPass: boolean): Promise<void> {
     const epoch = this.#epoch;
     const stale = () => !lastPass && this.#epoch !== epoch;
-    const [players, app] = await Promise.all([
-      this.#api.getActivePlayers(),
+    const [audioPlayerId, app] = await Promise.all([
+      this.#api.getAudioPlayerId(),
       this.#api.getApplicationProperties(),
     ]);
-    const audio = players.find((player) => player.type === 'audio');
-    if (!audio) {
+    if (audioPlayerId === null) {
       if (stale()) {
         this.#again = true;
         return;
@@ -127,8 +126,8 @@ export class PlayerStore {
     }
     const at = Date.now();
     const [item, properties] = await Promise.all([
-      this.#api.getPlayerItem(audio.playerid),
-      this.#api.getPlayerProperties(audio.playerid),
+      this.#api.getPlayerItem(audioPlayerId),
+      this.#api.getPlayerProperties(audioPlayerId),
     ]);
     if (stale()) {
       this.#again = true;
@@ -138,7 +137,7 @@ export class PlayerStore {
     this.#cancelStopGrace();
     this.volume = app.volume;
     this.muted = app.muted;
-    this.playerId = audio.playerid;
+    this.playerId = audioPlayerId;
     this.item = mapNowPlaying(item);
     this.playing = playing;
     this.shuffled = properties.shuffled;

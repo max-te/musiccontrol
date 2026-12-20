@@ -134,9 +134,6 @@ export class QueueService {
   }
 
   async #audioPlayer(): Promise<number | null> {
-    const known = this.#activePlayerId();
-    if (known !== null) return known;
-    const players = await this.#api.getActivePlayers();
-    return players.find((player) => player.type === 'audio')?.playerid ?? null;
+    return this.#activePlayerId() ?? (await this.#api.getAudioPlayerId());
   }
 }

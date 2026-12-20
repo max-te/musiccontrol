@@ -153,9 +153,8 @@ export class QueueStore {
     const generation = this.#generation;
     const current = () => generation === this.#generation;
     try {
-      const players = await this.#api.getActivePlayers();
-      const audio = players.find((player) => player.type === 'audio');
-      if (!audio) {
+      const playerid = await this.#api.getAudioPlayerId();
+      if (playerid === null) {
         if (!current()) return;
         this.items = [];
         this.currentIndex = null;
@@ -163,7 +162,7 @@ export class QueueStore {
         return;
       }
       const [properties, items] = await Promise.all([
-        this.#api.getPlayerProperties(audio.playerid),
+        this.#api.getPlayerProperties(playerid),
         this.#api.playlistGetItems(),
       ]);
       if (!current()) return;

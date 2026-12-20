@@ -87,11 +87,7 @@ export class PlaybackService {
   }
 
   async #withPlayer(command: (playerid: number) => Promise<unknown>): Promise<void> {
-    let playerid = this.#activePlayerId();
-    if (playerid === null) {
-      const players = await this.#api.getActivePlayers();
-      playerid = players.find((player) => player.type === 'audio')?.playerid ?? null;
-    }
+    const playerid = this.#activePlayerId() ?? (await this.#api.getAudioPlayerId());
     if (playerid !== null) await command(playerid);
   }
 }

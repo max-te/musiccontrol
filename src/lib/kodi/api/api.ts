@@ -329,8 +329,9 @@ export class KodiApi {
   }
 
   // --- player state ---
-  getActivePlayers(): Promise<KodiActivePlayer[]> {
-    return this.#rpc.call<KodiActivePlayer[]>('Player.GetActivePlayers');
+  async getAudioPlayerId(): Promise<number | null> {
+    const players = await this.#rpc.call<KodiActivePlayer[]>('Player.GetActivePlayers');
+    return players.find((player) => player.type === 'audio')?.playerid ?? null;
   }
 
   async getPlayerItem(playerid: number): Promise<KodiPlayerItem> {
