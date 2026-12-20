@@ -1,5 +1,8 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { rpc } from '../../scripts/kodi-rpc.mjs';
+import { expect, test } from './fixtures';
+import type { AppModel } from './models/app';
+import { Button } from './models/atoms';
 
 test.afterEach(async () => {
   const players = (await rpc('Player.GetActivePlayers')) as { playerid: number }[];
@@ -7,60 +10,35 @@ test.afterEach(async () => {
   await rpc('Playlist.Clear', { playlistid: 0 });
 });
 
-async function playZweiSeiten(page: Page, title = 'Erster Titel') {
+async function playZweiSeiten(page: Page, app: AppModel, title = 'Erster Titel') {
   await page.goto('/#/albums');
-  await page.getByRole('link', { name: /Zwei Seiten/ }).click();
-  await page
-    .getByRole('main')
-    .getByRole('button', { name: new RegExp(title) })
-    .click();
-  await expect(page.getByRole('region', { name: 'Läuft gerade' })).toContainText(title);
+  await app.albums.grid.album('Zwei Seiten').click();
+  await app.album('Zwei Seiten').track(title).playButton.click();
+  await expect(app.miniPlayer.locator).toContainText(title);
 }
 
-async function openQueue(page: Page) {
-  await page.getByRole('region', { name: 'Läuft gerade' }).locator('button.open').click();
-  const sheet = page.getByRole('dialog', { name: 'Läuft gerade' });
-  await sheet.getByRole('button', { name: 'Warteschlange' }).click();
-  return sheet;
+async function openQueue(app: AppModel) {
+  await app.miniPlayer.open();
+  await app.nowPlaying.queueButton.click();
 }
 
-const queueTitles = (sheet: Locator) => sheet.locator('ol.queue li .title').allTextContents();
-
-test('add to queue from search and play next from the album', async ({ page }) => {
-  await playZweiSeiten(page);
+test('add to queue from search and play next from the album', async ({ page, app }) => {
+  await playZweiSeiten(page, app);
 
   // Play next: Vierter Titel goes right after the playing song.
-  await page
-    .getByRole('main')
-    .getByRole('listitem')
-    .filter({ hasText: 'Vierter Titel' })
-    .getByRole('button', { name: 'Weitere Aktionen' })
-    .click();
-  await page
-    .getByRole('dialog', { name: 'Vierter Titel' })
-    .getByRole('button', { name: 'Als Nächstes spielen' })
-    .click();
+  await app.album('Zwei Seiten').track('Vierter Titel').menu.openAndChoose('Als Nächstes spielen');
   // Tapping a toast dismisses it, so it does not cover the sheet's buttons later.
-  await page.getByText('Wird als Nächstes gespielt').click();
+  await app.toasts.toast('Wird als Nächstes gespielt').click();
 
   // Add to queue: Fernando goes to the end.
-  await page.getByRole('link', { name: 'Suche', exact: true }).click();
-  await page.getByRole('searchbox').fill('fern');
-  await page
-    .getByRole('main')
-    .getByRole('listitem')
-    .filter({ hasText: 'Fernando' })
-    .getByRole('button', { name: 'Weitere Aktionen' })
-    .click();
-  await page
-    .getByRole('dialog', { name: 'Fernando' })
-    .getByRole('button', { name: 'Zur Warteschlange hinzufügen' })
-    .click();
-  await page.getByText('Zur Warteschlange hinzugefügt').click();
+  await app.tabBar.search.click();
+  await app.search.searchBox.fill('fern');
+  await app.search.songsSection.song('Fernando').menu.openAndChoose('Zur Warteschlange hinzufügen');
+  await app.toasts.toast('Zur Warteschlange hinzugefügt').click();
 
-  const sheet = await openQueue(page);
+  await openQueue(app);
   await expect
-    .poll(() => queueTitles(sheet))
+    .poll(() => app.nowPlaying.queue.titles())
     .toEqual([
       'Erster Titel',
       'Vierter Titel',
@@ -72,84 +50,53 @@ test('add to queue from search and play next from the album', async ({ page }) =
     ]);
 });
 
-test('remove, move and jump in the queue', async ({ page }) => {
-  await playZweiSeiten(page);
-  const sheet = await openQueue(page);
-  await expect.poll(() => queueTitles(sheet)).toHaveLength(5);
+test('remove, move and jump in the queue', async ({ page, app }) => {
+  await playZweiSeiten(page, app);
+  await openQueue(app);
+  const queue = app.nowPlaying.queue;
+  await expect.poll(() => queue.titles()).toHaveLength(5);
 
-  const rowMenu = (title: string) =>
-    sheet
-      .locator('ol.queue li')
-      .filter({ hasText: title })
-      .getByRole('button', { name: 'Weitere Aktionen' });
-
-  await rowMenu('Dritter Titel').click();
-  await page
-    .getByRole('dialog', { name: 'Dritter Titel' })
-    .getByRole('button', { name: 'Entfernen' })
-    .click();
+  await queue.row('Dritter Titel').menu.openAndChoose('Entfernen');
   await expect
-    .poll(() => queueTitles(sheet))
+    .poll(() => queue.titles())
     .toEqual(['Erster Titel', 'Zweiter Titel', 'Vierter Titel', 'Fünfter Titel']);
 
-  await rowMenu('Fünfter Titel').click();
-  await page
-    .getByRole('dialog', { name: 'Fünfter Titel' })
-    .getByRole('button', { name: 'Nach oben' })
-    .click();
+  await queue.row('Fünfter Titel').menu.openAndChoose('Nach oben');
   await expect
-    .poll(() => queueTitles(sheet))
+    .poll(() => queue.titles())
     .toEqual(['Erster Titel', 'Zweiter Titel', 'Fünfter Titel', 'Vierter Titel']);
 
-  // Drag Zweiter Titel to the end by its handle.
-  const handle = sheet
-    .locator('ol.queue li')
-    .filter({ hasText: 'Zweiter Titel' })
-    .locator('.handle');
-  const box = (await handle.boundingBox())!;
-  const rowHeight = (await sheet.locator('ol.queue li').nth(1).boundingBox())!.height;
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  for (let step = 1; step <= 8; step++) await page.mouse.move(x, y + (step * 2 * rowHeight) / 8);
-  await page.mouse.up();
+  await queue.row('Zweiter Titel').dragByRows(2);
   await expect
-    .poll(() => queueTitles(sheet))
+    .poll(() => queue.titles())
     .toEqual(['Erster Titel', 'Fünfter Titel', 'Vierter Titel', 'Zweiter Titel']);
 
-  await sheet.getByRole('button', { name: /Vierter Titel/ }).click();
-  await expect(sheet.getByRole('heading', { name: 'Vierter Titel' })).toBeVisible();
-  await expect.poll(() => queueTitles(sheet)).toEqual(['Vierter Titel', 'Zweiter Titel']);
+  await queue.row('Vierter Titel').playButton.click();
+  await expect(app.nowPlaying.titleHeading).toHaveText('Vierter Titel');
+  await expect.poll(() => queue.titles()).toEqual(['Vierter Titel', 'Zweiter Titel']);
 });
 
-async function clearQueue(page: Page, sheet: Locator, confirmation: string) {
-  await sheet.getByRole('button', { name: 'Warteschlange leeren' }).click();
-  await page
-    .getByRole('dialog', { name: confirmation })
-    .getByRole('button', { name: 'Warteschlange leeren' })
-    .click();
-}
+test('clearing the queue while playing keeps the current song', async ({ page, app }) => {
+  await playZweiSeiten(page, app);
+  await openQueue(app);
+  await expect.poll(() => app.nowPlaying.queue.titles()).toHaveLength(5);
 
-test('clearing the queue while playing keeps the current song', async ({ page }) => {
-  await playZweiSeiten(page);
-  const sheet = await openQueue(page);
-  await expect.poll(() => queueTitles(sheet)).toHaveLength(5);
-
-  await clearQueue(page, sheet, 'Die Titel nach dem aktuellen entfernen?');
-  await expect.poll(() => queueTitles(sheet)).toEqual(['Erster Titel']);
-  await expect(sheet.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await app.nowPlaying.clearQueueButton.click();
+  await app.nowPlaying.clearUpcomingConfirm.confirmButton.click();
+  await expect.poll(() => app.nowPlaying.queue.titles()).toEqual(['Erster Titel']);
+  await expect(app.nowPlaying.pauseButton.locator).toBeVisible();
 });
 
-test('clearing the queue while paused stops playback', async ({ page }) => {
-  await playZweiSeiten(page);
-  const sheet = await openQueue(page);
-  await expect.poll(() => queueTitles(sheet)).toHaveLength(5);
-  await sheet.getByRole('button', { name: 'Pause', exact: true }).click();
-  await expect(sheet.getByRole('button', { name: 'Abspielen', exact: true })).toBeVisible();
+test('clearing the queue while paused stops playback', async ({ page, app }) => {
+  await playZweiSeiten(page, app);
+  await openQueue(app);
+  await expect.poll(() => app.nowPlaying.queue.titles()).toHaveLength(5);
+  await app.nowPlaying.pauseButton.click();
+  await expect(app.nowPlaying.playButton.locator).toBeVisible();
 
-  await clearQueue(page, sheet, 'Wiedergabe beenden und die ganze Warteschlange leeren?');
-  await expect(sheet.getByText('Gerade läuft nichts.')).toBeVisible();
+  await app.nowPlaying.clearQueueButton.click();
+  await app.nowPlaying.clearAllConfirm.confirmButton.click();
+  await expect(app.nowPlaying.idleMessage).toBeVisible();
   expect(await rpc('Playlist.GetProperties', { playlistid: 0, properties: ['size'] })).toEqual({
     size: 0,
   });
@@ -157,20 +104,18 @@ test('clearing the queue while paused stops playback', async ({ page }) => {
 
 test('party mode from the random albums shelf; the albums page no longer offers it', async ({
   page,
+  app,
 }) => {
   await page.goto('/#/albums');
-  await expect(page.getByRole('heading', { level: 1, name: 'Alben' })).toBeVisible();
-  await expect(page.getByRole('main').getByRole('button', { name: 'Zufallsmix' })).toHaveCount(0);
+  await expect(app.albums.heading).toBeVisible();
+  await expect(Button({ name: 'Zufallsmix' })(app.albums.locator).locator).toHaveCount(0);
 
   await page.goto('/#/library');
-  const random = page.getByRole('region', { name: 'Zufällige Alben' });
-  await random.getByRole('button', { name: 'Zufallsmix' }).click();
-  const mini = page.getByRole('region', { name: 'Läuft gerade' });
-  await expect(mini).toBeVisible();
+  await app.library.randomAlbums.partyModeButton.click();
+  await expect(app.miniPlayer.locator).toBeVisible();
 
-  await mini.locator('button.open').click();
-  const sheet = page.getByRole('dialog', { name: 'Läuft gerade' });
-  await expect(sheet.getByText('Zufallsmix läuft')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Zufallsmix beenden' }).click();
-  await expect(sheet.getByText('Zufallsmix läuft')).toBeHidden();
+  await app.miniPlayer.open();
+  await expect(app.nowPlaying.partyBanner).toBeVisible();
+  await app.nowPlaying.stopPartyModeButton.click();
+  await expect(app.nowPlaying.partyBanner).toBeHidden();
 });

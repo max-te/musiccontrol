@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { rpc } from '../../scripts/kodi-rpc.mjs';
+import { expect, test } from './fixtures';
 
 // Leave Kodi idle so the next test/project never inherits playback.
 test.afterEach(async () => {
@@ -8,77 +8,66 @@ test.afterEach(async () => {
   await rpc('Application.SetMute', { mute: false });
 });
 
-test('play a track from a multi-disc album and control it in Now Playing', async ({ page }) => {
+test('play a track from a multi-disc album and control it in Now Playing', async ({
+  page,
+  app,
+}) => {
   await page.goto('/#/albums');
 
-  await page.getByRole('link', { name: /Zwei Seiten/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Zwei Seiten' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'CD 2' })).toBeVisible();
+  const album = app.album('Zwei Seiten');
+  await app.albums.grid.album('Zwei Seiten').click();
+  await expect(album.heading).toBeVisible();
+  await expect(album.discHeading(2)).toBeVisible();
 
-  // Scoped to <main>: the mini player also has a "Dritter Titel" button once something plays.
-  const trackRow = page.getByRole('main').getByRole('button', { name: /Dritter Titel/ });
+  const trackRow = album.track('Dritter Titel').playButton;
   await trackRow.click();
 
-  const mini = page.getByRole('region', { name: 'Läuft gerade' });
-  await expect(mini).toContainText('Dritter Titel');
-  await expect(trackRow).toHaveAttribute('aria-current', 'true');
+  await expect(app.miniPlayer.locator).toContainText('Dritter Titel');
+  await expect(trackRow.locator).toHaveAttribute('aria-current', 'true');
 
   // Hidden, not only moved below the screen, because Chrome sizes the fixed sheet to the
   // viewport with the URL bar shown. Once the URL bar hides, the sheet's top edge would show.
-  const closedSheet = page.getByRole('dialog', { name: 'Läuft gerade', includeHidden: true });
-  await expect(closedSheet).toBeHidden();
+  await expect(app.nowPlaying.includingHidden).toBeHidden();
 
-  await mini.getByRole('button', { name: /Dritter Titel/ }).click();
-  const sheet = page.getByRole('dialog', { name: 'Läuft gerade' });
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('heading', { name: 'Dritter Titel' })).toBeVisible();
+  await app.miniPlayer.open();
+  await expect(app.nowPlaying.locator).toBeVisible();
+  await expect(app.nowPlaying.titleHeading).toHaveText('Dritter Titel');
 
-  await sheet.getByRole('button', { name: 'Pause' }).click();
-  await expect(sheet.getByRole('button', { name: 'Abspielen' })).toBeVisible();
+  await app.nowPlaying.pauseButton.click();
+  await expect(app.nowPlaying.playButton.locator).toBeVisible();
 
-  await sheet.getByRole('button', { name: 'Nächster Titel' }).click();
-  await expect(sheet.getByRole('heading', { name: 'Vierter Titel' })).toBeVisible();
+  await app.nowPlaying.nextButton.click();
+  await expect(app.nowPlaying.titleHeading).toHaveText('Vierter Titel');
 
-  await sheet.getByRole('button', { name: 'Schließen' }).click();
-  await expect(sheet).toBeHidden();
-  await expect(closedSheet).toBeHidden();
+  await app.nowPlaying.closeButton.click();
+  await expect(app.nowPlaying.locator).toBeHidden();
+  await expect(app.nowPlaying.includingHidden).toBeHidden();
 
   // Drag down from the cover closes the sheet too.
-  await mini.getByRole('button', { name: /Vierter Titel/ }).click();
-  await expect(sheet).toBeVisible();
-  const cover = (await sheet.locator('.art').boundingBox())!;
-  const x = cover.x + cover.width / 2;
-  await page.mouse.move(x, cover.y + 20);
-  await page.mouse.down();
-  for (let step = 1; step <= 8; step++) await page.mouse.move(x, cover.y + 20 + step * 25);
-  await page.mouse.up();
-  await expect(sheet).toBeHidden();
+  await app.miniPlayer.open();
+  await expect(app.nowPlaying.locator).toBeVisible();
+  await app.nowPlaying.dragToClose();
+  await expect(app.nowPlaying.locator).toBeHidden();
 
   // A long title must not push the mini player past the viewport.
-  await mini
-    .locator('.title')
-    .evaluate((el) => (el.textContent = 'Ein sehr langer Titel '.repeat(6)));
-  const width = page.viewportSize()!.width;
-  expect((await mini.boundingBox())!.x + (await mini.boundingBox())!.width).toBeLessThanOrEqual(
-    width,
+  await app.miniPlayer.title.evaluate(
+    (el) => (el.textContent = 'Ein sehr langer Titel '.repeat(6)),
   );
+  const width = page.viewportSize()!.width;
+  const miniBox = (await app.miniPlayer.locator.boundingBox())!;
+  expect(miniBox.x + miniBox.width).toBeLessThanOrEqual(width);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     width,
   );
 });
 
-test('the mute button shows whether Kodi is muted', async ({ page }) => {
+test('the mute button shows whether Kodi is muted', async ({ page, app }) => {
   await page.goto('/#/albums');
-  await page.getByRole('link', { name: /Abbey Road/ }).click();
-  await page
-    .getByRole('main')
-    .getByRole('button', { name: /Come Together/ })
-    .click();
-  const mini = page.getByRole('region', { name: 'Läuft gerade' });
-  await mini.getByRole('button', { name: /Come Together/ }).click();
-  const sheet = page.getByRole('dialog', { name: 'Läuft gerade' });
+  await app.albums.grid.album('Abbey Road').click();
+  await app.album('Abbey Road').track('Come Together').playButton.click();
+  await app.miniPlayer.open();
 
-  const mute = sheet.getByRole('button', { name: 'Stumm' });
+  const mute = app.nowPlaying.muteButton.locator;
   await expect(mute).toHaveAttribute('aria-pressed', 'false');
   // Whole class tokens, because \b would let "lucide-volume" match "lucide-volume-x".
   await expect(mute.locator('svg')).toHaveClass(/(^|\s)lucide-volume(\s|$)/);
@@ -99,9 +88,8 @@ test.describe('in English', () => {
   });
 });
 
-test('album grid shows the sample library and the A–Z order', async ({ page }) => {
+test('album grid shows the sample library and the A–Z order', async ({ page, app }) => {
   await page.goto('/#/albums');
-  const titles = page.locator('ul.grid li .title');
-  await expect(titles.first()).toHaveText('20 Jahre Bravo Hits');
-  await expect(page.getByRole('link', { name: /Ohne Cover/ })).toBeVisible();
+  await expect(app.albums.grid.titles.first()).toHaveText('20 Jahre Bravo Hits');
+  await expect(app.albums.grid.album('Ohne Cover').locator).toBeVisible();
 });

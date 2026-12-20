@@ -1,0 +1,121 @@
+import type { Locator } from '@playwright/test';
+import { ActionSheet, Button, Link, NameDialog } from './atoms';
+import { ReorderableTrackList } from './lists';
+import { NamedChildren } from './utility';
+
+export function TabBar() {
+  return (parent: Locator) => {
+    const locator = parent.getByRole('navigation');
+    return {
+      locator,
+      tabs: locator.getByRole('link'),
+      ...NamedChildren({
+        library: Link({ name: 'Mediathek', exact: true }),
+        search: Link({ name: 'Suche', exact: true }),
+        settings: Link({ name: 'Einstellungen', exact: true }),
+      })(locator),
+    };
+  };
+}
+
+export function MiniPlayer() {
+  return (parent: Locator) => {
+    const locator = parent.getByRole('region', { name: 'Läuft gerade' });
+    const openButton = locator.locator('button.open');
+    const title = locator.locator('.title');
+    return {
+      locator,
+      openButton,
+      title,
+      async open() {
+        await openButton.click();
+      },
+    };
+  };
+}
+
+export const QUEUE_ROW_ACTIONS = ['Nach oben', 'Nach unten', 'Entfernen'] as const;
+
+export function NowPlayingSheet() {
+  return (parent: Locator) => {
+    const page = parent.page();
+    const locator = page.getByRole('dialog', { name: 'Läuft gerade' });
+    const includingHidden = page.getByRole('dialog', { name: 'Läuft gerade', includeHidden: true });
+    const children = NamedChildren({
+      closeButton: Button({ name: 'Schließen' }),
+      queueButton: Button({ name: 'Warteschlange' }),
+      clearQueueButton: Button({ name: 'Warteschlange leeren' }),
+      playButton: Button({ name: 'Abspielen' }),
+      pauseButton: Button({ name: 'Pause' }),
+      nextButton: Button({ name: 'Nächster Titel' }),
+      muteButton: Button({ name: 'Stumm' }),
+      stopPartyModeButton: Button({ name: 'Zufallsmix beenden' }),
+      queue: ReorderableTrackList({ rowActions: QUEUE_ROW_ACTIONS }),
+      clearUpcomingConfirm: ActionSheet({
+        title: 'Die Titel nach dem aktuellen entfernen?',
+        content: NamedChildren({
+          confirmButton: Button({ name: 'Warteschlange leeren' }),
+        }),
+      }),
+      clearAllConfirm: ActionSheet({
+        title: 'Wiedergabe beenden und die ganze Warteschlange leeren?',
+        content: NamedChildren({
+          confirmButton: Button({ name: 'Warteschlange leeren' }),
+        }),
+      }),
+    })(locator);
+    return {
+      locator,
+      includingHidden,
+      titleHeading: locator.getByRole('heading', { level: 2 }),
+      albumInfo: locator.locator('.info .album'),
+      partyBanner: locator.getByText('Zufallsmix läuft'),
+      idleMessage: locator.getByText('Gerade läuft nichts.'),
+      artistButton: (name: string) => Button({ name })(locator),
+      ...children,
+      async dragToClose() {
+        const cover = (await locator.locator('.art').boundingBox())!;
+        const x = cover.x + cover.width / 2;
+        await page.mouse.move(x, cover.y + 20);
+        await page.mouse.down();
+        for (let step = 1; step <= 8; step++) {
+          await page.mouse.move(x, cover.y + 20 + step * 25);
+        }
+        await page.mouse.up();
+      },
+    };
+  };
+}
+
+export const PlaylistPicker = ActionSheet({
+  title: 'Zur Playlist hinzufügen',
+  content: (locator: Locator) => ({
+    ...NamedChildren({
+      newPlaylistButton: Button({ name: 'Neue Playlist…' }),
+    })(locator),
+    items: locator.getByRole('listitem'),
+    headings: locator.getByRole('heading'),
+  }),
+});
+
+export const CreatePlaylistDialog = NameDialog({ title: 'Neue Playlist' });
+
+export const RenamePlaylistDialog = NameDialog({ title: 'Playlist umbenennen' });
+
+export function Toasts() {
+  return (parent: Locator) => {
+    const locator = parent.getByRole('status');
+    return {
+      toast: (message: string) => Button({ name: message })(locator),
+    };
+  };
+}
+
+export function ConnectionBanner() {
+  return (parent: Locator) => {
+    const locator = parent
+      .getByRole('status')
+      .filter({ hasText: 'Verbindung zu Kodi wird hergestellt' });
+    return { locator };
+  };
+}

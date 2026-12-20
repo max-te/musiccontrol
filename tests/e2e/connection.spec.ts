@@ -1,16 +1,16 @@
 import { execSync } from 'node:child_process';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 const compose = (args: string) =>
   execSync(`docker compose --profile sample ${args}`, { stdio: 'inherit' });
 
-test('shows the reconnect banner while Kodi is down and recovers', async ({ page }) => {
+test('shows the reconnect banner while Kodi is down and recovers', async ({ page, app }) => {
   test.setTimeout(180_000);
 
   await page.goto('/#/albums');
-  await expect(page.getByRole('link', { name: /Arrival/ })).toBeVisible();
+  await expect(app.albums.grid.album('Arrival').locator).toBeVisible();
 
-  const banner = page.getByText('Verbindung zu Kodi wird hergestellt');
+  const banner = app.connectionBanner.locator;
   try {
     compose('stop kodi-sample');
     await expect(banner).toBeVisible({ timeout: 20_000 });
@@ -30,5 +30,5 @@ test('shows the reconnect banner while Kodi is down and recovers', async ({ page
   // The banner is also hidden in the 'offline' state, so confirm the live WebSocket is back
   // (hash navigation keeps the page, and thus its connection, alive).
   await page.goto('/#/settings');
-  await expect(page.getByText('WebSocket (live)')).toBeVisible({ timeout: 120_000 });
+  await expect(app.settings.liveStatus).toBeVisible({ timeout: 120_000 });
 });

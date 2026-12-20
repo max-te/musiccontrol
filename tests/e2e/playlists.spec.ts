@@ -1,5 +1,6 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
 import { callHelper, rpc } from '../../scripts/kodi-rpc.mjs';
+import { expect, test } from './fixtures';
+import { createApp, type AppModel } from './models/app';
 
 const ZWEI_SEITEN = [
   'Erster Titel',
@@ -57,55 +58,21 @@ async function storedTitles(name: string): Promise<string[]> {
   return (reply.entries ?? []).map((entry) => entry.song?.title ?? '');
 }
 
-async function openAlbumMenu(page: Page) {
-  await page.goto('/#/albums');
-  await page.getByRole('link', { name: /Zwei Seiten/ }).click();
-  await page
-    .getByRole('main')
-    .locator('header')
-    .getByRole('button', { name: 'Weitere Aktionen' })
-    .click();
-  return page.getByRole('dialog', { name: 'Zwei Seiten' });
+async function createFromPicker(app: AppModel, name: string) {
+  await app.playlistPicker.newPlaylistButton.click();
+  await app.createPlaylistDialog.submit(name);
+  await expect(app.toasts.toast(`Zu „${name}“ hinzugefügt`).locator).toBeVisible();
 }
 
-async function openFernandoMenu(page: Page) {
-  await page.getByRole('link', { name: 'Suche', exact: true }).click();
-  await page.getByRole('searchbox').fill('fern');
-  await page
-    .getByRole('main')
-    .getByRole('listitem')
-    .filter({ hasText: 'Fernando' })
-    .getByRole('button', { name: 'Weitere Aktionen' })
-    .click();
-  return page.getByRole('dialog', { name: 'Fernando' });
+async function openPlaylistList(app: AppModel) {
+  await app.tabBar.library.click();
+  await app.library.sections.playlists.click();
 }
 
-async function openPicker(page: Page, menu: Locator) {
-  await menu.getByRole('button', { name: 'Zur Playlist hinzufügen…' }).click();
-  return page.getByRole('dialog', { name: 'Zur Playlist hinzufügen' });
-}
-
-async function submitName(page: Page, dialogTitle: string, name: string) {
-  const dialog = page.getByRole('dialog', { name: dialogTitle });
-  await dialog.getByLabel('Name').fill(name);
-  await dialog.getByRole('button', { name: 'Speichern' }).click();
-}
-
-async function createFromPicker(page: Page, picker: Locator, name: string) {
-  await picker.getByRole('button', { name: 'Neue Playlist…' }).click();
-  await submitName(page, 'Neue Playlist', name);
-  await expect(page.getByText(`Zu „${name}“ hinzugefügt`)).toBeVisible();
-}
-
-async function openPlaylistList(page: Page) {
-  await page.getByRole('navigation').getByRole('link', { name: 'Mediathek' }).click();
-  await page.getByRole('main').getByRole('link', { name: 'Playlisten', exact: true }).click();
-}
-
-async function openPlaylist(page: Page, name: string) {
-  await openPlaylistList(page);
-  await page.getByRole('main').getByRole('link', { name, exact: true }).click();
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+async function openPlaylist(app: AppModel, name: string) {
+  await openPlaylistList(app);
+  await app.playlists.playlist(name).click();
+  await expect(app.playlist(name).heading).toBeVisible();
 }
 
 /** Song titles in Kodi's music queue. */
@@ -117,74 +84,73 @@ async function queueTitles(): Promise<string[]> {
   return items.map((item) => item.title);
 }
 
-const trackTitles = (page: Page) => page.locator('ol.tracks li .title').allTextContents();
+test('create a playlist from an album and open it', async ({ page, app }) => {
+  await page.goto('/#/albums');
+  await app.albums.grid.album('Zwei Seiten').click();
+  await app.album('Zwei Seiten').headerMenu.openAndChoose('Zur Playlist hinzufügen…');
+  await createFromPicker(app, 'Sonntagsfrühstück');
 
-test('create a playlist from an album and open it', async ({ page }) => {
-  const picker = await openPicker(page, await openAlbumMenu(page));
-  await createFromPicker(page, picker, 'Sonntagsfrühstück');
-
-  await openPlaylistList(page);
-  await expect(
-    page.getByRole('main').getByRole('link', { name: 'Sonntagsfrühstück', exact: true }),
-  ).toBeVisible();
-  await openPlaylist(page, 'Sonntagsfrühstück');
-  await expect.poll(() => trackTitles(page)).toEqual(ZWEI_SEITEN);
+  await openPlaylistList(app);
+  await expect(app.playlists.playlist('Sonntagsfrühstück').locator).toBeVisible();
+  await openPlaylist(app, 'Sonntagsfrühstück');
+  await expect.poll(() => app.playlist('Sonntagsfrühstück').tracks.titles()).toEqual(ZWEI_SEITEN);
 });
 
-test('a playlist with one song opens and plays', async ({ page }) => {
+test('a playlist with one song opens and plays', async ({ page, app }) => {
   await page.goto('/');
-  const picker = await openPicker(page, await openFernandoMenu(page));
-  await createFromPicker(page, picker, 'Lieblingslied');
+  await app.tabBar.search.click();
+  await app.search.searchBox.fill('fern');
+  await app.search.songsSection.song('Fernando').menu.openAndChoose('Zur Playlist hinzufügen…');
+  await createFromPicker(app, 'Lieblingslied');
 
-  await openPlaylist(page, 'Lieblingslied');
-  await expect.poll(() => trackTitles(page)).toEqual(['Fernando']);
-  await page.getByRole('main').getByRole('button', { name: 'Abspielen' }).click();
-  await expect(page.getByRole('region', { name: 'Läuft gerade' })).toContainText('Fernando');
+  await openPlaylist(app, 'Lieblingslied');
+  const playlist = app.playlist('Lieblingslied');
+  await expect.poll(() => playlist.tracks.titles()).toEqual(['Fernando']);
+  await playlist.playButton.click();
+  await expect(app.miniPlayer.locator).toContainText('Fernando');
 });
 
-test('recent playlists come first and duplicates are skipped', async ({ page }) => {
+test('recent playlists come first and duplicates are skipped', async ({ page, app }) => {
   await callHelper('create', 'Autofahrt');
   await callHelper('create', 'Sonntagsfrühstück');
   await page.goto('/');
 
-  let picker = await openPicker(page, await openFernandoMenu(page));
+  await app.tabBar.search.click();
+  await app.search.searchBox.fill('fern');
+  const fernandoMenu = app.search.songsSection.song('Fernando').menu;
+  await fernandoMenu.openAndChoose('Zur Playlist hinzufügen…');
   // Nothing edited yet in this session: no group headings, sorted by name.
-  await expect(picker.getByRole('heading')).toHaveCount(0);
-  await expect(picker.locator('li')).toHaveText([
+  await expect(app.playlistPicker.headings).toHaveCount(0);
+  await expect(app.playlistPicker.items).toHaveText([
     'Neue Playlist…',
     'Autofahrt',
     'Sonntagsfrühstück',
   ]);
-  await picker.getByRole('button', { name: 'Sonntagsfrühstück' }).click();
-  await expect(page.getByText('Zu „Sonntagsfrühstück“ hinzugefügt')).toBeVisible();
+  await app.playlistPicker.choose('Sonntagsfrühstück');
+  await expect(app.toasts.toast('Zu „Sonntagsfrühstück“ hinzugefügt').locator).toBeVisible();
 
-  picker = await openPicker(page, await openFernandoMenu(page));
-  await expect(picker.locator('li')).toHaveText([
+  await fernandoMenu.openAndChoose('Zur Playlist hinzufügen…');
+  await expect(app.playlistPicker.items).toHaveText([
     'Neue Playlist…',
     'Zuletzt bearbeitet',
     'Sonntagsfrühstück',
     'Alle Playlists',
     'Autofahrt',
   ]);
-  await picker.getByRole('button', { name: 'Sonntagsfrühstück' }).click();
-  await expect(page.getByText('Schon in „Sonntagsfrühstück“')).toBeVisible();
+  await app.playlistPicker.choose('Sonntagsfrühstück');
+  await expect(app.toasts.toast('Schon in „Sonntagsfrühstück“').locator).toBeVisible();
   expect(await storedTitles('Sonntagsfrühstück')).toEqual(['Fernando']);
 });
 
-test('reorder, remove, rename and delete', async ({ page }) => {
+test('reorder, remove, rename and delete', async ({ page, app }) => {
   await createZweiSeitenPlaylist('Sonntagsfrühstück');
   await page.goto('/');
-  await openPlaylist(page, 'Sonntagsfrühstück');
-  await expect.poll(() => trackTitles(page)).toEqual(ZWEI_SEITEN);
-
-  const rows = page.locator('ol.tracks li');
-  const rowMenu = async (title: string) => {
-    await rows.filter({ hasText: title }).getByRole('button', { name: 'Weitere Aktionen' }).click();
-    return page.getByRole('dialog', { name: title });
-  };
+  await openPlaylist(app, 'Sonntagsfrühstück');
+  const playlist = app.playlist('Sonntagsfrühstück');
+  await expect.poll(() => playlist.tracks.titles()).toEqual(ZWEI_SEITEN);
 
   // Move down: Erster Titel swaps with Zweiter Titel.
-  await (await rowMenu('Erster Titel')).getByRole('button', { name: 'Nach unten' }).click();
+  await playlist.tracks.row('Erster Titel').menu.openAndChoose('Nach unten');
   const afterMove = [
     'Zweiter Titel',
     'Erster Titel',
@@ -192,19 +158,11 @@ test('reorder, remove, rename and delete', async ({ page }) => {
     'Vierter Titel',
     'Fünfter Titel',
   ];
-  await expect.poll(() => trackTitles(page)).toEqual(afterMove);
+  await expect.poll(() => playlist.tracks.titles()).toEqual(afterMove);
   await expect.poll(() => storedTitles('Sonntagsfrühstück')).toEqual(afterMove);
 
   // Drag Zweiter Titel down two rows by its handle.
-  const handle = rows.filter({ hasText: 'Zweiter Titel' }).locator('.handle');
-  const box = (await handle.boundingBox())!;
-  const rowHeight = (await rows.nth(1).boundingBox())!.height;
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  for (let step = 1; step <= 8; step++) await page.mouse.move(x, y + (step * 2 * rowHeight) / 8);
-  await page.mouse.up();
+  await playlist.tracks.row('Zweiter Titel').dragByRows(2);
   const afterDrag = [
     'Erster Titel',
     'Dritter Titel',
@@ -212,55 +170,38 @@ test('reorder, remove, rename and delete', async ({ page }) => {
     'Vierter Titel',
     'Fünfter Titel',
   ];
-  await expect.poll(() => trackTitles(page)).toEqual(afterDrag);
+  await expect.poll(() => playlist.tracks.titles()).toEqual(afterDrag);
   await expect.poll(() => storedTitles('Sonntagsfrühstück')).toEqual(afterDrag);
 
-  await (
-    await rowMenu('Vierter Titel')
-  )
-    .getByRole('button', { name: 'Aus Playlist entfernen' })
-    .click();
+  await playlist.tracks.row('Vierter Titel').menu.openAndChoose('Aus Playlist entfernen');
   const afterRemove = ['Erster Titel', 'Dritter Titel', 'Zweiter Titel', 'Fünfter Titel'];
-  await expect.poll(() => trackTitles(page)).toEqual(afterRemove);
+  await expect.poll(() => playlist.tracks.titles()).toEqual(afterRemove);
   await expect.poll(() => storedTitles('Sonntagsfrühstück')).toEqual(afterRemove);
 
   // The order after a reload comes from Kodi.
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Sonntagsfrühstück' })).toBeVisible();
-  await expect.poll(() => trackTitles(page)).toEqual(afterRemove);
+  await expect(playlist.heading).toBeVisible();
+  await expect.poll(() => playlist.tracks.titles()).toEqual(afterRemove);
 
   // Playing fills Kodi's queue in the playlist's order; afterEach stops the player.
-  await page.getByRole('main').getByRole('button', { name: 'Abspielen' }).click();
+  await playlist.playButton.click();
   await expect.poll(() => queueTitles()).toEqual(afterRemove);
 
-  const header = page.getByRole('main').locator('header');
-  await header.getByRole('button', { name: 'Weitere Aktionen' }).click();
-  await page
-    .getByRole('dialog', { name: 'Sonntagsfrühstück' })
-    .getByRole('button', { name: 'Umbenennen' })
-    .click();
-  await expect(
-    page.getByRole('dialog', { name: 'Playlist umbenennen' }).getByLabel('Name'),
-  ).toHaveValue('Sonntagsfrühstück');
-  await submitName(page, 'Playlist umbenennen', 'Frühstück');
-  await expect(page.getByRole('heading', { name: 'Frühstück', exact: true })).toBeVisible();
-  await expect.poll(() => trackTitles(page)).toEqual(afterRemove);
+  await playlist.headerMenu.openAndChoose('Umbenennen');
+  await expect(app.renamePlaylistDialog.nameField.locator).toHaveValue('Sonntagsfrühstück');
+  await app.renamePlaylistDialog.submit('Frühstück');
+  const renamed = app.playlist('Frühstück');
+  await expect(renamed.heading).toBeVisible();
+  await expect.poll(() => renamed.tracks.titles()).toEqual(afterRemove);
 
-  await header.getByRole('button', { name: 'Weitere Aktionen' }).click();
-  await page
-    .getByRole('dialog', { name: 'Frühstück' })
-    .getByRole('button', { name: 'Löschen' })
-    .click();
-  await page
-    .getByRole('dialog', { name: '„Frühstück“ löschen?' })
-    .getByRole('button', { name: 'Löschen' })
-    .click();
-  await expect(page.getByRole('heading', { name: 'Playlisten', exact: true })).toBeVisible();
-  await expect(page.getByText('Noch keine Playlists')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('link', { name: /Frühstück/ })).toHaveCount(0);
+  await renamed.headerMenu.openAndChoose('Löschen');
+  await renamed.deleteConfirm.confirmButton.click();
+  await expect(app.playlists.heading).toBeVisible();
+  await expect(app.playlists.emptyMessage).toBeVisible();
+  await expect(app.playlists.playlist(/Frühstück/).locator).toHaveCount(0);
 });
 
-test('another device sees changes without reloading', async ({ page, browser }, testInfo) => {
+test('another device sees changes without reloading', async ({ page, app, browser }, testInfo) => {
   const { baseURL, locale, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } =
     testInfo.project.use;
   const other = await browser.newContext({
@@ -274,21 +215,18 @@ test('another device sees changes without reloading', async ({ page, browser }, 
   });
   try {
     const otherPage = await other.newPage();
+    const otherApp = createApp(otherPage);
     await otherPage.goto('/');
-    await openPlaylistList(otherPage);
-    await expect(otherPage.getByText('Noch keine Playlists')).toBeVisible();
+    await openPlaylistList(otherApp);
+    await expect(otherApp.playlists.emptyMessage).toBeVisible();
 
     await page.goto('/');
-    await openPlaylistList(page);
-    await page.getByRole('button', { name: 'Neue Playlist' }).click();
-    await submitName(page, 'Neue Playlist', 'Autofahrt');
-    await expect(
-      page.getByRole('main').getByRole('link', { name: 'Autofahrt', exact: true }),
-    ).toBeVisible();
+    await openPlaylistList(app);
+    await app.playlists.newPlaylistButton.click();
+    await app.createPlaylistDialog.submit('Autofahrt');
+    await expect(app.playlists.playlist('Autofahrt').locator).toBeVisible();
 
-    await expect(
-      otherPage.getByRole('main').getByRole('link', { name: 'Autofahrt', exact: true }),
-    ).toBeVisible();
+    await expect(otherApp.playlists.playlist('Autofahrt').locator).toBeVisible();
   } finally {
     await other.close();
   }
