@@ -393,7 +393,7 @@
     justify-content: space-between;
     position: relative;
     z-index: 1;
-    margin-top: -32px;
+    margin-top: -24px;
     margin-left: calc(var(--space-3) * -1);
   }
   .top-actions {
