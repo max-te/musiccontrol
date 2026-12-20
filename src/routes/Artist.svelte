@@ -155,7 +155,7 @@
     text-align: center;
   }
   .portrait :global(.cover) {
-    width: min(50vw, 24dvh, 240px);
+    width: min(50vw, 240px);
     border-radius: 50%;
   }
   h1 {

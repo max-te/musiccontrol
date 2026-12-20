@@ -441,6 +441,10 @@
   .art-cover {
     grid-area: 1 / 1;
   }
+  /* Use svh so controls fit on phones and the cover does not resize when browser bars hide. */
+  .art-cover :global(.cover) {
+    width: min(78vw, 32svh, 420px);
+  }
   .info {
     min-width: 0;
   }

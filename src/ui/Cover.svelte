@@ -76,7 +76,7 @@
     border-radius: var(--radius-s);
   }
   .hero {
-    width: min(78vw, 32dvh, 420px);
+    width: min(68vw, 280px);
     border-radius: var(--radius-l);
     box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
   }
