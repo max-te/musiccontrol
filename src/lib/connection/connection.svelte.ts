@@ -29,6 +29,8 @@ export const HEARTBEAT_INTERVAL_MS = 15_000;
  * and a ping may wait behind a slow call.
  */
 export const HEARTBEAT_TIMEOUT_MS = 8_000;
+/** Upgrade retries after resume before Connection reports HTTP fallback. */
+const PARKED_UPGRADE_RETRIES = 3;
 
 export function backoffDelay(attempt: number): number {
   return Math.min(500 * 2 ** attempt, 10_000);
@@ -161,14 +163,12 @@ export class Connection {
       clearTimeout(this.#retryTimer);
       this.#retryTimer = undefined;
       await this.#connect();
-      if (this.#foregroundRun === foregroundRun) this.parked = false;
       return;
     }
     this.#abortUpgrade();
     if (this.#transport.kind === 'http' && (await this.#tryUpgrade())) return;
     if (this.#foregroundRun !== foregroundRun) return;
     await this.checkAlive();
-    if (this.#foregroundRun === foregroundRun) this.parked = false;
   }
 
   #abortConnect(): void {
@@ -270,7 +270,7 @@ export class Connection {
     this.mode = transport.kind;
     this.status = 'connected';
     if (transport.kind === 'http') {
-      if (!this.#background) this.parked = false;
+      if (!this.#background && this.#upgradeAttempt === null) this.parked = false;
       this.#scheduleUpgrade();
     } else {
       this.parked = false;
@@ -333,6 +333,9 @@ export class Connection {
       socket.close();
       if (this.#upgradeSocket === socket) {
         this.#upgradeSocket = null;
+        if (this.#upgradeAttempt === null || this.#upgradeAttempt >= PARKED_UPGRADE_RETRIES) {
+          this.parked = false;
+        }
         this.#scheduleUpgrade();
       }
       return false;

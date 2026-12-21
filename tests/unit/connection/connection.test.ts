@@ -363,6 +363,49 @@ describe('Connection', () => {
       expect(connection.parked).toBe(false);
     });
 
+    it('stays parked when the first foreground WebSocket attempt fails after a background drop', async () => {
+      const { connection, created, plan } = setup({ websocket: [true], http: [true] });
+      connection.start();
+      await flush();
+      connection.enterBackground();
+      await flush();
+      created.find((t) => t.kind === 'http')!.drop();
+
+      // At t = 0 of resume, WebSocket fails while HTTP succeeds moments later.
+      plan.websocket.push(false, true);
+      plan.http.push(true);
+      await connection.enterForeground();
+      expect(connection.mode).toBe('http');
+      expect(connection.parked).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(500);
+      expect(connection.mode).toBe('websocket');
+      expect(connection.parked).toBe(false);
+    });
+
+    it('stays parked across initial upgrade retries, then unparks if WebSocket stays down', async () => {
+      const { connection, created, plan } = setup({ websocket: [true], http: [true] });
+      connection.start();
+      await flush();
+      connection.enterBackground();
+      await flush();
+      created.find((t) => t.kind === 'http')!.autoRespond = (message) =>
+        message.method === 'JSONRPC.Ping' ? 'pong' : undefined;
+
+      plan.websocket.push(false, false, false, false);
+      await connection.enterForeground();
+      expect(connection.mode).toBe('http');
+      expect(connection.parked).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(500);
+      expect(connection.parked).toBe(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(connection.parked).toBe(true);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(connection.mode).toBe('http');
+      expect(connection.parked).toBe(false);
+    });
+
     it('a second enterForeground() replaces a stalled upgrade without pinging or unparking early', async () => {
       const created: FakeTransport[] = [];
       const wsGates: ReturnType<FakeTransport['holdConnect']>[] = [];
