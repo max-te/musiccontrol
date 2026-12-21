@@ -4,7 +4,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import { getServices } from '../app/context';
   import { m } from '../lib/i18n';
-  import { playlistsUnsupported } from '../lib/playlists/availability';
+  import { canEditPlaylists, playlistsUnsupported } from '../lib/playlists/availability';
   import { hrefFor } from '../lib/router/router.svelte';
   import ResourceState from '../ui/ResourceState.svelte';
   import LibrarySectionTitle from './LibrarySectionTitle.svelte';
@@ -34,7 +34,7 @@
     <button
       type="button"
       class="button"
-      disabled={connection.status !== 'connected'}
+      disabled={!canEditPlaylists(connection)}
       onclick={() => (creating = true)}
     >
       <Plus size={20} aria-hidden="true" />

@@ -29,7 +29,7 @@
   // svelte-ignore state_referenced_locally
   const editor = openPlaylist(name);
   // Play, queueing and the menus wait for the read, because they need the whole list.
-  const canControl = $derived(connection.status === 'connected' && editor.complete);
+  const canControl = $derived(canEditPlaylists(connection) && editor.complete);
   const rows = $derived(
     playlistRows(editor.entries, m.playlist_not_in_library(), m.playlist_loading_entry()),
   );

@@ -36,6 +36,7 @@ describe('Playlists', () => {
     flushSync();
 
     expect(screen.getByRole('link', { name: 'Morgen' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Neue Playlist' })).toBeDisabled();
     expect(
       screen.queryByText('Playlisten sind ohne Live-Verbindung zu Kodi nicht verfügbar.'),
     ).toBeNull();

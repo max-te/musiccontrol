@@ -130,7 +130,8 @@ describe('Playlist', () => {
 
     stub.connection.mode = 'http';
     stub.connection.parked = true;
-    await waitFor(() => expect(shownTitles(container)).toEqual(['T1', 'T2', 'T3']));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Abspielen' })).toBeDisabled());
+    expect(shownTitles(container)).toEqual(['T1', 'T2', 'T3']);
     expect(
       screen.queryByText('Playlisten sind ohne Live-Verbindung zu Kodi nicht verfügbar.'),
     ).toBeNull();
