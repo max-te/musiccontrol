@@ -221,7 +221,7 @@ describe('Connection', () => {
       expect(created.find((t) => t.kind === 'http')!.closed).toBe(true);
     });
 
-    it('enterForeground() keeps HTTP and retries the upgrade later when WebSocket fails', async () => {
+    it('enterForeground() keeps HTTP and retries the upgrade with short backoff when WebSocket fails', async () => {
       const { connection, created, plan } = setup({ websocket: [true], http: [true] });
       connection.start();
       await flush();
@@ -229,10 +229,128 @@ describe('Connection', () => {
       await flush();
       created.find((t) => t.kind === 'http')!.autoRespond = (message) =>
         message.method === 'JSONRPC.Ping' ? 'pong' : undefined;
-      plan.websocket.push(false, true);
+      plan.websocket.push(false, false, true);
       await connection.enterForeground();
       expect(connection.mode).toBe('http');
-      await vi.advanceTimersByTimeAsync(WS_UPGRADE_INTERVAL_MS);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(connection.mode).toBe('http');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(connection.mode).toBe('websocket');
+    });
+
+    it('does not retry or go offline when HTTP drops in the background, and reconnects on enterForeground()', async () => {
+      const { connection, created, plan } = setup({ websocket: [true], http: [true] });
+      connection.start();
+      await flush();
+      connection.enterBackground();
+      await flush();
+      created.find((t) => t.kind === 'http')!.drop();
+      const countAfterDrop = created.length;
+      await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_MS + 30_000);
+      expect(created).toHaveLength(countAfterDrop);
+      expect(connection.status).toBe('reconnecting');
+
+      plan.websocket.push(true);
+      await connection.enterForeground();
+      expect(connection.mode).toBe('websocket');
+      expect(connection.status).toBe('connected');
+    });
+
+    it('enterForeground() aborts an in-flight background HTTP connect and opens WebSocket', async () => {
+      const created: FakeTransport[] = [];
+      let httpGate: ReturnType<FakeTransport['holdConnect']> | undefined;
+      const connection = new Connection({
+        endpoints,
+        transports: {
+          websocket: () => {
+            const transport = new FakeTransport('websocket');
+            created.push(transport);
+            return transport;
+          },
+          http: () => {
+            const transport = new FakeTransport('http');
+            httpGate = transport.holdConnect();
+            created.push(transport);
+            return transport;
+          },
+        },
+      });
+      connection.start();
+      await flush();
+      expect(connection.mode).toBe('websocket');
+
+      connection.enterBackground();
+      await flush();
+      const bgHttp = created.find((t) => t.kind === 'http')!;
+      expect(bgHttp.closed).toBe(false);
+
+      await connection.enterForeground();
+      expect(bgHttp.closed).toBe(true);
+      expect(connection.mode).toBe('websocket');
+      expect(connection.status).toBe('connected');
+
+      // Even if the stale background connect settles afterwards, it is ignored.
+      httpGate!.resolve();
+      await flush();
+      expect(connection.mode).toBe('websocket');
+    });
+
+    it('enterForeground() resets reconnect backoff when the first foreground attempt fails', async () => {
+      const { connection, plan } = setup({ websocket: [], http: [] });
+      connection.start();
+      await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_MS + 20_000);
+      expect(connection.status).toBe('offline');
+
+      connection.enterBackground();
+      // Network is still waking at t = 0 of resume, then available 500 ms later.
+      plan.websocket.push(false, true);
+      plan.http.push(false);
+      await connection.enterForeground();
+      expect(connection.status).toBe('reconnecting');
+
+      await vi.advanceTimersByTimeAsync(500);
+      expect(connection.mode).toBe('websocket');
+      expect(connection.status).toBe('connected');
+    });
+
+    it('a second enterForeground() replaces a stalled upgrade without pinging HTTP early', async () => {
+      const created: FakeTransport[] = [];
+      const wsGates: ReturnType<FakeTransport['holdConnect']>[] = [];
+      let holdWs = false;
+      const connection = new Connection({
+        endpoints,
+        transports: {
+          websocket: () => {
+            const transport = new FakeTransport('websocket');
+            if (holdWs) wsGates.push(transport.holdConnect());
+            created.push(transport);
+            return transport;
+          },
+          http: () => {
+            const transport = new FakeTransport('http');
+            created.push(transport);
+            return transport;
+          },
+        },
+      });
+      connection.start();
+      await flush();
+      connection.enterBackground();
+      await flush();
+
+      holdWs = true;
+      const first = connection.enterForeground();
+      await flush();
+      const second = connection.enterForeground();
+      await flush();
+      expect(created[2]!.closed).toBe(true);
+      // Connection skips checkAlive() when a newer enterForeground() took over.
+      wsGates[0]!.reject(new TransportError('aborted'));
+      await first;
+      expect(created[1]!.sent).toEqual([]);
+
+      wsGates[1]!.resolve();
+      await second;
       expect(connection.mode).toBe('websocket');
     });
   });

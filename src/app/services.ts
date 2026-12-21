@@ -207,6 +207,7 @@ export function createServices(win: Window = window): Services {
       player.setPolling(connection.mode === 'http');
       maintenance.setPolling(connection.mode === 'http');
       queue.setPolling(connection.mode === 'http');
+      if (win.document.visibilityState === 'hidden') return;
       void queue.reload().catch(logBackground('Queue reload'));
       void player.resync().catch(logBackground('Player resync'));
       void maintenance
@@ -224,7 +225,13 @@ export function createServices(win: Window = window): Services {
       connection.enterBackground();
     }
   };
+  const onOnline = () => {
+    if (win.document.visibilityState === 'visible') {
+      void connection.enterForeground();
+    }
+  };
   win.document.addEventListener('visibilitychange', onVisibility);
+  win.addEventListener('online', onOnline);
 
   if (win.document.visibilityState === 'hidden') connection.enterBackground();
   connection.start();
@@ -263,6 +270,7 @@ export function createServices(win: Window = window): Services {
     describeKodi: () => describeKodi(connection.client),
     stop: () => {
       win.document.removeEventListener('visibilitychange', onVisibility);
+      win.removeEventListener('online', onOnline);
       for (const stop of stops) stop();
       search.dispose();
       router.destroy();

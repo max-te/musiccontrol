@@ -46,12 +46,16 @@ export class Connection {
   readonly #listeners = new Set<(info: ConnectedInfo) => void>();
   #transport: Transport | null = null;
   #attempt = 0;
+  #upgradeAttempt: number | null = null;
   #lostAt: number | null = null;
   #retryTimer: ReturnType<typeof setTimeout> | undefined;
   #upgradeTimer: ReturnType<typeof setTimeout> | undefined;
   #heartbeatTimer: ReturnType<typeof setTimeout> | undefined;
   #candidate: Transport | null = null;
-  #connecting = false;
+  #upgradeSocket: Transport | null = null;
+  #run = 0;
+  #connectRun: number | null = null;
+  #foregroundRun = 0;
   #stopped = false;
   #background = false;
 
@@ -67,21 +71,22 @@ export class Connection {
 
   start(): void {
     this.#stopped = false;
-    if (this.#transport || this.#connecting || this.#retryTimer !== undefined) return;
+    if (this.#transport || this.#connectRun !== null || this.#retryTimer !== undefined) return;
     void this.#connect();
   }
 
   stop(): void {
     this.#stopped = true;
+    this.#foregroundRun += 1;
     clearTimeout(this.#retryTimer);
     clearTimeout(this.#upgradeTimer);
     clearTimeout(this.#heartbeatTimer);
     this.#retryTimer = undefined;
     this.#attempt = 0;
+    this.#upgradeAttempt = null;
     this.#lostAt = null;
-    const candidate = this.#candidate;
-    this.#candidate = null;
-    candidate?.close();
+    this.#abortConnect();
+    this.#abortUpgrade();
     const transport = this.#transport;
     this.#transport = null;
     if (transport) {
@@ -123,7 +128,13 @@ export class Connection {
    */
   enterBackground(): void {
     this.#background = true;
-    clearTimeout(this.#upgradeTimer);
+    this.#foregroundRun += 1;
+    this.#abortUpgrade();
+    if (this.#connectRun !== null) {
+      this.#abortConnect();
+      this.retryNow();
+      return;
+    }
     const transport = this.#transport;
     if (transport?.kind !== 'websocket') return;
     transport.onClose = null;
@@ -134,9 +145,39 @@ export class Connection {
 
   /** Returns to WebSocket when possible, otherwise verifies the connection as checkAlive() does. */
   async enterForeground(): Promise<void> {
+    if (this.#stopped) return;
+    const foregroundRun = ++this.#foregroundRun;
     this.#background = false;
-    if (this.#transport?.kind === 'http' && (await this.#tryUpgrade())) return;
+    this.#attempt = 0;
+    this.#upgradeAttempt = 0;
+    if (!this.#transport) {
+      this.#lostAt = Date.now();
+      if (this.status === 'offline') this.status = 'reconnecting';
+      this.#abortConnect();
+      clearTimeout(this.#retryTimer);
+      this.#retryTimer = undefined;
+      await this.#connect();
+      return;
+    }
+    this.#abortUpgrade();
+    if (this.#transport.kind === 'http' && (await this.#tryUpgrade())) return;
+    if (this.#foregroundRun !== foregroundRun) return;
     await this.checkAlive();
+  }
+
+  #abortConnect(): void {
+    this.#run += 1;
+    this.#connectRun = null;
+    const candidate = this.#candidate;
+    this.#candidate = null;
+    candidate?.close();
+  }
+
+  #abortUpgrade(): void {
+    clearTimeout(this.#upgradeTimer);
+    const socket = this.#upgradeSocket;
+    this.#upgradeSocket = null;
+    socket?.close();
   }
 
   /** Pings the transport and reconnects if it does not answer in time. Returns true when kept. */
@@ -169,33 +210,34 @@ export class Connection {
   }
 
   async #connect(): Promise<void> {
-    if (this.#connecting || this.#stopped) return;
-    this.#connecting = true;
+    if (this.#connectRun !== null || this.#stopped) return;
+    const run = ++this.#run;
+    this.#connectRun = run;
     try {
-      const transport = await this.#open();
-      if (this.#stopped) {
+      const transport = await this.#open(run);
+      if (this.#run !== run || this.#stopped) {
         transport?.close();
         return;
       }
       if (transport) this.#adopt(transport);
       else this.#failed();
     } finally {
-      this.#connecting = false;
+      if (this.#connectRun === run) this.#connectRun = null;
     }
   }
 
-  async #open(): Promise<Transport | null> {
+  async #open(run: number): Promise<Transport | null> {
     const candidates = [
       ...(this.#background ? [] : [() => this.#factory.websocket(this.#endpoints.wsRpcUrl)]),
       () => this.#factory.http(this.#endpoints.httpRpcUrl),
     ];
     for (const create of candidates) {
-      if (this.#stopped) return null;
+      if (this.#stopped || this.#run !== run) return null;
       const transport = create();
       this.#candidate = transport;
       try {
         await transport.connect();
-        if (this.#candidate !== transport) {
+        if (this.#run !== run || this.#candidate !== transport) {
           transport.close();
           return null;
         }
@@ -221,8 +263,12 @@ export class Connection {
     this.#lostAt = null;
     this.mode = transport.kind;
     this.status = 'connected';
-    if (transport.kind === 'http') this.#scheduleUpgrade();
-    else this.#scheduleHeartbeat();
+    if (transport.kind === 'http') {
+      this.#scheduleUpgrade();
+    } else {
+      this.#upgradeAttempt = null;
+      this.#scheduleHeartbeat();
+    }
     this.#notify({ fresh: true });
   }
 
@@ -239,11 +285,16 @@ export class Connection {
   }
 
   #failed(): void {
+    clearTimeout(this.#retryTimer);
+    this.#retryTimer = undefined;
+    if (this.#background) {
+      this.status = 'reconnecting';
+      return;
+    }
     this.#lostAt ??= Date.now();
     this.status = Date.now() - this.#lostAt >= OFFLINE_AFTER_MS ? 'offline' : 'reconnecting';
     const delay = backoffDelay(this.#attempt);
     this.#attempt += 1;
-    clearTimeout(this.#retryTimer);
     this.#retryTimer = setTimeout(() => {
       this.#retryTimer = undefined;
       void this.#connect();
@@ -253,22 +304,36 @@ export class Connection {
   #scheduleUpgrade(): void {
     clearTimeout(this.#upgradeTimer);
     if (this.#background) return;
-    this.#upgradeTimer = setTimeout(() => void this.#tryUpgrade(), WS_UPGRADE_INTERVAL_MS);
+    const delay =
+      this.#upgradeAttempt === null ? WS_UPGRADE_INTERVAL_MS : backoffDelay(this.#upgradeAttempt++);
+    if (this.#upgradeAttempt !== null && delay >= backoffDelay(5)) {
+      this.#upgradeAttempt = null;
+    }
+    this.#upgradeTimer = setTimeout(() => void this.#tryUpgrade(), delay);
   }
 
   /** Returns true when the WebSocket replaced the HTTP transport. */
   async #tryUpgrade(): Promise<boolean> {
     const current = this.#transport;
-    if (!current || current.kind !== 'http' || this.#stopped) return false;
-    clearTimeout(this.#upgradeTimer);
+    if (!current || current.kind !== 'http' || this.#stopped || this.#background) return false;
+    this.#abortUpgrade();
     const socket = this.#factory.websocket(this.#endpoints.wsRpcUrl);
+    this.#upgradeSocket = socket;
     try {
       await socket.connect();
     } catch {
       socket.close();
-      this.#scheduleUpgrade();
+      if (this.#upgradeSocket === socket) {
+        this.#upgradeSocket = null;
+        this.#scheduleUpgrade();
+      }
       return false;
     }
+    if (this.#upgradeSocket !== socket) {
+      socket.close();
+      return false;
+    }
+    this.#upgradeSocket = null;
     if (this.#transport !== current || this.#stopped || this.#background) {
       socket.close();
       return false;
