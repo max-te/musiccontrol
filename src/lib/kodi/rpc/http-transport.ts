@@ -11,6 +11,7 @@ export class HttpTransport implements Transport {
   readonly #url: string;
   readonly #fetch: typeof fetch;
   readonly #timeoutMs: number;
+  readonly #inFlight = new Set<AbortController>();
   #open = false;
 
   constructor(url: string, options: { fetchImpl?: typeof fetch; requestTimeoutMs?: number } = {}) {
@@ -32,10 +33,15 @@ export class HttpTransport implements Transport {
 
   close(): void {
     this.#open = false;
+    for (const controller of this.#inFlight) {
+      controller.abort(new Error(`HTTP transport closed: ${this.#url}`));
+    }
+    this.#inFlight.clear();
   }
 
   async #post(body: string): Promise<string> {
     const controller = new AbortController();
+    this.#inFlight.add(controller);
     const timer = setTimeout(
       () => controller.abort(new Error(`HTTP request timed out after ${this.#timeoutMs} ms`)),
       this.#timeoutMs,
@@ -50,6 +56,7 @@ export class HttpTransport implements Transport {
       });
     } catch (cause) {
       clearTimeout(timer);
+      this.#inFlight.delete(controller);
       const error = new TransportError(`HTTP request failed: ${this.#url}`, { cause });
       if (this.#open) {
         this.#open = false;
@@ -62,6 +69,7 @@ export class HttpTransport implements Transport {
       return await response.text();
     } finally {
       clearTimeout(timer);
+      this.#inFlight.delete(controller);
     }
   }
 }

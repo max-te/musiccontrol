@@ -132,5 +132,38 @@ describe('HttpTransport', () => {
         vi.useRealTimers();
       }
     });
+
+    it('close() aborts an in-flight connect() at once without signaling onClose', async () => {
+      const transport = new HttpTransport('/jsonrpc', {
+        fetchImpl: hangingFetch(),
+        requestTimeoutMs: 60_000,
+      });
+      const onClose = vi.fn();
+      transport.onClose = onClose;
+      const connecting = transport.connect();
+      transport.close();
+      await expect(connecting).rejects.toBeInstanceOf(TransportError);
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('close() aborts an in-flight send() at once without signaling onClose', async () => {
+      const real = vi.fn().mockResolvedValueOnce(okResponse('{"result":"pong"}'));
+      const hanging = hangingFetch();
+      const fetchImpl = ((url: string, init?: RequestInit) =>
+        real.mock.calls.length === 0
+          ? real(url, init)
+          : (hanging as unknown as (u: string, i?: RequestInit) => Promise<Response>)(
+              url,
+              init,
+            )) as typeof fetch;
+      const transport = new HttpTransport('/jsonrpc', { fetchImpl, requestTimeoutMs: 60_000 });
+      const onClose = vi.fn();
+      transport.onClose = onClose;
+      await transport.connect();
+      const sending = transport.send('{}');
+      transport.close();
+      await expect(sending).rejects.toBeInstanceOf(TransportError);
+      expect(onClose).not.toHaveBeenCalled();
+    });
   });
 });
