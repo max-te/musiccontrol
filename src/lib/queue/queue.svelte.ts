@@ -294,7 +294,11 @@ export class Queue {
     clearInterval(this.#pollTimer);
     this.#pollTimer = undefined;
     if (this.#polling && this.active) {
-      this.#pollTimer = setInterval(() => this.#background(), QUEUE_POLL_INTERVAL_MS);
+      this.#pollTimer = setInterval(() => {
+        if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+          this.#background();
+        }
+      }, QUEUE_POLL_INTERVAL_MS);
     }
   }
 

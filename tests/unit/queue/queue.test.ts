@@ -221,6 +221,24 @@ describe('Queue mirroring and lifecycle', () => {
     expect(rpc.calls).toEqual([]);
   });
 
+  it('skips polling while the document is hidden', async () => {
+    const { rpc, queue } = setup({ position: 0, items: songs(1) });
+    queue.setPolling(true);
+    const stop = queue.activate();
+    await queue.reload();
+    rpc.reset();
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    try {
+      await vi.advanceTimersByTimeAsync(QUEUE_POLL_INTERVAL_MS * 2);
+      expect(rpc.calls).toEqual([]);
+    } finally {
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    }
+    await vi.advanceTimersByTimeAsync(QUEUE_POLL_INTERVAL_MS);
+    expect(loads(rpc)).toBe(1);
+    stop();
+  });
+
   it('reports load failures', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { rpc, queue } = setup();
