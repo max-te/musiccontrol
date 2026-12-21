@@ -123,6 +123,19 @@ describe('Playlist', () => {
     expect(rpc.calls).toEqual([]);
   });
 
+  it('keeps the loaded playlist on screen while HTTP is parked for the background', async () => {
+    const { stub, show } = setup();
+    const { container } = show();
+    await screen.findByRole('button', { name: /T1/ });
+
+    stub.connection.mode = 'http';
+    stub.connection.parked = true;
+    await waitFor(() => expect(shownTitles(container)).toEqual(['T1', 'T2', 'T3']));
+    expect(
+      screen.queryByText('Playlisten sind ohne Live-Verbindung zu Kodi nicht verfügbar.'),
+    ).toBeNull();
+  });
+
   async function deleteSonntag() {
     await screen.findByRole('button', { name: /T1/ });
     await fireEvent.click(screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!);

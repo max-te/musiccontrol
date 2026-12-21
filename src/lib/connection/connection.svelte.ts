@@ -37,6 +37,8 @@ export function backoffDelay(attempt: number): number {
 export class Connection {
   status = $state<ConnectionStatus>('connecting');
   mode = $state<TransportKind | null>(null);
+  /** True while the connection uses HTTP only because the page was hidden. */
+  parked = $state(false);
   readonly client: JsonRpcClient;
 
   readonly #endpoints: Endpoints;
@@ -95,6 +97,7 @@ export class Connection {
     }
     this.client.detach();
     this.mode = null;
+    this.parked = false;
   }
 
   onConnected(listener: (info: ConnectedInfo) => void): () => void {
@@ -127,6 +130,7 @@ export class Connection {
    * and Kodi 21 and 22 then stop notifying every WebSocket client (xbmc/xbmc#31347).
    */
   enterBackground(): void {
+    if (this.mode !== 'http') this.parked = true;
     this.#background = true;
     this.#foregroundRun += 1;
     this.#abortUpgrade();
@@ -157,12 +161,14 @@ export class Connection {
       clearTimeout(this.#retryTimer);
       this.#retryTimer = undefined;
       await this.#connect();
+      if (this.#foregroundRun === foregroundRun) this.parked = false;
       return;
     }
     this.#abortUpgrade();
     if (this.#transport.kind === 'http' && (await this.#tryUpgrade())) return;
     if (this.#foregroundRun !== foregroundRun) return;
     await this.checkAlive();
+    if (this.#foregroundRun === foregroundRun) this.parked = false;
   }
 
   #abortConnect(): void {
@@ -264,8 +270,10 @@ export class Connection {
     this.mode = transport.kind;
     this.status = 'connected';
     if (transport.kind === 'http') {
+      if (!this.#background) this.parked = false;
       this.#scheduleUpgrade();
     } else {
+      this.parked = false;
       this.#upgradeAttempt = null;
       this.#scheduleHeartbeat();
     }

@@ -313,7 +313,57 @@ describe('Connection', () => {
       expect(connection.status).toBe('connected');
     });
 
-    it('a second enterForeground() replaces a stalled upgrade without pinging HTTP early', async () => {
+    it('marks HTTP as parked only across backgrounding and its foreground upgrade', async () => {
+      const created: FakeTransport[] = [];
+      let upgradeGate: ReturnType<FakeTransport['holdConnect']> | undefined;
+      let holdNextWs = false;
+      const connection = new Connection({
+        endpoints,
+        transports: {
+          websocket: () => {
+            const transport = new FakeTransport('websocket');
+            if (holdNextWs) upgradeGate = transport.holdConnect();
+            created.push(transport);
+            return transport;
+          },
+          http: () => {
+            const transport = new FakeTransport('http');
+            created.push(transport);
+            return transport;
+          },
+        },
+      });
+      connection.start();
+      await flush();
+      expect(connection.parked).toBe(false);
+
+      connection.enterBackground();
+      await flush();
+      expect(connection.mode).toBe('http');
+      expect(connection.parked).toBe(true);
+
+      holdNextWs = true;
+      const resuming = connection.enterForeground();
+      await flush();
+      // Connection stays parked while the foreground WebSocket connects.
+      expect(connection.mode).toBe('http');
+      expect(connection.parked).toBe(true);
+
+      upgradeGate!.resolve();
+      await resuming;
+      expect(connection.mode).toBe('websocket');
+      expect(connection.parked).toBe(false);
+    });
+
+    it('is not parked when HTTP is a genuine foreground fallback', async () => {
+      const { connection } = setup({ websocket: [false], http: [true] });
+      connection.start();
+      await flush();
+      expect(connection.mode).toBe('http');
+      expect(connection.parked).toBe(false);
+    });
+
+    it('a second enterForeground() replaces a stalled upgrade without pinging or unparking early', async () => {
       const created: FakeTransport[] = [];
       const wsGates: ReturnType<FakeTransport['holdConnect']>[] = [];
       let holdWs = false;
@@ -344,14 +394,16 @@ describe('Connection', () => {
       const second = connection.enterForeground();
       await flush();
       expect(created[2]!.closed).toBe(true);
-      // Connection skips checkAlive() when a newer enterForeground() took over.
+      // Connection skips checkAlive() and keeps parked set when a newer call took over.
       wsGates[0]!.reject(new TransportError('aborted'));
       await first;
       expect(created[1]!.sent).toEqual([]);
+      expect(connection.parked).toBe(true);
 
       wsGates[1]!.resolve();
       await second;
       expect(connection.mode).toBe('websocket');
+      expect(connection.parked).toBe(false);
     });
   });
 

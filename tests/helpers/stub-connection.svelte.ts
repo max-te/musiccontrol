@@ -5,6 +5,7 @@ import type { TransportKind } from '../../src/lib/kodi/rpc/types';
 export class StubConnection {
   status = $state<ConnectionStatus>('connected');
   mode = $state<TransportKind | null>('websocket');
+  parked = $state(false);
   // Plain Set on purpose: listeners are not rendered state.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly #listeners = new Set<(info: ConnectedInfo) => void>();

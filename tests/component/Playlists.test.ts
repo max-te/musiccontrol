@@ -25,6 +25,22 @@ describe('Playlists', () => {
     expect(stub.playlistService.list).not.toHaveBeenCalled();
   });
 
+  it('keeps loaded playlists on screen while HTTP is parked for the background', async () => {
+    const stub = stubServices();
+    stub.playlistService.list.mockResolvedValue(['Morgen', 'Sonntag']);
+    renderWithServices(stub.services, Playlists, {});
+    await screen.findByRole('link', { name: 'Morgen' });
+
+    stub.connection.mode = 'http';
+    stub.connection.parked = true;
+    flushSync();
+
+    expect(screen.getByRole('link', { name: 'Morgen' })).toBeVisible();
+    expect(
+      screen.queryByText('Playlisten sind ohne Live-Verbindung zu Kodi nicht verfügbar.'),
+    ).toBeNull();
+  });
+
   it('shows loading, then renders playlist links', async () => {
     let resolve: (names: string[]) => void = () => {};
     const stub = stubServices();
