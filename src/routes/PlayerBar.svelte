@@ -45,7 +45,8 @@
 <style>
   .bar {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 560px) minmax(0, 1fr);
+    /* The minimum of the last column fits its buttons and a usable volume slider. */
+    grid-template-columns: minmax(0, 1fr) minmax(288px, 1.6fr) minmax(224px, 1fr);
     align-items: center;
     gap: var(--space-5);
     height: calc(var(--player-height) + var(--safe-bottom));
@@ -54,12 +55,19 @@
     border-top: 1px solid var(--color-border);
     background: rgb(15 15 18 / 0.96);
   }
+  .playback {
+    width: min(100%, 560px);
+    margin-inline: auto;
+  }
   .side {
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-2);
     min-width: 0;
+  }
+  .side :global(.icon-button) {
+    flex: none;
   }
   .volume {
     flex: 0 1 200px;

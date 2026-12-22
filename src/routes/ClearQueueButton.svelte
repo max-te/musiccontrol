@@ -13,6 +13,10 @@
     connection.status !== 'connected' || player.item === null || queue.upcoming.length <= 1,
   );
 
+  $effect(() => {
+    if (!player.item) confirming = false;
+  });
+
   function clear() {
     void withErrorToast(() => queue.clearUpcoming(), m.toast_action_failed());
   }

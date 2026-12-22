@@ -54,7 +54,7 @@
   const queuePanel = new QueuePanelState(localStorage, () => queueDocked.current);
 
   $effect(() => {
-    if (!player.item) queuePanel.closeDrawer();
+    if (!player.item || queueDocked.current) queuePanel.closeDrawer();
   });
 
   const libraryRoutes = new Set<Route['name']>([

@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
+import { flushSync } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { kodiAlbumId, kodiTrackId } from '../../src/lib/library/ids';
 import type { QueueItem } from '../../src/lib/queue/types';
@@ -93,5 +94,15 @@ describe('QueuePanel', () => {
       key: 'Escape',
     });
     expect(onclose).not.toHaveBeenCalled();
+  });
+
+  it('closes the confirmation when playback ends', async () => {
+    const { stub } = setup({ docked: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Warteschlange leeren' }));
+    const name = 'Die Titel nach dem aktuellen entfernen?';
+    expect(screen.getByRole('dialog', { name })).toBeVisible();
+    stub.player.item = null;
+    flushSync();
+    expect(screen.queryByRole('dialog', { name })).toBeNull();
   });
 });

@@ -170,3 +170,39 @@ test('songs in the docked queue can be dragged to another place', async ({ page,
     .poll(() => queue.titles())
     .toEqual(['Erster Titel', 'Dritter Titel', 'Vierter Titel', 'Zweiter Titel', 'Fünfter Titel']);
 });
+
+test('the player bar keeps its controls usable at every wide size', async ({ page, app }) => {
+  await playComeTogether(page, app);
+  for (const style of ['slider', 'buttons']) {
+    await page.evaluate((value) => localStorage.setItem('mc.volumeControl', value), style);
+    await page.reload();
+    await expect(app.playerBar.title).toHaveText('Come Together');
+    for (const width of [900, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const widths = await app.playerBar.locator
+        .locator('button')
+        .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().width));
+      expect(Math.min(...widths), `${style} at ${width} px`).toBeGreaterThanOrEqual(48);
+      expect((await boxOf(app.playerBar.openButton)).width).toBeGreaterThanOrEqual(200);
+      for (const slider of await app.playerBar.locator.getByRole('slider').all()) {
+        expect((await boxOf(slider)).width).toBeGreaterThanOrEqual(100);
+      }
+      expect(await app.playerBar.locator.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    }
+  }
+});
+
+test('a drawer opened earlier does not come back after the window was wider', async ({
+  page,
+  app,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await playComeTogether(page, app);
+  await app.playerBar.queueButton.click();
+  await expect(app.queuePanel.locator).toBeVisible();
+
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await expect(app.queuePanel.locator).toBeVisible();
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect(app.queuePanel.locator).toBeHidden();
+});
