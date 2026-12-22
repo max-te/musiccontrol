@@ -2,7 +2,6 @@
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Dices from '@lucide/svelte/icons/dices';
   import ListMusic from '@lucide/svelte/icons/list-music';
-  import ListX from '@lucide/svelte/icons/list-x';
   import Square from '@lucide/svelte/icons/square';
   import { cubicOut } from 'svelte/easing';
   import { fade, scale } from 'svelte/transition';
@@ -11,7 +10,8 @@
   import { placeholderFor } from '../lib/artwork/artwork';
   import { m } from '../lib/i18n';
   import type { ArtistRef } from '../lib/library/types';
-  import { queueView } from './queue-view';
+  import ClearQueueButton from './ClearQueueButton.svelte';
+  import QueueContent from './QueueContent.svelte';
   import SeekBar from './SeekBar.svelte';
   import TransportControls from './TransportControls.svelte';
   import VolumeControls from './VolumeControls.svelte';
@@ -21,8 +21,6 @@
   import ArtworkBackdrop from '../ui/ArtworkBackdrop.svelte';
   import Cover from '../ui/Cover.svelte';
   import IconButton from '../ui/IconButton.svelte';
-  import QueueList from '../ui/QueueList.svelte';
-  import type { QueueRow } from '../ui/queue-list';
   import Sheet from '../ui/Sheet.svelte';
   import { withErrorToast } from '../ui/toasts.svelte';
 
@@ -45,37 +43,11 @@
     // PlayerStore debounces Kodi's stop/start on a jump, so no item means playback really ended.
     if (!open || !player.item) {
       showQueue = false;
-      confirmingClear = false;
       confirmingStop = false;
     }
   });
 
-  // Mirror Kodi's playlist only while the queue is on screen.
-  $effect(() => {
-    if (open && showQueue) return queue.activate();
-  });
-
-  const queueRows = $derived(
-    queue.upcoming.map((item): QueueRow => ({
-      key: item.key,
-      index: item.index,
-      title: item.title,
-      artist: item.artist,
-      coverSrc: artwork(item.artwork),
-      placeholder: placeholderFor(item.album || item.title),
-    })),
-  );
-
-  const view = $derived(queueView(queue.status, queueRows.length));
-
-  let confirmingClear = $state(false);
   let confirmingStop = $state(false);
-  const canClear = $derived(queueRows.length > 1);
-
-  const clearActions = $derived<SheetAction[]>([
-    { label: m.queue_clear(), onselect: () => act(() => queue.clearUpcoming()) },
-  ]);
-
   async function stopPlayback() {
     const ok = await withErrorToast(async () => {
       await queue.clear();
@@ -116,13 +88,7 @@
       {#if player.item}
         <div class="top-actions">
           {#if showQueue}
-            <IconButton
-              label={m.queue_clear()}
-              disabled={disabled || !canClear}
-              onclick={() => (confirmingClear = true)}
-            >
-              <ListX />
-            </IconButton>
+            <ClearQueueButton />
           {/if}
           <IconButton label={m.player_stop()} {disabled} onclick={() => (confirmingStop = true)}>
             <Square />
@@ -141,31 +107,7 @@
     {#if player.item}
       {#if showQueue}
         <div class="queue">
-          {#if view === 'error'}
-            <div class="queue-message">
-              <p>{m.queue_load_error()}</p>
-              <button
-                type="button"
-                class="button primary"
-                onclick={() => void queue.reload().catch(() => {})}
-              >
-                {m.retry()}
-              </button>
-            </div>
-          {:else if view === 'loading'}
-            <p class="queue-message">{m.loading()}</p>
-          {:else}
-            <QueueList
-              rows={queueRows}
-              {disabled}
-              onjump={(index) => act(() => queue.jumpTo(index))}
-              onremove={(index) => act(() => queue.remove(index))}
-              onmove={(from, to) => act(() => queue.move(from, to))}
-            />
-            {#if queueRows.length <= 1}
-              <p class="queue-message">{m.queue_no_more()}</p>
-            {/if}
-          {/if}
+          <QueueContent />
         </div>
       {:else}
         <div class="art" class:paused={!player.playing}>
@@ -226,13 +168,6 @@
 </Sheet>
 
 <ActionSheet
-  open={confirmingClear}
-  title={m.queue_clear_upcoming_confirm()}
-  actions={clearActions}
-  onclose={() => (confirmingClear = false)}
-/>
-
-<ActionSheet
   open={confirmingStop}
   title={m.queue_clear_all_confirm()}
   actions={stopActions}
@@ -281,11 +216,6 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     margin: 0 calc(var(--space-3) * -1);
-  }
-  .queue-message {
-    margin: var(--space-4) 0;
-    color: var(--color-text-muted);
-    text-align: center;
   }
   .party {
     display: flex;
