@@ -5,6 +5,7 @@
   import SettingsIcon from '@lucide/svelte/icons/settings';
   import { onDestroy } from 'svelte';
   import { cubicIn, cubicOut } from 'svelte/easing';
+  import { MediaQuery } from 'svelte/reactivity';
   import { fly } from 'svelte/transition';
   import { motionMs } from './ui/motion';
   import { setServices } from './app/context';
@@ -19,14 +20,19 @@
   import Genre from './routes/Genre.svelte';
   import Library from './routes/Library.svelte';
   import NowPlaying from './routes/NowPlaying.svelte';
+  import PlayerBar from './routes/PlayerBar.svelte';
   import Playlist from './routes/Playlist.svelte';
   import Playlists from './routes/Playlists.svelte';
+  import QueuePanel from './routes/QueuePanel.svelte';
   import Search from './routes/Search.svelte';
   import Settings from './routes/Settings.svelte';
   import ShelfPage from './routes/ShelfPage.svelte';
+  import Sidebar from './routes/Sidebar.svelte';
   import ConnectionBanner from './ui/ConnectionBanner.svelte';
+  import { DOCKED_QUEUE_QUERY, WIDE_QUERY } from './ui/layout';
   import MiniPlayer from './ui/MiniPlayer.svelte';
   import OfflineCard from './ui/OfflineCard.svelte';
+  import { QueuePanelState } from './ui/queue-panel.svelte';
   import TabBar from './ui/TabBar.svelte';
   import ToastHost from './ui/ToastHost.svelte';
   import { withErrorToast } from './ui/toasts.svelte';
@@ -41,6 +47,14 @@
   const MINI_PLAYER_TRAVEL_PX = 72;
   const route = $derived(router.route);
   const showOffline = $derived(connection.status === 'offline' && route.name !== 'settings');
+
+  const wide = new MediaQuery(WIDE_QUERY);
+  const queueDocked = new MediaQuery(DOCKED_QUEUE_QUERY);
+  const queuePanel = new QueuePanelState(localStorage, () => queueDocked.current);
+
+  $effect(() => {
+    if (!player.item) queuePanel.closeDrawer();
+  });
 
   const libraryRoutes = new Set<Route['name']>([
     'library',
@@ -77,7 +91,15 @@
 
 <ConnectionBanner status={connection.status} />
 
-<main class:with-player={player.item !== null}>
+{#if wide.current}
+  <Sidebar />
+{/if}
+
+<main
+  class:wide={wide.current}
+  class:with-player={player.item !== null}
+  class:with-docked-queue={queueDocked.current && queuePanel.open}
+>
   {#if showOffline}
     <OfflineCard
       onretry={() => connection.retryNow()}
@@ -118,8 +140,25 @@
   {/if}
 </main>
 
+{#if wide.current && queuePanel.open}
+  <QueuePanel docked={queueDocked.current} onclose={() => queuePanel.close()} />
+{/if}
+
 <div class="bottom">
-  {#if player.item}
+  {#if wide.current}
+    {#if player.item}
+      <div
+        in:fly={{ y: '100%', duration: motionMs(320), easing: cubicOut }}
+        out:fly={{ y: '100%', duration: motionMs(200), easing: cubicIn }}
+      >
+        <PlayerBar
+          queueOpen={queuePanel.open}
+          onopen={() => (nowPlayingOpen = true)}
+          ontogglequeue={() => queuePanel.toggle()}
+        />
+      </div>
+    {/if}
+  {:else if player.item}
     <div
       in:fly={{ y: MINI_PLAYER_TRAVEL_PX, duration: motionMs(320), easing: cubicOut }}
       out:fly={{ y: MINI_PLAYER_TRAVEL_PX, duration: motionMs(200), easing: cubicIn }}
@@ -137,7 +176,9 @@
       />
     </div>
   {/if}
-  <TabBar {tabs} />
+  {#if !wide.current}
+    <TabBar {tabs} />
+  {/if}
 </div>
 
 <NowPlaying open={nowPlayingOpen} onclose={() => (nowPlayingOpen = false)} />
@@ -153,8 +194,15 @@
       var(--tabbar-height) + var(--player-height) + var(--space-2) + var(--safe-bottom)
     );
   }
+  :global(html:has(main.wide.with-player)) {
+    --player-inset: calc(var(--player-height) + var(--safe-bottom));
+  }
+  :global(html:has(main.with-docked-queue)) {
+    --queue-inset: var(--queue-panel-width);
+  }
   main {
     min-height: 100dvh;
+    margin: 0 var(--queue-inset) 0 var(--sidebar-width);
     padding: calc(var(--safe-top) + var(--space-4)) calc(var(--safe-right) + var(--space-4))
       calc(var(--tabbar-height) + var(--safe-bottom) + var(--space-5))
       calc(var(--safe-left) + var(--space-4));

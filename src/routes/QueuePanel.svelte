@@ -1,8 +1,11 @@
 <script lang="ts">
   import X from '@lucide/svelte/icons/x';
+  import { cubicOut } from 'svelte/easing';
+  import { fly } from 'svelte/transition';
   import { getServices } from '../app/context';
   import { m } from '../lib/i18n';
   import IconButton from '../ui/IconButton.svelte';
+  import { motionMs } from '../ui/motion';
   import ClearQueueButton from './ClearQueueButton.svelte';
   import QueueContent from './QueueContent.svelte';
 
@@ -17,7 +20,13 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<aside class="queue-panel" class:docked aria-label={m.queue_title()} {onkeydown}>
+<aside
+  class="queue-panel"
+  class:docked
+  aria-label={m.queue_title()}
+  {onkeydown}
+  transition:fly={{ x: '100%', duration: motionMs(240), easing: cubicOut }}
+>
   <header>
     <h2>{m.queue_title()}</h2>
     <ClearQueueButton />

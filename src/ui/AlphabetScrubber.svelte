@@ -59,7 +59,7 @@
   .scrubber {
     position: fixed;
     top: calc(var(--safe-top) + 96px);
-    right: calc(var(--safe-right) + 2px);
+    right: calc(var(--safe-right) + var(--queue-inset) + 2px);
     bottom: calc(var(--tabbar-height) + var(--player-height) + var(--safe-bottom) + 16px);
     z-index: 5;
     display: grid;

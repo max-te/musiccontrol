@@ -89,6 +89,12 @@
     padding: 0;
     list-style: none;
   }
+  /* The sidebar of wide windows has these links. */
+  @media (min-width: 900px) and (min-height: 500px) {
+    .sections {
+      display: none;
+    }
+  }
   .section {
     display: flex;
     flex-direction: column;

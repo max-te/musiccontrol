@@ -34,6 +34,36 @@ export function MiniPlayer() {
   };
 }
 
+/** The navigation of wide windows. It replaces the tab bar. */
+export function Sidebar() {
+  return (parent: Locator) => {
+    const locator = parent.getByRole('navigation');
+    return {
+      locator,
+      links: locator.getByRole('link'),
+      ...NamedChildren({
+        albums: Link({ name: 'Alben', exact: true }),
+        settings: Link({ name: 'Einstellungen', exact: true }),
+      })(locator),
+    };
+  };
+}
+
+/** The player of wide windows. It replaces the mini player. */
+export function PlayerBar() {
+  return (parent: Locator) => {
+    const locator = parent.getByRole('region', { name: 'Läuft gerade' });
+    return {
+      locator,
+      title: locator.locator('.title'),
+      openButton: locator.locator('button.open'),
+      ...NamedChildren({
+        queueButton: Button({ name: 'Warteschlange' }),
+      })(locator),
+    };
+  };
+}
+
 export const QUEUE_ROW_ACTIONS = ['Nach oben', 'Nach unten', 'Entfernen'] as const;
 
 export function NowPlayingSheet() {
@@ -84,6 +114,21 @@ export function NowPlayingSheet() {
         }
         await page.mouse.up();
       },
+    };
+  };
+}
+
+export function QueuePanel() {
+  return (parent: Locator) => {
+    const locator = parent.getByRole('complementary', { name: 'Warteschlange' });
+    return {
+      locator,
+      idleMessage: locator.getByText('Gerade läuft nichts.'),
+      current: locator.locator('[aria-current="true"]'),
+      ...NamedChildren({
+        closeButton: Button({ name: 'Schließen' }),
+        queue: ReorderableTrackList({ rowActions: QUEUE_ROW_ACTIONS }),
+      })(locator),
     };
   };
 }

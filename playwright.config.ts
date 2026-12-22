@@ -17,12 +17,25 @@ export default defineConfig({
   },
   projects: [
     // Smallest supported phone width (375 px).
-    { name: 'iphone', use: { ...devices['iPhone SE'], locale: 'de-DE' } },
+    {
+      name: 'iphone',
+      testIgnore: ['desktop.spec.ts'],
+      use: { ...devices['iPhone SE'], locale: 'de-DE' },
+    },
     {
       name: 'ipad',
       // Only the specs that check layout, because the other flows do not depend on screen size.
       testMatch: ['browse.spec.ts', 'playback.spec.ts'],
       use: { ...devices['iPad (gen 7)'], locale: 'de-DE' },
+    },
+    {
+      name: 'desktop',
+      testMatch: ['desktop.spec.ts'],
+      use: {
+        ...devices['Desktop Safari'],
+        viewport: { width: 1440, height: 900 },
+        locale: 'de-DE',
+      },
     },
   ],
   webServer: {

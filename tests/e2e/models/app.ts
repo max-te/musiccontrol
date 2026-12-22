@@ -17,8 +17,11 @@ import {
   CreatePlaylistDialog,
   MiniPlayer,
   NowPlayingSheet,
+  PlayerBar,
   PlaylistPicker,
+  QueuePanel,
   RenamePlaylistDialog,
+  Sidebar,
   TabBar,
   Toasts,
 } from './shell';
@@ -29,6 +32,9 @@ export function App() {
     ...NamedChildren({
       tabBar: TabBar(),
       miniPlayer: MiniPlayer(),
+      sidebar: Sidebar(),
+      playerBar: PlayerBar(),
+      queuePanel: QueuePanel(),
       nowPlaying: NowPlayingSheet(),
       playlistPicker: PlaylistPicker,
       createPlaylistDialog: CreatePlaylistDialog,

@@ -31,11 +31,26 @@
 
   --tabbar-height: 56px;
   --player-height: 64px;
+  --sidebar-width: 0px;
+  --queue-panel-width: 360px;
+  /* Space beside the page for the docked queue, and below the sidebar for the player bar.
+     App.svelte sets both while the bars show. */
+  --queue-inset: 0px;
+  --player-inset: 0px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The same condition as WIDE_QUERY in layout.ts. */
+@media (min-width: 900px) and (min-height: 500px) {
+  :root {
+    --sidebar-width: 240px;
+    --tabbar-height: 0px;
+    --player-height: 104px;
+  }
 }
 
 *,

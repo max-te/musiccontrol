@@ -1,0 +1,132 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { stopPlayback } from './kodi-playback';
+import type { AppModel } from './models/app';
+
+test.afterEach(stopPlayback);
+
+const LONG_NAME = 'Ein sehr langer Titel '.repeat(6);
+
+async function playComeTogether(page: Page, app: AppModel) {
+  await page.goto('/#/albums');
+  await app.albums.grid.album('Abbey Road').click();
+  await app.album('Abbey Road').track('Come Together').playButton.click();
+  await expect(app.playerBar.title).toHaveText('Come Together');
+}
+
+async function boxOf(locator: Locator) {
+  return (await locator.boundingBox())!;
+}
+
+const mainWidth = async (page: Page) => (await boxOf(page.getByRole('main'))).width;
+const pageWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
+
+test('the sidebar and the docked queue frame the page', async ({ page, app }) => {
+  await page.goto('/');
+  await expect(app.library.heading).toBeVisible();
+  await expect(app.sidebar.settings.locator).toBeVisible();
+  await expect(app.queuePanel.idleMessage).toBeVisible();
+  await expect(app.library.sections.albums.locator).toBeHidden();
+
+  const sidebar = await boxOf(app.sidebar.locator);
+  const main = await boxOf(page.getByRole('main'));
+  const queue = await boxOf(app.queuePanel.locator);
+  expect(main.x).toBe(sidebar.x + sidebar.width);
+  expect(main.x + main.width).toBe(queue.x);
+  expect(queue.x + queue.width).toBe(await page.evaluate(() => document.body.clientWidth));
+  expect(await pageWidth(page)).toBeLessThanOrEqual(1440);
+});
+
+test('the page can be browsed while the queue is steered', async ({ page, app }) => {
+  await playComeTogether(page, app);
+  await expect(app.queuePanel.current).toContainText('Come Together');
+
+  await app.sidebar.albums.click();
+  await expect(app.albums.heading).toBeVisible();
+  await app.queuePanel.queue.row('Something').playButton.click();
+  await expect(app.playerBar.title).toHaveText('Something');
+  await expect(app.queuePanel.current).toContainText('Something');
+  await expect(page).toHaveURL(/#\/albums$/);
+
+  await app.playerBar.openButton.click();
+  await expect(app.nowPlaying.titleHeading).toHaveText('Something');
+});
+
+test('a closed queue stays closed after a reload', async ({ page, app }) => {
+  await playComeTogether(page, app);
+  const docked = await mainWidth(page);
+  await app.queuePanel.closeButton.click();
+  await expect(app.queuePanel.locator).toBeHidden();
+  expect(await mainWidth(page)).toBe(docked + 360);
+
+  await page.reload();
+  await expect(app.playerBar.title).toHaveText('Come Together');
+  await expect(app.queuePanel.locator).toBeHidden();
+  await app.playerBar.queueButton.click();
+  await expect(app.queuePanel.current).toContainText('Come Together');
+});
+
+test('going back restores the scroll position', async ({ page, app }) => {
+  await page.setViewportSize({ width: 1440, height: 500 });
+  await page.goto('/#/albums');
+  await expect(app.albums.grid.items).toHaveCount(9);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const scrollY = () => page.evaluate(() => Math.round(window.scrollY));
+  const left = await scrollY();
+  expect(left).toBeGreaterThan(0);
+
+  await app.albums.grid.items.last().getByRole('link').click();
+  await expect(page).toHaveURL(/#\/album\//);
+  await expect.poll(scrollY).toBe(0);
+  await page.goBack();
+  await expect.poll(scrollY).toBe(left);
+});
+
+test('the queue is a drawer below 1200 px', async ({ page, app }) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await playComeTogether(page, app);
+  await expect(app.queuePanel.locator).toBeHidden();
+  const before = await mainWidth(page);
+
+  await app.playerBar.queueButton.click();
+  await expect(app.queuePanel.current).toContainText('Come Together');
+  expect(await mainWidth(page)).toBe(before);
+
+  await app.queuePanel.closeButton.locator.press('Escape');
+  await expect(app.queuePanel.locator).toBeHidden();
+});
+
+test('phones keep the tab bar in portrait and landscape', async ({ page, app }) => {
+  for (const viewport of [
+    { width: 375, height: 667 },
+    { width: 932, height: 430 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await expect(app.library.sections.albums.locator).toBeVisible();
+    await expect(app.tabBar.tabs).toHaveCount(3);
+    await expect(app.queuePanel.locator).toBeHidden();
+  }
+});
+
+test('long names do not widen the page', async ({ page, app }) => {
+  await playComeTogether(page, app);
+  await app.playerBar.title.evaluate((el, name) => (el.textContent = name), LONG_NAME);
+  await app.sidebar.links
+    .first()
+    .locator('span')
+    .evaluate((el, name) => (el.textContent = name), LONG_NAME);
+
+  const bar = await boxOf(app.playerBar.locator);
+  expect(bar.x + bar.width).toBeLessThanOrEqual(1440);
+  expect(await app.playerBar.locator.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  expect((await boxOf(app.sidebar.locator)).width).toBe(240);
+  expect(await pageWidth(page)).toBeLessThanOrEqual(1440);
+});
+
+test('the A–Z scrubber is beside the queue', async ({ page, app }) => {
+  await page.goto('/#/albums');
+  const scrubber = await boxOf(page.locator('.scrubber'));
+  const queue = await boxOf(app.queuePanel.locator);
+  expect(scrubber.x + scrubber.width).toBeLessThanOrEqual(queue.x);
+});
