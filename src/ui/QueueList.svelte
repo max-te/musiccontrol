@@ -139,6 +139,8 @@
     margin: 0;
     padding: 0;
     list-style: none;
+    /* Dragging moves rows in the DOM, and scroll anchoring would scroll after a moved row. */
+    overflow-anchor: none;
   }
   li {
     position: relative;
