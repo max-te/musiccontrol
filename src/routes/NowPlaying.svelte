@@ -3,18 +3,7 @@
   import Dices from '@lucide/svelte/icons/dices';
   import ListMusic from '@lucide/svelte/icons/list-music';
   import ListX from '@lucide/svelte/icons/list-x';
-  import Pause from '@lucide/svelte/icons/pause';
-  import Play from '@lucide/svelte/icons/play';
-  import Repeat from '@lucide/svelte/icons/repeat';
-  import Repeat1 from '@lucide/svelte/icons/repeat-1';
-  import Shuffle from '@lucide/svelte/icons/shuffle';
-  import SkipBack from '@lucide/svelte/icons/skip-back';
-  import SkipForward from '@lucide/svelte/icons/skip-forward';
   import Square from '@lucide/svelte/icons/square';
-  import Volume from '@lucide/svelte/icons/volume';
-  import Volume1 from '@lucide/svelte/icons/volume-1';
-  import Volume2 from '@lucide/svelte/icons/volume-2';
-  import VolumeX from '@lucide/svelte/icons/volume-x';
   import { cubicOut } from 'svelte/easing';
   import { fade, scale } from 'svelte/transition';
   import { motionMs } from '../ui/motion';
@@ -22,76 +11,30 @@
   import { placeholderFor } from '../lib/artwork/artwork';
   import { m } from '../lib/i18n';
   import type { ArtistRef } from '../lib/library/types';
-  import { positionAt } from '../lib/player/position';
   import { queueView } from './queue-view';
+  import SeekBar from './SeekBar.svelte';
+  import TransportControls from './TransportControls.svelte';
+  import VolumeControls from './VolumeControls.svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
   import type { SheetAction } from '../ui/action-sheet';
   import ArtistLink from '../ui/ArtistLink.svelte';
   import ArtworkBackdrop from '../ui/ArtworkBackdrop.svelte';
   import Cover from '../ui/Cover.svelte';
-  import { formatDuration } from '../ui/format';
-  import { HeldValue } from '../ui/held-value.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import QueueList from '../ui/QueueList.svelte';
   import type { QueueRow } from '../ui/queue-list';
   import Sheet from '../ui/Sheet.svelte';
-  import Slider from '../ui/Slider.svelte';
   import { withErrorToast } from '../ui/toasts.svelte';
 
   let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
-  const { player, playback, artwork, connection, router, queue, volumeControl } = getServices();
-
-  let now = $state(Date.now());
-  let preview = $state<number | null>(null);
-  // Show a committed slider value until Kodi reports the change.
-  const seekHold = new HeldValue<number>(() => player.clock);
-  const volumeHold = new HeldValue<number>(() => player.volume);
-
-  function commitSeek(value: number) {
-    seekHold.hold(value);
-    act(() => playback.seek(value));
-  }
-
-  function commitVolume(level: number) {
-    volumeHold.hold(level);
-    act(() => playback.setVolume(level));
-  }
-
-  $effect(() => () => {
-    seekHold.release();
-    volumeHold.release();
-  });
-
-  $effect(() => {
-    if (!open) return;
-    now = Date.now();
-    const timer = setInterval(() => (now = Date.now()), 250);
-    return () => clearInterval(timer);
-  });
+  const { player, artwork, connection, router, queue } = getServices();
 
   /** Changes with the cover, so the next track of the same album keeps its artwork still. */
   const coverKey = $derived(
     player.item ? (artwork(player.item.artwork) ?? (player.item.album || player.item.title)) : '',
   );
-  const duration = $derived(player.clock.duration);
-  const position = $derived(preview ?? seekHold.value ?? positionAt(player.clock, now));
   const disabled = $derived(connection.status !== 'connected' || player.item === null);
-  const repeatLabel = $derived(
-    player.repeat === 'all'
-      ? m.player_repeat_all()
-      : player.repeat === 'one'
-        ? m.player_repeat_one()
-        : m.player_repeat_off(),
-  );
-
-  $effect(() => {
-    if (!open || disabled) {
-      preview = null;
-      seekHold.release();
-    }
-  });
-
   function act(action: () => Promise<void>) {
     void withErrorToast(action, m.toast_action_failed());
   }
@@ -273,100 +216,9 @@
         </div>
       {/if}
 
-      <div class="seek">
-        <Slider
-          value={Math.floor(position)}
-          max={Math.floor(duration)}
-          label={m.player_seek()}
-          {disabled}
-          onpreview={(value) => (preview = value)}
-          oncommit={commitSeek}
-        />
-        <div class="times">
-          <span>{formatDuration(position)}</span>
-          <span>-{formatDuration(Math.max(0, duration - position))}</span>
-        </div>
-      </div>
-
-      <div class="transport">
-        <IconButton
-          label={m.player_shuffle()}
-          pressed={player.shuffled}
-          {disabled}
-          onclick={() => act(() => playback.setShuffle(!player.shuffled))}
-        >
-          <Shuffle />
-        </IconButton>
-        <IconButton
-          label={m.player_previous()}
-          size="l"
-          {disabled}
-          onclick={() => act(() => playback.previous())}
-        >
-          <SkipBack />
-        </IconButton>
-        <IconButton
-          label={player.playing ? m.player_pause() : m.player_play()}
-          size="xl"
-          variant="filled"
-          {disabled}
-          onclick={() => act(() => playback.togglePause())}
-        >
-          {#if player.playing}<Pause />{:else}<Play />{/if}
-        </IconButton>
-        <IconButton
-          label={m.player_next()}
-          size="l"
-          {disabled}
-          onclick={() => act(() => playback.next())}
-        >
-          <SkipForward />
-        </IconButton>
-        <IconButton
-          label={repeatLabel}
-          pressed={player.repeat !== 'off'}
-          {disabled}
-          onclick={() => act(() => playback.cycleRepeat(player.repeat))}
-        >
-          {#if player.repeat === 'one'}<Repeat1 />{:else}<Repeat />{/if}
-        </IconButton>
-      </div>
-
-      <div class="volume">
-        <IconButton
-          label={m.player_mute()}
-          pressed={player.muted}
-          disabled={connection.status !== 'connected'}
-          onclick={() => act(() => playback.toggleMute())}
-        >
-          <!-- A plain speaker, because the stepper's down and up buttons use Volume1 and Volume2. -->
-          {#if player.muted}<VolumeX />{:else}<Volume />{/if}
-        </IconButton>
-        {#if volumeControl.style === 'slider'}
-          <Slider
-            value={volumeHold.value ?? player.volume}
-            max={100}
-            label={m.player_volume()}
-            disabled={connection.status !== 'connected'}
-            oncommit={commitVolume}
-          />
-        {:else}
-          <IconButton
-            label={m.player_volume_down()}
-            disabled={connection.status !== 'connected'}
-            onclick={() => act(() => playback.volumeDown())}
-          >
-            <Volume1 />
-          </IconButton>
-          <IconButton
-            label={m.player_volume_up()}
-            disabled={connection.status !== 'connected'}
-            onclick={() => act(() => playback.volumeUp())}
-          >
-            <Volume2 />
-          </IconButton>
-        {/if}
-      </div>
+      <SeekBar active={open} />
+      <TransportControls />
+      <VolumeControls />
     {:else}
       <p class="idle">{m.nothing_playing()}</p>
     {/if}
@@ -494,23 +346,6 @@
     color: var(--color-accent);
     text-align: start;
     cursor: pointer;
-  }
-  .times {
-    display: flex;
-    justify-content: space-between;
-    margin-top: -8px;
-    color: var(--color-text-muted);
-    font-size: var(--text-s);
-    font-variant-numeric: tabular-nums;
-  }
-  .transport,
-  .volume {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .volume {
-    gap: var(--space-3);
   }
   .idle {
     margin-top: 30vh;
