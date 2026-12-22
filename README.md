@@ -4,6 +4,9 @@ Touch-friendly, music-focused web interface for Kodi (LibreELEC 12 / Kodi 21), i
 webinterface addon. Design: `docs/superpowers/specs/`.
 
 <p>
+  <img src="docs/screenshots/desktop.png" alt="Library page in a wide window with sidebar, docked queue and player bar" width="564">
+</p>
+<p>
   <img src="docs/screenshots/albums.png" alt="Album grid with sort toggle, A–Z scrubber and mini-player" width="280">
   <img src="docs/screenshots/now-playing.png" alt="Now Playing sheet with seek bar, transport and volume controls" width="280">
 </p>
@@ -28,8 +31,8 @@ pnpm run kodi:up personal    # MUSIC_DIR defaults to ~/Music
 pnpm run kodi:scan
 ```
 
-End-to-end tests (Playwright, WebKit, iPhone + iPad viewports) run against the dockerized Kodi
-with the sample library (`pnpm run kodi:up sample && pnpm run kodi:scan` first):
+End-to-end tests (Playwright, WebKit, iPhone, iPad and desktop viewports) run against the
+dockerized Kodi with the sample library (`pnpm run kodi:up sample && pnpm run kodi:scan` first):
 
 ```sh
 pnpm run test:e2e          # native WebKit (needs WebKit's system libraries)
