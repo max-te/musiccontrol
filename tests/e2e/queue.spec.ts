@@ -87,16 +87,14 @@ test('clearing the queue while playing keeps the current song', async ({ page, a
   await expect(app.nowPlaying.pauseButton.locator).toBeVisible();
 });
 
-test('clearing the queue while paused stops playback', async ({ page, app }) => {
+test('stopping playback clears the queue and closes now playing', async ({ page, app }) => {
   await playZweiSeiten(page, app);
-  await openQueue(app);
-  await expect.poll(() => app.nowPlaying.queue.titles()).toHaveLength(5);
-  await app.nowPlaying.pauseButton.click();
-  await expect(app.nowPlaying.playButton.locator).toBeVisible();
+  await app.miniPlayer.open();
 
-  await app.nowPlaying.clearQueueButton.click();
+  await app.nowPlaying.stopButton.click();
   await app.nowPlaying.clearAllConfirm.confirmButton.click();
-  await expect(app.nowPlaying.idleMessage).toBeVisible();
+  await expect(app.nowPlaying.locator).toBeHidden();
+  await expect(app.miniPlayer.locator).toBeHidden();
   expect(await rpc('Playlist.GetProperties', { playlistid: 0, properties: ['size'] })).toEqual({
     size: 0,
   });

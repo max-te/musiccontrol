@@ -43,6 +43,7 @@ export function NowPlayingSheet() {
     const includingHidden = page.getByRole('dialog', { name: 'Läuft gerade', includeHidden: true });
     const children = NamedChildren({
       closeButton: Button({ name: 'Schließen' }),
+      stopButton: Button({ name: 'Stopp' }),
       queueButton: Button({ name: 'Warteschlange' }),
       clearQueueButton: Button({ name: 'Warteschlange leeren' }),
       playButton: Button({ name: 'Abspielen' }),
@@ -60,7 +61,7 @@ export function NowPlayingSheet() {
       clearAllConfirm: ActionSheet({
         title: 'Wiedergabe beenden und die ganze Warteschlange leeren?',
         content: NamedChildren({
-          confirmButton: Button({ name: 'Warteschlange leeren' }),
+          confirmButton: Button({ name: 'Stopp' }),
         }),
       }),
     })(locator);

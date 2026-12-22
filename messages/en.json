@@ -24,6 +24,7 @@
   "nothing_playing": "Nothing is playing.",
   "player_play": "Play",
   "player_pause": "Pause",
+  "player_stop": "Stop",
   "player_next": "Next track",
   "player_previous": "Previous track",
   "player_shuffle": "Shuffle",

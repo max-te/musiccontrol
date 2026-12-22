@@ -60,6 +60,7 @@ describe('NowPlaying', () => {
     setup({ item: null });
     expect(screen.getByText('Gerade läuft nichts.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Stopp' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Warteschlange' })).toBeNull();
     expect(screen.queryByRole('slider', { name: 'Lautstärke' })).toBeNull();
   });
@@ -120,6 +121,7 @@ describe('NowPlaying', () => {
     flushSync();
 
     expect(screen.getByRole('button', { name: 'Pause' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Stopp' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Nächster Titel' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Vorheriger Titel' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Zufallswiedergabe' })).toBeDisabled();
@@ -249,8 +251,8 @@ describe('NowPlaying', () => {
     expect(stub.queue.remove).toHaveBeenCalledWith(2);
   });
 
-  it('handles clear confirmation for upcoming items while playing and all items while paused', async () => {
-    const { stub } = setup({ playing: true });
+  it('clears only upcoming items from the queue clear button regardless of play state', async () => {
+    const { stub } = setup({ playing: false });
     stub.queue.status = 'ready';
     stub.queue.items = makeQueueItems(1);
     stub.queue.currentIndex = 0;
@@ -268,15 +270,29 @@ describe('NowPlaying', () => {
     );
     expect(stub.queue.clearUpcoming).toHaveBeenCalledOnce();
     expect(stub.queue.clear).not.toHaveBeenCalled();
+  });
 
-    stub.player.playing = false;
-    stub.queue.items = makeQueueItems(1);
-    flushSync();
-    await userEvent.click(screen.getByRole('button', { name: 'Warteschlange leeren' }));
-    const allDialog = screen.getByRole('dialog', {
+  it('confirms stop playback, clears the queue, and closes the sheet only on success', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { stub, onclose } = setup({ playing: true });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Stopp' }));
+    const stopDialog = screen.getByRole('dialog', {
       name: 'Wiedergabe beenden und die ganze Warteschlange leeren?',
     });
-    await userEvent.click(within(allDialog).getByRole('button', { name: 'Warteschlange leeren' }));
+    await userEvent.click(within(stopDialog).getByRole('button', { name: 'Stopp' }));
+    await waitFor(() => expect(onclose).toHaveBeenCalledOnce());
     expect(stub.queue.clear).toHaveBeenCalledOnce();
+
+    stub.queue.clear.mockRejectedValueOnce(new Error('failed'));
+    await userEvent.click(screen.getByRole('button', { name: 'Stopp' }));
+    const retryDialog = screen.getByRole('dialog', {
+      name: 'Wiedergabe beenden und die ganze Warteschlange leeren?',
+    });
+    await userEvent.click(within(retryDialog).getByRole('button', { name: 'Stopp' }));
+    await waitFor(() =>
+      expect(toasts.items.map((toast) => toast.message)).toEqual(['Aktion fehlgeschlagen']),
+    );
+    expect(onclose).toHaveBeenCalledOnce();
   });
 });

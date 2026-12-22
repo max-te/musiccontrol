@@ -10,6 +10,7 @@
   import Shuffle from '@lucide/svelte/icons/shuffle';
   import SkipBack from '@lucide/svelte/icons/skip-back';
   import SkipForward from '@lucide/svelte/icons/skip-forward';
+  import Square from '@lucide/svelte/icons/square';
   import Volume from '@lucide/svelte/icons/volume';
   import Volume1 from '@lucide/svelte/icons/volume-1';
   import Volume2 from '@lucide/svelte/icons/volume-2';
@@ -99,7 +100,11 @@
 
   $effect(() => {
     // PlayerStore debounces Kodi's stop/start on a jump, so no item means playback really ended.
-    if (!open || !player.item) showQueue = false;
+    if (!open || !player.item) {
+      showQueue = false;
+      confirmingClear = false;
+      confirmingStop = false;
+    }
   });
 
   // Mirror Kodi's playlist only while the queue is on screen.
@@ -120,19 +125,24 @@
 
   const view = $derived(queueView(queue.status, queueRows.length));
 
-  // Clearing while paused also removes the current song.
-  type ClearScope = 'upcoming' | 'all';
-  let confirmingClear = $state<ClearScope | null>(null);
-  const canClear = $derived(!player.playing || queueRows.length > 1);
+  let confirmingClear = $state(false);
+  let confirmingStop = $state(false);
+  const canClear = $derived(queueRows.length > 1);
 
   const clearActions = $derived<SheetAction[]>([
-    {
-      label: m.queue_clear(),
-      onselect: () => {
-        const all = confirmingClear === 'all';
-        act(() => (all ? queue.clear() : queue.clearUpcoming()));
-      },
-    },
+    { label: m.queue_clear(), onselect: () => act(() => queue.clearUpcoming()) },
+  ]);
+
+  async function stopPlayback() {
+    const ok = await withErrorToast(async () => {
+      await queue.clear();
+      return true;
+    }, m.toast_action_failed());
+    if (ok && open) onclose();
+  }
+
+  const stopActions = $derived<SheetAction[]>([
+    { label: m.player_stop(), onselect: () => void stopPlayback() },
   ]);
 
   function openAlbum() {
@@ -166,11 +176,14 @@
             <IconButton
               label={m.queue_clear()}
               disabled={disabled || !canClear}
-              onclick={() => (confirmingClear = player.playing ? 'upcoming' : 'all')}
+              onclick={() => (confirmingClear = true)}
             >
               <ListX />
             </IconButton>
           {/if}
+          <IconButton label={m.player_stop()} {disabled} onclick={() => (confirmingStop = true)}>
+            <Square />
+          </IconButton>
           <IconButton
             label={m.queue_title()}
             pressed={showQueue}
@@ -361,10 +374,17 @@
 </Sheet>
 
 <ActionSheet
-  open={confirmingClear !== null}
-  title={confirmingClear === 'all' ? m.queue_clear_all_confirm() : m.queue_clear_upcoming_confirm()}
+  open={confirmingClear}
+  title={m.queue_clear_upcoming_confirm()}
   actions={clearActions}
-  onclose={() => (confirmingClear = null)}
+  onclose={() => (confirmingClear = false)}
+/>
+
+<ActionSheet
+  open={confirmingStop}
+  title={m.queue_clear_all_confirm()}
+  actions={stopActions}
+  onclose={() => (confirmingStop = false)}
 />
 
 <style>
