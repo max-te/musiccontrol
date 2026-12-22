@@ -7,25 +7,15 @@
   import { canEditPlaylists, playlistsUnsupported } from '../lib/playlists/availability';
   import { hrefFor } from '../lib/router/router.svelte';
   import ResourceState from '../ui/ResourceState.svelte';
+  import CreatePlaylist from './CreatePlaylist.svelte';
   import LibrarySectionTitle from './LibrarySectionTitle.svelte';
-  import { runPlaylistCommand } from './playlist-command';
-  import PlaylistNameDialog from './PlaylistNameDialog.svelte';
 
-  const { playlists, playlistService, connection } = getServices();
+  const { playlists, connection } = getServices();
 
   const live = $derived(!playlistsUnsupported(connection));
   let creating = $state(false);
 
   $effect(() => playlists.watch());
-
-  async function create(name: string) {
-    creating = false;
-    const created = await runPlaylistCommand(async () => {
-      await playlistService.create(name, []);
-      return true;
-    });
-    if (!created) playlists.retry();
-  }
 </script>
 
 <header>
@@ -67,12 +57,7 @@
   </ResourceState>
 {/if}
 
-<PlaylistNameDialog
-  open={creating}
-  mode="create"
-  onsubmit={(name) => void create(name)}
-  oncancel={() => (creating = false)}
-/>
+<CreatePlaylist open={creating} onclose={() => (creating = false)} />
 
 <style>
   header {
