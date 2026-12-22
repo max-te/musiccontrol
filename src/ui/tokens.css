@@ -31,6 +31,11 @@
 
   --tabbar-height: 56px;
   --player-height: 64px;
+  /* Side padding of the page. */
+  --page-gutter: var(--space-4);
+  --shelf-tile: 120px;
+  /* The smallest tile in an album grid. */
+  --grid-tile: 130px;
   --sidebar-width: 0px;
   --queue-panel-width: 360px;
   /* Space beside the page for the docked queue, and below the sidebar for the player bar.
@@ -47,6 +52,9 @@
 /* The same condition as WIDE_QUERY in layout.ts. */
 @media (min-width: 900px) and (min-height: 500px) {
   :root {
+    --page-gutter: var(--space-6);
+    --shelf-tile: 168px;
+    --grid-tile: 144px;
     --sidebar-width: 240px;
     --tabbar-height: 0px;
     --player-height: 104px;

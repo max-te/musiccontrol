@@ -138,8 +138,8 @@
      The top offset is the page padding plus the top bar. */
   header :global(.backdrop) {
     inset: calc(-1 * (var(--safe-top) + var(--space-4) + var(--touch) - var(--space-2)))
-      calc(-1 * (var(--safe-right) + var(--space-4))) calc(-1 * var(--space-5))
-      calc(-1 * (var(--safe-left) + var(--space-4)));
+      calc(-1 * (var(--safe-right) + var(--page-gutter))) calc(-1 * var(--space-5))
+      calc(-1 * (var(--safe-left) + var(--page-gutter)));
   }
   h1 {
     margin: var(--space-4) 0 0;

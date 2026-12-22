@@ -130,3 +130,43 @@ test('the A–Z scrubber is beside the queue', async ({ page, app }) => {
   const queue = await boxOf(app.queuePanel.locator);
   expect(scrubber.x + scrubber.width).toBeLessThanOrEqual(queue.x);
 });
+
+test('album covers use the larger page', async ({ page, app }) => {
+  await page.goto('/');
+  await expect(app.library.recentlyAdded.items).toHaveCount(9);
+  expect((await boxOf(app.library.recentlyAdded.firstTile.locator)).width).toBe(168);
+
+  // The narrowest window with a docked queue.
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto('/#/albums');
+  await expect(app.albums.grid.items).toHaveCount(9);
+  const tops = await app.albums.grid.items.evaluateAll((tiles) =>
+    tiles.map((tile) => Math.round(tile.getBoundingClientRect().top)),
+  );
+  expect(tops.filter((top) => top === tops[0])).toHaveLength(3);
+});
+
+test('the cover of the playing song tints the window', async ({ page, app }) => {
+  await page.goto('/');
+  await expect(app.library.heading).toBeVisible();
+  await expect(page.locator('.window-backdrop')).toHaveCount(0);
+
+  await playComeTogether(page, app);
+  await expect(page.locator('.window-backdrop')).toHaveCount(1);
+  await expect(page.getByRole('main').locator('.window-backdrop')).toHaveCount(0);
+  const size = await boxOf(page.locator('.window-backdrop'));
+  expect(size).toMatchObject({ x: 0, y: 0, height: 900 });
+});
+
+test('songs in the docked queue can be dragged to another place', async ({ page, app }) => {
+  await page.goto('/#/albums');
+  await app.albums.grid.album('Zwei Seiten').click();
+  await app.album('Zwei Seiten').track('Erster Titel').playButton.click();
+  const queue = app.queuePanel.queue;
+  await expect.poll(() => queue.titles()).toHaveLength(5);
+
+  await queue.row('Zweiter Titel').dragByRows(2);
+  await expect
+    .poll(() => queue.titles())
+    .toEqual(['Erster Titel', 'Dritter Titel', 'Vierter Titel', 'Zweiter Titel', 'Fünfter Titel']);
+});

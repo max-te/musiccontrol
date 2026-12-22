@@ -28,6 +28,7 @@
   import Settings from './routes/Settings.svelte';
   import ShelfPage from './routes/ShelfPage.svelte';
   import Sidebar from './routes/Sidebar.svelte';
+  import ArtworkBackdrop from './ui/ArtworkBackdrop.svelte';
   import ConnectionBanner from './ui/ConnectionBanner.svelte';
   import { DOCKED_QUEUE_QUERY, WIDE_QUERY } from './ui/layout';
   import MiniPlayer from './ui/MiniPlayer.svelte';
@@ -95,50 +96,59 @@
   <Sidebar />
 {/if}
 
-<main
-  class:wide={wide.current}
-  class:with-player={player.item !== null}
-  class:with-docked-queue={queueDocked.current && queuePanel.open}
->
-  {#if showOffline}
-    <OfflineCard
-      onretry={() => connection.retryNow()}
-      settingsHref={hrefFor({ name: 'settings' })}
+<div class="page">
+  {#if wide.current && player.item}
+    <ArtworkBackdrop
+      class="window-backdrop"
+      src={artwork(player.item.artwork)}
+      hue={placeholderFor(player.item.album || player.item.title).hue}
     />
-  {:else if route.name === 'shelf'}
-    {#key route.shelf}
-      <ShelfPage shelf={route.shelf} />
-    {/key}
-  {:else if route.name === 'albums'}
-    <Albums />
-  {:else if route.name === 'album'}
-    {#key route.id}
-      <Album id={route.id} />
-    {/key}
-  {:else if route.name === 'artists'}
-    <Artists />
-  {:else if route.name === 'artist'}
-    {#key route.id}
-      <Artist id={route.id} />
-    {/key}
-  {:else if route.name === 'playlists'}
-    <Playlists />
-  {:else if route.name === 'playlist'}
-    {#key route.playlist}
-      <Playlist name={route.playlist} />
-    {/key}
-  {:else if route.name === 'search'}
-    <Search query={route.query} />
-  {:else if route.name === 'genre'}
-    {#key route.id}
-      <Genre id={route.id} />
-    {/key}
-  {:else if route.name === 'settings'}
-    <Settings />
-  {:else}
-    <Library />
   {/if}
-</main>
+  <main
+    class:wide={wide.current}
+    class:with-player={player.item !== null}
+    class:with-docked-queue={queueDocked.current && queuePanel.open}
+  >
+    {#if showOffline}
+      <OfflineCard
+        onretry={() => connection.retryNow()}
+        settingsHref={hrefFor({ name: 'settings' })}
+      />
+    {:else if route.name === 'shelf'}
+      {#key route.shelf}
+        <ShelfPage shelf={route.shelf} />
+      {/key}
+    {:else if route.name === 'albums'}
+      <Albums />
+    {:else if route.name === 'album'}
+      {#key route.id}
+        <Album id={route.id} />
+      {/key}
+    {:else if route.name === 'artists'}
+      <Artists />
+    {:else if route.name === 'artist'}
+      {#key route.id}
+        <Artist id={route.id} />
+      {/key}
+    {:else if route.name === 'playlists'}
+      <Playlists />
+    {:else if route.name === 'playlist'}
+      {#key route.playlist}
+        <Playlist name={route.playlist} />
+      {/key}
+    {:else if route.name === 'search'}
+      <Search query={route.query} />
+    {:else if route.name === 'genre'}
+      {#key route.id}
+        <Genre id={route.id} />
+      {/key}
+    {:else if route.name === 'settings'}
+      <Settings />
+    {:else}
+      <Library />
+    {/if}
+  </main>
+</div>
 
 {#if wide.current && queuePanel.open}
   <QueuePanel docked={queueDocked.current} onclose={() => queuePanel.close()} />
@@ -200,12 +210,21 @@
   :global(html:has(main.with-docked-queue)) {
     --queue-inset: var(--queue-panel-width);
   }
+  /* Its own stacking context, because the background of <body> would cover the backdrop. */
+  .page {
+    isolation: isolate;
+  }
+  /* Muted and accent text keep a contrast of 4.5:1 on this scrim even over a white cover. */
+  :global(.window-backdrop) {
+    position: fixed;
+    --backdrop-scrim: linear-gradient(rgb(15 15 18 / 0.86), rgb(15 15 18 / 0.92));
+  }
   main {
     min-height: 100dvh;
     margin: 0 var(--queue-inset) 0 var(--sidebar-width);
-    padding: calc(var(--safe-top) + var(--space-4)) calc(var(--safe-right) + var(--space-4))
+    padding: calc(var(--safe-top) + var(--space-4)) calc(var(--safe-right) + var(--page-gutter))
       calc(var(--tabbar-height) + var(--safe-bottom) + var(--space-5))
-      calc(var(--safe-left) + var(--space-4));
+      calc(var(--safe-left) + var(--page-gutter));
   }
   main.with-player {
     padding-bottom: calc(

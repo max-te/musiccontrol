@@ -121,20 +121,36 @@
   .row {
     display: flex;
     gap: var(--space-3);
-    margin: 0 calc(var(--space-4) * -1);
-    padding: 0 var(--space-4);
+    margin: 0 calc(var(--page-gutter) * -1);
+    padding: 0 var(--page-gutter);
     overflow-x: auto;
     list-style: none;
-    scroll-padding-inline: var(--space-4);
+    scroll-padding-inline: var(--page-gutter);
     scroll-snap-type: x proximity;
     scrollbar-width: none;
   }
   .row::-webkit-scrollbar {
     display: none;
   }
+  /* A mouse cannot swipe the row. */
+  @media (hover: hover) and (pointer: fine) {
+    .row {
+      padding-bottom: var(--space-2);
+      scrollbar-width: thin;
+      scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+    }
+    .row::-webkit-scrollbar {
+      display: block;
+      height: 8px;
+    }
+    .row::-webkit-scrollbar-thumb {
+      border-radius: 4px;
+      background: rgb(255 255 255 / 0.25);
+    }
+  }
   .slot {
     flex: none;
-    width: 120px;
+    width: var(--shelf-tile);
     scroll-snap-align: start;
   }
   /* Same box as AlbumTile, so the row keeps its height when the albums arrive */

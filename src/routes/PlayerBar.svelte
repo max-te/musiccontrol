@@ -52,9 +52,7 @@
     padding: 0 calc(var(--safe-right) + var(--space-4)) var(--safe-bottom)
       calc(var(--safe-left) + var(--space-4));
     border-top: 1px solid var(--color-border);
-    background: rgb(15 15 18 / 0.85);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    background: rgb(15 15 18 / 0.96);
   }
   .side {
     display: flex;

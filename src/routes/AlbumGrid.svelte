@@ -38,7 +38,10 @@
 <style>
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(130px, calc(50% - var(--space-4))), 1fr));
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(var(--grid-tile), calc(50% - var(--space-4))), 1fr)
+    );
     /* Every row is as tall as the tallest rendered tile, so rows keep their height when skipped
        tiles render. */
     grid-auto-rows: 1fr;
