@@ -306,22 +306,12 @@ export class KodiApi {
   }
 
   /**
-   * Scans each music source by path. A scan without `directory` only revisits paths already in
-   * Kodi's database, so folders added since the last scan would never be found.
-   * Kodi queues the scans and runs them one after another.
+   * Scans every folder in Kodi's music database and its subfolders. Kodi skips sources that were
+   * never scanned. Send only one request, because Kodi cancels a running scan when it receives
+   * another scan request.
    */
-  async scanAudioLibrary(): Promise<void> {
-    const { sources = [] } = await this.#rpc.call<{ sources?: Array<{ file: string }> }>(
-      'Files.GetSources',
-      { media: 'music' },
-    );
-    if (sources.length === 0) {
-      await this.#rpc.call('AudioLibrary.Scan', { showdialogs: false });
-      return;
-    }
-    for (const { file } of sources) {
-      await this.#rpc.call('AudioLibrary.Scan', { directory: file, showdialogs: false });
-    }
+  scanAudioLibrary(): Promise<unknown> {
+    return this.#rpc.call('AudioLibrary.Scan', { showdialogs: false });
   }
 
   cleanAudioLibrary(): Promise<unknown> {

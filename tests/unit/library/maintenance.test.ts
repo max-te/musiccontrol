@@ -9,10 +9,7 @@ describe('LibraryMaintenanceStore', () => {
   let finished: Mock<() => void>;
 
   beforeEach(() => {
-    rpc = new FakeRpc()
-      .respond('Files.GetSources', { sources: [{ file: '/music/' }] })
-      .respond('AudioLibrary.Scan', 'OK')
-      .respond('AudioLibrary.Clean', 'OK');
+    rpc = new FakeRpc().respond('AudioLibrary.Scan', 'OK').respond('AudioLibrary.Clean', 'OK');
     store = new LibraryMaintenanceStore(new KodiApi(rpc));
     store.start();
     finished = vi.fn<() => void>();
@@ -44,13 +41,13 @@ describe('LibraryMaintenanceStore', () => {
   it('startScan() sets scanning optimistically and calls AudioLibrary.Scan', async () => {
     await store.startScan();
     expect(store.status).toBe('scanning');
-    expect(rpc.methods()).toEqual(['Files.GetSources', 'AudioLibrary.Scan']);
+    expect(rpc.methods()).toEqual(['AudioLibrary.Scan']);
   });
 
   it('startClean() is ignored while a job runs', async () => {
     await store.startScan();
     await store.startClean();
-    expect(rpc.methods()).toEqual(['Files.GetSources', 'AudioLibrary.Scan']);
+    expect(rpc.methods()).toEqual(['AudioLibrary.Scan']);
   });
 
   it('reverts to idle and rethrows when the request fails', async () => {
