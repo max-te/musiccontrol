@@ -60,7 +60,7 @@
     position: fixed;
     top: calc(var(--safe-top) + 96px);
     right: calc(var(--safe-right) + 2px);
-    bottom: calc(var(--tabbar-height) + var(--miniplayer-height) + var(--safe-bottom) + 16px);
+    bottom: calc(var(--tabbar-height) + var(--player-height) + var(--safe-bottom) + 16px);
     z-index: 5;
     display: grid;
     grid-template-rows: repeat(var(--rows, 1), 1fr);

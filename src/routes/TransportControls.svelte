@@ -11,6 +11,9 @@
   import IconButton from '../ui/IconButton.svelte';
   import { withErrorToast } from '../ui/toasts.svelte';
 
+  /** Smaller buttons, close together. */
+  let { compact = false }: { compact?: boolean } = $props();
+
   const { player, playback, connection } = getServices();
 
   const disabled = $derived(connection.status !== 'connected' || player.item === null);
@@ -27,7 +30,7 @@
   }
 </script>
 
-<div class="transport">
+<div class="transport" class:compact>
   <IconButton
     label={m.player_shuffle()}
     pressed={player.shuffled}
@@ -38,7 +41,7 @@
   </IconButton>
   <IconButton
     label={m.player_previous()}
-    size="l"
+    size={compact ? 'm' : 'l'}
     {disabled}
     onclick={() => act(() => playback.previous())}
   >
@@ -46,7 +49,7 @@
   </IconButton>
   <IconButton
     label={player.playing ? m.player_pause() : m.player_play()}
-    size="xl"
+    size={compact ? 'm' : 'xl'}
     variant="filled"
     {disabled}
     onclick={() => act(() => playback.togglePause())}
@@ -55,7 +58,7 @@
   </IconButton>
   <IconButton
     label={m.player_next()}
-    size="l"
+    size={compact ? 'm' : 'l'}
     {disabled}
     onclick={() => act(() => playback.next())}
   >
@@ -76,5 +79,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+  }
+  .compact {
+    justify-content: center;
+    gap: var(--space-2);
   }
 </style>

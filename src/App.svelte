@@ -150,7 +150,7 @@
   }
   :global(html:has(main.with-player)) {
     scroll-padding-bottom: calc(
-      var(--tabbar-height) + var(--miniplayer-height) + var(--space-2) + var(--safe-bottom)
+      var(--tabbar-height) + var(--player-height) + var(--space-2) + var(--safe-bottom)
     );
   }
   main {
@@ -161,7 +161,7 @@
   }
   main.with-player {
     padding-bottom: calc(
-      var(--tabbar-height) + var(--miniplayer-height) + var(--safe-bottom) + var(--space-6)
+      var(--tabbar-height) + var(--player-height) + var(--safe-bottom) + var(--space-6)
     );
   }
   .bottom {

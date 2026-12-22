@@ -7,8 +7,15 @@
   import Slider from '../ui/Slider.svelte';
   import { withErrorToast } from '../ui/toasts.svelte';
 
-  /** `active` is false while the slider is off screen, so the clock does not tick there. */
-  let { active = true }: { active?: boolean } = $props();
+  let {
+    active = true,
+    inline = false,
+  }: {
+    /** False while the slider is off screen, so the clock does not tick there. */
+    active?: boolean;
+    /** Puts the times beside the slider, not below it. */
+    inline?: boolean;
+  } = $props();
 
   const { player, playback, connection } = getServices();
 
@@ -43,7 +50,8 @@
   });
 </script>
 
-<div class="seek">
+<div class="seek" class:inline>
+  {#if inline}<span class="time">{formatDuration(position)}</span>{/if}
   <Slider
     value={Math.floor(position)}
     max={Math.floor(duration)}
@@ -52,10 +60,14 @@
     onpreview={(value) => (preview = value)}
     oncommit={commit}
   />
-  <div class="times">
-    <span>{formatDuration(position)}</span>
-    <span>-{formatDuration(Math.max(0, duration - position))}</span>
-  </div>
+  {#if inline}
+    <span class="time">{formatDuration(duration)}</span>
+  {:else}
+    <div class="times">
+      <span>{formatDuration(position)}</span>
+      <span>-{formatDuration(Math.max(0, duration - position))}</span>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -63,6 +75,14 @@
     display: flex;
     justify-content: space-between;
     margin-top: -8px;
+  }
+  .inline {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .time,
+  .times {
     color: var(--color-text-muted);
     font-size: var(--text-s);
     font-variant-numeric: tabular-nums;
