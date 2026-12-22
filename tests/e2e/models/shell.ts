@@ -55,10 +55,14 @@ export function PlayerBar() {
     const locator = parent.getByRole('region', { name: 'Läuft gerade' });
     return {
       locator,
-      title: locator.locator('.title'),
+      title: locator.locator('button.open .title'),
       openButton: locator.locator('button.open'),
       ...NamedChildren({
         queueButton: Button({ name: 'Warteschlange' }),
+        stopButton: Button({ name: 'Stopp' }),
+        stopConfirm: ActionSheet({
+          title: 'Wiedergabe beenden und die ganze Warteschlange leeren?',
+        }),
       })(locator),
     };
   };

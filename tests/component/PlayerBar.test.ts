@@ -1,5 +1,6 @@
-import { fireEvent, screen } from '@testing-library/svelte';
+import { fireEvent, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
+import { flushSync } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { kodiTrackId } from '../../src/lib/library/ids';
 import PlayerBar from '../../src/routes/PlayerBar.svelte';
@@ -64,5 +65,23 @@ describe('PlayerBar', () => {
       target: { value: '70' },
     });
     expect(stub.playback.setVolume).toHaveBeenCalledExactlyOnceWith(70);
+  });
+
+  it('stops playback after a confirmation', async () => {
+    const { stub } = setup();
+    await userEvent.click(screen.getByRole('button', { name: 'Stopp' }));
+    expect(stub.queue.clear).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', {
+      name: 'Wiedergabe beenden und die ganze Warteschlange leeren?',
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Stopp' }));
+    expect(stub.queue.clear).toHaveBeenCalledOnce();
+  });
+
+  it('disables the stop button while disconnected', () => {
+    const { stub } = setup();
+    stub.connection.drop();
+    flushSync();
+    expect(screen.getByRole('button', { name: 'Stopp' })).toBeDisabled();
   });
 });

@@ -87,7 +87,7 @@ The page scrolls in the window as before. Sidebar, queue and player bar are fixe
 ### 3.3 Player bar
 
 - Left: cover, title, artist. A click opens Now Playing. Centre: shuffle, previous, play/pause, next, repeat,
-  and below them elapsed time, seek slider and total duration. Right: queue button, mute and volume.
+  and below them elapsed time, seek slider and total duration. Right: stop (with the existing confirmation), queue button, mute and volume.
 - Volume follows the existing setting (slider or down/up buttons).
 - The bar shows only while something is loaded, like the mini player.
 

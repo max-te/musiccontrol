@@ -6,6 +6,7 @@
   import IconButton from '../ui/IconButton.svelte';
   import PlayingTrack from '../ui/PlayingTrack.svelte';
   import SeekBar from './SeekBar.svelte';
+  import StopButton from './StopButton.svelte';
   import TransportControls from './TransportControls.svelte';
   import VolumeControls from './VolumeControls.svelte';
 
@@ -32,6 +33,7 @@
       <SeekBar inline />
     </div>
     <div class="side">
+      <StopButton />
       <IconButton label={m.queue_title()} pressed={queueOpen} onclick={ontogglequeue}>
         <ListMusic />
       </IconButton>
@@ -46,7 +48,7 @@
   .bar {
     display: grid;
     /* The minimum of the last column fits its buttons and a usable volume slider. */
-    grid-template-columns: minmax(0, 1fr) minmax(288px, 1.6fr) minmax(224px, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(288px, 1.6fr) minmax(280px, 1fr);
     align-items: center;
     gap: var(--space-5);
     height: calc(var(--player-height) + var(--safe-bottom));

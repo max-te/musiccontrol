@@ -180,7 +180,7 @@ test('the player bar keeps its controls usable at every wide size', async ({ pag
     for (const width of [900, 1024, 1440]) {
       await page.setViewportSize({ width, height: 800 });
       const widths = await app.playerBar.locator
-        .locator('button')
+        .getByRole('button')
         .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().width));
       expect(Math.min(...widths), `${style} at ${width} px`).toBeGreaterThanOrEqual(48);
       expect((await boxOf(app.playerBar.openButton)).width).toBeGreaterThanOrEqual(200);
@@ -205,4 +205,12 @@ test('a drawer opened earlier does not come back after the window was wider', as
   await expect(app.queuePanel.locator).toBeVisible();
   await page.setViewportSize({ width: 1100, height: 800 });
   await expect(app.queuePanel.locator).toBeHidden();
+});
+
+test('the player bar stops playback and empties the queue', async ({ page, app }) => {
+  await playComeTogether(page, app);
+  await app.playerBar.stopButton.click();
+  await app.playerBar.stopConfirm.choose('Stopp');
+  await expect(app.playerBar.locator).toBeHidden();
+  await expect(app.queuePanel.idleMessage).toBeVisible();
 });

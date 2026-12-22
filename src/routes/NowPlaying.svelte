@@ -2,7 +2,6 @@
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Dices from '@lucide/svelte/icons/dices';
   import ListMusic from '@lucide/svelte/icons/list-music';
-  import Square from '@lucide/svelte/icons/square';
   import { cubicOut } from 'svelte/easing';
   import { fade, scale } from 'svelte/transition';
   import { motionMs } from '../ui/motion';
@@ -13,10 +12,9 @@
   import ClearQueueButton from './ClearQueueButton.svelte';
   import QueueContent from './QueueContent.svelte';
   import SeekBar from './SeekBar.svelte';
+  import StopButton from './StopButton.svelte';
   import TransportControls from './TransportControls.svelte';
   import VolumeControls from './VolumeControls.svelte';
-  import ActionSheet from '../ui/ActionSheet.svelte';
-  import type { SheetAction } from '../ui/action-sheet';
   import ArtistLink from '../ui/ArtistLink.svelte';
   import ArtworkBackdrop from '../ui/ArtworkBackdrop.svelte';
   import Cover from '../ui/Cover.svelte';
@@ -43,22 +41,8 @@
     // PlayerStore debounces Kodi's stop/start on a jump, so no item means playback really ended.
     if (!open || !player.item) {
       showQueue = false;
-      confirmingStop = false;
     }
   });
-
-  let confirmingStop = $state(false);
-  async function stopPlayback() {
-    const ok = await withErrorToast(async () => {
-      await queue.clear();
-      return true;
-    }, m.toast_action_failed());
-    if (ok && open) onclose();
-  }
-
-  const stopActions = $derived<SheetAction[]>([
-    { label: m.player_stop(), onselect: () => void stopPlayback() },
-  ]);
 
   function openAlbum() {
     const albumId = player.item?.albumId;
@@ -90,9 +74,11 @@
           {#if showQueue}
             <ClearQueueButton />
           {/if}
-          <IconButton label={m.player_stop()} {disabled} onclick={() => (confirmingStop = true)}>
-            <Square />
-          </IconButton>
+          <StopButton
+            onstopped={() => {
+              if (open) onclose();
+            }}
+          />
           <IconButton
             label={m.queue_title()}
             pressed={showQueue}
@@ -166,13 +152,6 @@
     {/if}
   </div>
 </Sheet>
-
-<ActionSheet
-  open={confirmingStop}
-  title={m.queue_clear_all_confirm()}
-  actions={stopActions}
-  onclose={() => (confirmingStop = false)}
-/>
 
 <style>
   /* Dark from just below the cover, because the title and links start there. */
