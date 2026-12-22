@@ -7,6 +7,8 @@
   import { withErrorToast } from '../ui/toasts.svelte';
   import { queueView } from './queue-view';
 
+  let { sectioned = false }: { sectioned?: boolean } = $props();
+
   const { player, connection, artwork, queue } = getServices();
 
   // The queue follows Kodi's playlist only while a view shows it.
@@ -47,6 +49,7 @@
   <QueueList
     {rows}
     {disabled}
+    {sectioned}
     onjump={(index) => act(() => queue.jumpTo(index))}
     onremove={(index) => act(() => queue.remove(index))}
     onmove={(from, to) => act(() => queue.move(from, to))}

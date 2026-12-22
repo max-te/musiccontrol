@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import QueueList from '../../src/ui/QueueList.svelte';
 import type { QueueRow } from '../../src/ui/queue-list';
@@ -37,6 +38,22 @@ describe('QueueList', () => {
     );
     expect(within(items[0]!).queryByRole('button', { name: 'Weitere Aktionen' })).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Weitere Aktionen' })).toHaveLength(3);
+  });
+
+  it('puts headings before the playing and the next songs when sectioned', () => {
+    const { rerender } = render(QueueList, {
+      rows,
+      sectioned: true,
+      onjump: vi.fn(),
+      onremove: vi.fn(),
+      onmove: vi.fn(),
+    });
+    const headings = () =>
+      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+    expect(headings()).toEqual(['Läuft gerade', 'Als Nächstes']);
+    void rerender({ rows: rows.slice(0, 1) });
+    flushSync();
+    expect(headings()).toEqual(['Läuft gerade']);
   });
 
   it('jumps to a tapped upcoming song by playlist index', async () => {

@@ -124,6 +124,7 @@
   "queue_move_up": "Move up",
   "queue_move_down": "Move down",
   "queue_reorder": "Drag to reorder",
+  "queue_next_up": "Next up",
   "queue_no_more": "Nothing comes after this.",
   "queue_load_error": "The queue could not be loaded.",
   "queue_clear": "Clear queue",

@@ -124,6 +124,7 @@
   "queue_move_up": "Nach oben",
   "queue_move_down": "Nach unten",
   "queue_reorder": "Ziehen zum Verschieben",
+  "queue_next_up": "Als Nächstes",
   "queue_no_more": "Danach kommt nichts mehr.",
   "queue_load_error": "Die Warteschlange konnte nicht geladen werden.",
   "queue_clear": "Warteschlange leeren",

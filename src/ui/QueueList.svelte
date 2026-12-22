@@ -12,12 +12,15 @@
   let {
     rows,
     disabled = false,
+    sectioned = false,
     onjump,
     onremove,
     onmove,
   }: {
     rows: readonly QueueRow[];
     disabled?: boolean;
+    /** Puts a heading before the playing song and one before the songs after it. */
+    sectioned?: boolean;
     onjump: (index: number) => void;
     onremove: (index: number) => void;
     onmove: (from: number, to: number) => void;
@@ -91,6 +94,11 @@
 
 <ol class="queue">
   {#each reorder.shown as row, position (row.key)}
+    {#if sectioned && position <= 1}
+      <li class="heading">
+        <h3>{position === 0 ? m.now_playing() : m.queue_next_up()}</h3>
+      </li>
+    {/if}
     <li
       class:current={position === 0}
       class:dragging={reorder.isDragging(row.key)}
@@ -140,6 +148,16 @@
     border-radius: var(--radius-s);
     content-visibility: auto;
     contain-intrinsic-size: auto none auto 64px;
+  }
+  li.heading {
+    display: block;
+    content-visibility: visible;
+  }
+  h3 {
+    margin: var(--space-3) var(--space-2) var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--text-s);
+    font-weight: 400;
   }
   /* content-visibility clips outside paint, so draw the focus ring inside the row */
   li :global(:focus-visible) {
