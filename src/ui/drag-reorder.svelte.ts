@@ -51,13 +51,11 @@ function elementScroller(el: HTMLElement): Scroller {
   };
 }
 
+/** Takes the nearest container even when its rows fit, because the page behind it must not scroll. */
 function findScrollContainer(element: HTMLElement): Scroller {
   let node = element.parentElement;
   while (node && node !== document.body && node !== document.documentElement) {
-    if (
-      /(auto|scroll|overlay)/.test(getComputedStyle(node).overflowY) &&
-      node.scrollHeight > node.clientHeight
-    ) {
+    if (/(auto|scroll|overlay)/.test(getComputedStyle(node).overflowY)) {
       return elementScroller(node);
     }
     node = node.parentElement;

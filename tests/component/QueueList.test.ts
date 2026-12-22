@@ -234,6 +234,40 @@ describe('QueueList', () => {
     }
   });
 
+  it('leaves the page still while a list that fits its container is dragged', async () => {
+    vi.useFakeTimers();
+    const wrapper = document.createElement('div');
+    wrapper.style.overflowY = 'auto';
+    // The rows fit, so the browser keeps the scroll position at 0.
+    Object.defineProperty(wrapper, 'scrollHeight', { value: 300 });
+    Object.defineProperty(wrapper, 'clientHeight', { value: 300 });
+    Object.defineProperty(wrapper, 'scrollTop', { get: () => 0, set: () => {} });
+    document.body.appendChild(wrapper);
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return (
+        this === wrapper ? { top: 100, bottom: 400, height: 300 } : { height: 56 }
+      ) as DOMRect;
+    });
+
+    try {
+      render(QueueList, {
+        props: { rows, onjump: vi.fn(), onremove: vi.fn(), onmove: vi.fn() },
+        target: wrapper,
+      });
+      const handle = wrapper.querySelectorAll<HTMLElement>('[data-no-sheet-drag]')[0]!;
+      await fireEvent.pointerDown(handle, { clientY: 200, pointerId: 7 });
+      await fireEvent.pointerMove(window, { clientY: window.innerHeight, pointerId: 7 });
+      await vi.advanceTimersByTimeAsync(150);
+      expect(scrollTo).not.toHaveBeenCalled();
+      await fireEvent.pointerUp(window, { clientY: window.innerHeight, pointerId: 7 });
+    } finally {
+      wrapper.remove();
+    }
+  });
+
   it('clamps drag transform and stops auto-scrolling at the bottom of the queue', async () => {
     vi.useFakeTimers();
     const manyRows: QueueRow[] = Array.from({ length: 10 }, (_, i) => ({
