@@ -1,10 +1,11 @@
 import type { KodiApi } from '../kodi/api/api';
 import { KodiRpcError } from '../kodi/rpc/errors';
-import { kodiNumericId, type AlbumId, type ArtistId, type GenreId } from './ids';
+import { kodiNumericId, type AlbumId, type ArtistId, type GenreId, type TrackId } from './ids';
 import {
   mapAlbumDetail,
   mapAlbumSummary,
   mapArtistDetail,
+  mapArtistRefs,
   mapArtistSummary,
   mapGenre,
   mapTrack,
@@ -20,6 +21,7 @@ import type {
   AlbumDetail,
   AlbumSummary,
   ArtistDetail,
+  ArtistRef,
   ArtistSummary,
   GenreSummary,
   SearchResults,
@@ -35,6 +37,7 @@ type LibraryApi = Pick<
   | 'getAlbumSongs'
   | 'getArtists'
   | 'getArtistDetails'
+  | 'getSongArtists'
   | 'getAlbumsByArtist'
   | 'getSongsByArtist'
   | 'getGenres'
@@ -83,6 +86,18 @@ export class KodiLiveRepository implements LibraryRepository {
       this.#api.getSongsByArtist(artistid),
     ]);
     return mapArtistDetail(artist, albums, songs);
+  }
+
+  async getTrackArtists(id: TrackId): Promise<ArtistRef[]> {
+    const songid = kodiNumericId(id);
+    if (songid === null) return [];
+    try {
+      const details = await this.#api.getSongArtists(songid);
+      return mapArtistRefs(details.artistid, details.artist);
+    } catch (error) {
+      if (error instanceof KodiRpcError && error.code === INVALID_PARAMS) return [];
+      throw error;
+    }
   }
 
   async getGenres(): Promise<GenreSummary[]> {

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { AlbumId, ArtistId, GenreId } from '../../../src/lib/library/ids';
+import {
+  kodiTrackId,
+  type AlbumId,
+  type ArtistId,
+  type GenreId,
+} from '../../../src/lib/library/ids';
 import {
   AlbumNotFoundError,
   ArtistNotFoundError,
@@ -73,6 +78,11 @@ describe('MirrorRepository', () => {
 
   it('rejects an unknown artist', async () => {
     await expect(repo.getArtist('k:999' as ArtistId)).rejects.toBeInstanceOf(ArtistNotFoundError);
+  });
+
+  it('resolves the song artists of a track', async () => {
+    expect(await repo.getTrackArtists(kodiTrackId(14))).toEqual([{ id: 'k:4', name: 'ABBA' }]);
+    expect(await repo.getTrackArtists(kodiTrackId(999))).toEqual([]);
   });
 
   it('lists genres by name and the albums of a genre', async () => {

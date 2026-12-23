@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KodiApi } from '../../../src/lib/kodi/api/api';
-import { kodiAlbumId, kodiTrackId } from '../../../src/lib/library/ids';
-import type { Track } from '../../../src/lib/library/types';
+import { kodiAlbumId, kodiArtistId, kodiTrackId, type TrackId } from '../../../src/lib/library/ids';
+import type { ArtistRef, Track } from '../../../src/lib/library/types';
 import { CommandQueue } from '../../../src/lib/playback/command-queue';
 import {
   QUEUE_POLL_INTERVAL_MS,
@@ -57,6 +57,7 @@ function setup(
     size?: number;
     items?: Array<Record<string, unknown>>;
     activePlayerId?: number | null;
+    trackArtists?: (id: TrackId) => Promise<ArtistRef[]>;
   } = {},
 ) {
   const playing = options.playing ?? true;
@@ -75,6 +76,7 @@ function setup(
     commands,
     activePlayerId: () => options.activePlayerId ?? null,
     onPlayerChanged,
+    trackArtists: options.trackArtists,
   });
   return { rpc, queue, onPlayerChanged, commands };
 }
@@ -115,6 +117,28 @@ describe('Queue mirroring and lifecycle', () => {
     expect(queue.status).toBe('ready');
     expect(queue.items).toEqual([]);
     expect(queue.upcoming).toEqual([]);
+  });
+
+  it('fills artist ids missing from playlist items from the library and caches them', async () => {
+    const item = {
+      id: 1,
+      type: 'song',
+      label: 'Waterloo',
+      title: 'Waterloo',
+      displayartist: 'ABBA',
+      artist: ['ABBA'],
+    };
+    const trackArtists = vi.fn(async () => [{ id: kodiArtistId(4), name: 'ABBA' }]);
+    const { rpc, queue } = setup({ position: 0, items: [item], trackArtists });
+    queue.activate();
+    await queue.reload();
+    expect(trackArtists).toHaveBeenCalledExactlyOnceWith(kodiTrackId(1));
+    expect(queue.items[0]!.artists).toEqual([{ id: 'k:4', name: 'ABBA' }]);
+
+    rpc.reset();
+    await queue.reload();
+    expect(trackArtists).toHaveBeenCalledOnce();
+    expect(queue.items[0]!.artists).toEqual([{ id: 'k:4', name: 'ABBA' }]);
   });
 
   it('coalesces a burst of playlist events into one reload', async () => {

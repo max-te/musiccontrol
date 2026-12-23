@@ -1,4 +1,8 @@
+import type { TrackId } from '../library/ids';
 import type { Track } from '../library/types';
+
+/** What a saved-playlist edit needs from a song: its Kodi song id. */
+export type PlaylistSong = { id: TrackId };
 
 export type PlaylistEntry =
   | { kind: 'track'; key: string; file: string; track: Track }

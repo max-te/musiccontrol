@@ -1,9 +1,10 @@
 import { vi } from 'vitest';
-import type { AlbumId, ArtistId, GenreId } from '../../src/lib/library/ids';
+import type { AlbumId, ArtistId, GenreId, TrackId } from '../../src/lib/library/ids';
 import type {
   AlbumDetail,
   AlbumSummary,
   ArtistDetail,
+  ArtistRef,
   ArtistSummary,
   GenreSummary,
   SearchResults,
@@ -22,6 +23,7 @@ export class StubLibrary {
   getArtist = vi.fn(async (_id: ArtistId): Promise<ArtistDetail> => {
     throw new Error('getArtist is not stubbed');
   });
+  getTrackArtists = vi.fn(async (_id: TrackId): Promise<ArtistRef[]> => []);
   getGenreAlbums = vi.fn(
     async (_id: GenreId): Promise<{ genre: GenreSummary; albums: AlbumSummary[] }> => {
       throw new Error('getGenreAlbums is not stubbed');

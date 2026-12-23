@@ -1,9 +1,10 @@
-import type { AlbumId, ArtistId, GenreId } from '../library/ids';
+import type { AlbumId, ArtistId, GenreId, TrackId } from '../library/ids';
 import type { LibraryRepository } from '../library/repository';
 import type {
   AlbumDetail,
   AlbumSummary,
   ArtistDetail,
+  ArtistRef,
   ArtistSummary,
   GenreSummary,
   SearchResults,
@@ -83,6 +84,10 @@ export class FallbackRepository implements LibraryRepository {
 
   async getArtist(id: ArtistId): Promise<ArtistDetail> {
     return (await this.#repo()).getArtist(id);
+  }
+
+  async getTrackArtists(id: TrackId): Promise<ArtistRef[]> {
+    return (await this.#repo()).getTrackArtists(id);
   }
 
   async getGenres(): Promise<GenreSummary[]> {

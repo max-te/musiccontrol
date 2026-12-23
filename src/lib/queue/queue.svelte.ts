@@ -1,7 +1,7 @@
 import type { KodiApi } from '../kodi/api/api';
 import { AUDIO_PLAYLIST_ID } from '../kodi/api/types';
-import { kodiNumericId } from '../library/ids';
-import type { Track } from '../library/types';
+import { kodiNumericId, type TrackId } from '../library/ids';
+import type { ArtistRef, Track } from '../library/types';
 import type { CommandQueue } from '../playback/command-queue';
 import { songIdsOf, startTracks } from '../playback/start-tracks';
 import { mapQueueItems } from './mappers';
@@ -20,6 +20,8 @@ type Options = {
   activePlayerId: () => number | null;
   /** Called when a command that can change player state settles, so PlayerStore can resync. */
   onPlayerChanged?: () => void;
+  /** Resolves artists for library songs, whose playlist entries lack artist ids. */
+  trackArtists?: (trackId: TrackId) => Promise<ArtistRef[]>;
 };
 
 /**
@@ -36,6 +38,9 @@ export class Queue {
   readonly #commands: CommandQueue;
   readonly #activePlayerId: () => number | null;
   readonly #onPlayerChanged: (() => void) | undefined;
+  readonly #trackArtists: ((trackId: TrackId) => Promise<ArtistRef[]>) | undefined;
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- cache, not rendered state
+  readonly #artistsByTrack = new Map<TrackId, ArtistRef[]>();
   #activations = 0;
   #generation = 0;
   #pendingCommands = 0;
@@ -52,6 +57,7 @@ export class Queue {
     this.#commands = options.commands;
     this.#activePlayerId = options.activePlayerId;
     this.#onPlayerChanged = options.onPlayerChanged;
+    this.#trackArtists = options.trackArtists;
   }
 
   get upcoming(): QueueItem[] {
@@ -332,16 +338,53 @@ export class Queue {
       ]);
       if (!current()) return;
       const mapped = mapQueueItems(items);
-      this.items = mapped;
-      this.currentIndex =
+      const currentIndex =
         properties.position >= 0 && properties.position < mapped.length
           ? properties.position
           : null;
+      const filled = await this.#withArtists(mapped);
+      if (!current()) return;
+      this.items = filled;
+      this.currentIndex = currentIndex;
       this.status = 'ready';
     } catch (error) {
       if (!current()) return;
       this.status = 'error';
       throw error;
     }
+  }
+
+  /** Playlist items can lack artist ids, so library songs get them from the repository. */
+  async #withArtists(items: readonly QueueItem[]): Promise<QueueItem[]> {
+    const resolve = this.#trackArtists;
+    if (!resolve) return [...items];
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- not rendered state
+    const wanted = new Set<TrackId>();
+    for (const item of items) {
+      if (
+        item.trackId &&
+        item.artists.length === 0 &&
+        item.artist &&
+        !this.#artistsByTrack.has(item.trackId)
+      ) {
+        wanted.add(item.trackId);
+      }
+    }
+    if (wanted.size > 0) {
+      await Promise.all(
+        [...wanted].map(async (id) => {
+          try {
+            this.#artistsByTrack.set(id, await resolve(id));
+          } catch {
+            // Leave uncached so a later reload can retry.
+          }
+        }),
+      );
+    }
+    return items.map((item) => {
+      if (!item.trackId || item.artists.length > 0) return item;
+      const artists = this.#artistsByTrack.get(item.trackId);
+      return artists ? { ...item, artists } : item;
+    });
   }
 }

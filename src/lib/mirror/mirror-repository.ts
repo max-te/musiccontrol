@@ -1,6 +1,6 @@
 import { toAlbumDetail } from '../library/album-detail';
 import { artistPlayOrder } from '../library/artist-detail';
-import type { AlbumId, ArtistId, GenreId } from '../library/ids';
+import type { AlbumId, ArtistId, GenreId, TrackId } from '../library/ids';
 import {
   AlbumNotFoundError,
   ArtistNotFoundError,
@@ -12,6 +12,7 @@ import type {
   AlbumDetail,
   AlbumSummary,
   ArtistDetail,
+  ArtistRef,
   ArtistSummary,
   GenreSummary,
   SearchResults,
@@ -42,6 +43,7 @@ export class MirrorRepository implements LibraryRepository, TrackFiles {
   readonly #songsByArtist = new Map<ArtistId, MirrorSong[]>();
   readonly #albumsByArtist = new Map<ArtistId, MirrorAlbum[]>();
   readonly #albumsByGenre = new Map<GenreId, MirrorAlbum[]>();
+  readonly #songById = new Map<TrackId, MirrorSong>();
   readonly #songByFile = new Map<string, MirrorSong>();
   readonly #search: SearchIndex;
 
@@ -57,6 +59,7 @@ export class MirrorRepository implements LibraryRepository, TrackFiles {
       for (const genreId of album.genreIds) append(this.#albumsByGenre, genreId, album);
     }
     for (const song of records.songs) {
+      this.#songById.set(song.id, song);
       append(this.#songsByAlbum, song.albumId, song);
       const artistIds = new Set(song.artistIds);
       for (const id of this.#albumById.get(song.albumId)?.artistIds ?? []) artistIds.add(id);
@@ -101,6 +104,15 @@ export class MirrorRepository implements LibraryRepository, TrackFiles {
       albums: [...(this.#albumsByArtist.get(id) ?? [])],
       tracks: artistPlayOrder(this.#songsByArtist.get(id) ?? []),
     };
+  }
+
+  async getTrackArtists(id: TrackId): Promise<ArtistRef[]> {
+    const song = this.#songById.get(id);
+    if (!song) return [];
+    return song.artistIds.flatMap((artistId) => {
+      const artist = this.#artistById.get(artistId);
+      return artist ? [{ id: artist.id, name: artist.name }] : [];
+    });
   }
 
   async getGenres(): Promise<GenreSummary[]> {

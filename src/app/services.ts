@@ -171,6 +171,7 @@ export function createServices(win: Window = window): Services {
   const queue = new Queue(api, {
     commands,
     activePlayerId: () => player.playerId,
+    trackArtists: (id) => library.getTrackArtists(id),
     // Party mode, jumps, clears and idle enqueues change player state that may not be notified.
     onPlayerChanged: () => void player.resync().catch(logBackground('Player resync')),
   });

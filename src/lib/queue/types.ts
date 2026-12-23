@@ -1,5 +1,6 @@
 import type { ArtworkRef } from '../artwork/artwork';
 import type { AlbumId, TrackId } from '../library/ids';
+import type { ArtistRef } from '../library/types';
 
 /** One entry of Kodi's music playlist. `index` is its playlist position. */
 export type QueueItem = {
@@ -9,6 +10,7 @@ export type QueueItem = {
   trackId: TrackId | null;
   title: string;
   artist: string;
+  artists: ArtistRef[];
   album: string;
   albumId: AlbumId | null;
   artwork?: ArtworkRef;

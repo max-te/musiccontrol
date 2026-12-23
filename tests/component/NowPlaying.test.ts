@@ -31,6 +31,7 @@ function makeQueueItems(count: number): QueueItem[] {
     trackId: kodiTrackId(index + 1),
     title: `Song ${index + 1}`,
     artist: 'ABBA',
+    artists: [],
     album: 'Arrival',
     albumId,
     duration: 180,

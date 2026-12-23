@@ -1,25 +1,43 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { kodiAlbumId, kodiArtistId, kodiTrackId } from '../../src/lib/library/ids';
+import type { ArtistRef } from '../../src/lib/library/types';
 import QueueList from '../../src/ui/QueueList.svelte';
 import type { QueueRow } from '../../src/ui/queue-list';
 
 const placeholder = { initials: 'X', hue: 1 };
+const abba: ArtistRef = { id: kodiArtistId(1), name: 'ABBA' };
+const albumId = kodiAlbumId(3);
 // Playlist indexes start at 5: the playing song is the 6th playlist entry.
 const rows: QueueRow[] = ['Jetzt', 'Zwei', 'Drei', 'Vier'].map((title, i) => ({
   key: `k:${i}#0`,
   index: 5 + i,
+  trackId: kodiTrackId(100 + i),
   title,
   artist: 'A',
+  artists: [abba],
+  albumId,
   placeholder,
 }));
 
-function setup() {
+function setup({ shown = rows }: { shown?: QueueRow[] } = {}) {
   const onjump = vi.fn();
   const onremove = vi.fn();
   const onmove = vi.fn();
-  const result = render(QueueList, { rows, onjump, onremove, onmove });
-  return { ...result, onjump, onremove, onmove };
+  const onalbum = vi.fn();
+  const onartist = vi.fn();
+  const onplaylist = vi.fn();
+  const result = render(QueueList, {
+    rows: shown,
+    onjump,
+    onremove,
+    onmove,
+    onalbum,
+    onartist,
+    onplaylist,
+  });
+  return { ...result, onjump, onremove, onmove, onalbum, onartist, onplaylist };
 }
 
 afterEach(() => {
@@ -84,6 +102,76 @@ describe('QueueList', () => {
     menu = screen.getByRole('dialog', { name: 'Vier' });
     await fireEvent.click(within(menu).getByRole('button', { name: 'Entfernen' }));
     expect(onremove).toHaveBeenCalledWith(8);
+  });
+
+  it('row menu: goes to the album and artist of a row', async () => {
+    const { onalbum, onartist } = setup();
+    const first = () => screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!;
+    await fireEvent.click(first());
+    await fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Zwei' })).getByRole('button', {
+        name: 'Zum Album',
+      }),
+    );
+    expect(onalbum).toHaveBeenCalledExactlyOnceWith(albumId);
+
+    await fireEvent.click(first());
+    await fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Zwei' })).getByRole('button', {
+        name: 'Zum Interpreten',
+      }),
+    );
+    expect(onartist).toHaveBeenCalledExactlyOnceWith(abba);
+  });
+
+  it('row menu: asks which artist when a row has several', async () => {
+    const queen: ArtistRef = { id: kodiArtistId(2), name: 'Queen' };
+    const together = rows.map((row) => ({ ...row, artists: [abba, queen] }));
+    const { onartist } = setup({ shown: together });
+    await fireEvent.click(screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!);
+    const menu = screen.getByRole('dialog', { name: 'Zwei' });
+    await fireEvent.click(within(menu).getByRole('button', { name: 'Zum Interpreten' }));
+    const chooser = screen.getByRole('dialog', { name: 'Zum Interpreten' });
+    await fireEvent.click(within(chooser).getByRole('button', { name: 'Queen' }));
+    expect(onartist).toHaveBeenCalledExactlyOnceWith(queen);
+  });
+
+  it('row menu: adds the row to a playlist', async () => {
+    const { onplaylist } = setup();
+    await fireEvent.click(screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!);
+    const menu = screen.getByRole('dialog', { name: 'Zwei' });
+    await fireEvent.click(within(menu).getByRole('button', { name: 'Zur Playlist hinzufügen…' }));
+    expect(onplaylist).toHaveBeenCalledWith(
+      expect.objectContaining({ index: 6, trackId: kodiTrackId(101) }),
+      expect.any(HTMLElement),
+    );
+  });
+
+  it('row menu: disables adding to a playlist without a library track or live playlists', async () => {
+    const { unmount } = setup({
+      shown: rows.map((row) => ({ ...row, trackId: null })),
+    });
+    await fireEvent.click(screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!);
+    expect(
+      within(screen.getByRole('dialog', { name: 'Zwei' })).getByRole('button', {
+        name: 'Zur Playlist hinzufügen…',
+      }),
+    ).toBeDisabled();
+    unmount();
+
+    render(QueueList, {
+      rows,
+      onjump: vi.fn(),
+      onremove: vi.fn(),
+      onmove: vi.fn(),
+      playlistsAvailable: false,
+    });
+    await fireEvent.click(screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!);
+    expect(
+      within(screen.getByRole('dialog', { name: 'Zwei' })).getByRole('button', {
+        name: 'Zur Playlist hinzufügen…',
+      }),
+    ).toBeDisabled();
   });
 
   it('drags an upcoming song by its handle', async () => {
@@ -188,8 +276,11 @@ describe('QueueList', () => {
     const manyRows: QueueRow[] = Array.from({ length: 20 }, (_, i) => ({
       key: `q:${i}`,
       index: 5 + i,
+      trackId: kodiTrackId(200 + i),
       title: `Song ${i}`,
       artist: 'A',
+      artists: [],
+      albumId,
       placeholder,
     }));
     const wrapper = document.createElement('div');
@@ -273,8 +364,11 @@ describe('QueueList', () => {
     const manyRows: QueueRow[] = Array.from({ length: 10 }, (_, i) => ({
       key: `q:${i}`,
       index: 5 + i,
+      trackId: kodiTrackId(200 + i),
       title: `Song ${i}`,
       artist: 'A',
+      artists: [],
+      albumId,
       placeholder,
     }));
     const clientHeight = 300;

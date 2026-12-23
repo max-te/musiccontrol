@@ -5,6 +5,7 @@ import {
   kodiAlbumId,
   kodiArtistId,
   kodiGenreId,
+  kodiTrackId,
   type AlbumId,
   type ArtistId,
 } from '../../../src/lib/library/ids';
@@ -147,6 +148,21 @@ describe('KodiLiveRepository artists', () => {
   it('rejects non-Kodi artist ids with ArtistNotFoundError', async () => {
     const repo = new KodiLiveRepository(new KodiApi(new FakeRpc()));
     await expect(repo.getArtist('c:x' as ArtistId)).rejects.toBeInstanceOf(ArtistNotFoundError);
+  });
+
+  it('getTrackArtists maps song details and treats unknown songs as having no artists', async () => {
+    const rpc = new FakeRpc().respond(
+      'AudioLibrary.GetSongDetails',
+      (params: Record<string, unknown> | undefined) => {
+        if (params?.['songid'] === 1) {
+          return { songdetails: { artist: ['ABBA'], artistid: [4] } };
+        }
+        throw new KodiRpcError('AudioLibrary.GetSongDetails', -32602, 'Invalid params.');
+      },
+    );
+    const repo = new KodiLiveRepository(new KodiApi(rpc));
+    expect(await repo.getTrackArtists(kodiTrackId(1))).toEqual([{ id: 'k:4', name: 'ABBA' }]);
+    expect(await repo.getTrackArtists(kodiTrackId(2))).toEqual([]);
   });
 });
 

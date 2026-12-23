@@ -1,9 +1,15 @@
+import type { AlbumId, TrackId } from '../lib/library/ids';
+import type { ArtistRef } from '../lib/library/types';
+
 export type QueueRow = {
   key: string;
   /** Kodi playlist index. */
   index: number;
+  trackId: TrackId | null;
   title: string;
   artist: string;
+  artists: readonly ArtistRef[];
+  albumId: AlbumId | null;
   coverSrc?: string;
   placeholder: { initials: string; hue: number };
 };

@@ -1,8 +1,9 @@
-import type { AlbumId, ArtistId, GenreId } from './ids';
+import type { AlbumId, ArtistId, GenreId, TrackId } from './ids';
 import type {
   AlbumDetail,
   AlbumSummary,
   ArtistDetail,
+  ArtistRef,
   ArtistSummary,
   GenreSummary,
   SearchResults,
@@ -18,6 +19,8 @@ export interface LibraryRepository {
   getArtists(): Promise<ArtistSummary[]>;
   /** @throws ArtistNotFoundError */
   getArtist(id: ArtistId): Promise<ArtistDetail>;
+  /** Song artists for a track; used for playlist items, which lack artist ids. */
+  getTrackArtists(id: TrackId): Promise<ArtistRef[]>;
   getGenres(): Promise<GenreSummary[]>;
   /** @throws GenreNotFoundError */
   getGenreAlbums(id: GenreId): Promise<{ genre: GenreSummary; albums: AlbumSummary[] }>;

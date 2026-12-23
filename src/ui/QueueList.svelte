@@ -2,6 +2,8 @@
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import { m } from '../lib/i18n';
+  import type { AlbumId } from '../lib/library/ids';
+  import type { ArtistRef } from '../lib/library/types';
   import ActionSheet from './ActionSheet.svelte';
   import type { SheetAction } from './action-sheet';
   import Cover from './Cover.svelte';
@@ -16,19 +18,28 @@
     onjump,
     onremove,
     onmove,
+    onalbum = () => {},
+    onartist = () => {},
+    onplaylist = () => {},
+    playlistsAvailable = true,
   }: {
     rows: readonly QueueRow[];
     disabled?: boolean;
     /** Puts a heading before the playing song and one before the songs after it. */
     sectioned?: boolean;
+    playlistsAvailable?: boolean;
     onjump: (index: number) => void;
     onremove: (index: number) => void;
     onmove: (from: number, to: number) => void;
+    onalbum?: (albumId: AlbumId) => void;
+    onartist?: (artist: ArtistRef) => void;
+    onplaylist?: (row: QueueRow, trigger: HTMLElement | null) => void;
   } = $props();
 
   /** Key of the row whose menu is open. */
   let menuFor = $state<string | null>(null);
   let menuTrigger = $state<HTMLElement | null>(null);
+  let artistChoices = $state<readonly ArtistRef[] | null>(null);
 
   const positionOf = (key: string) => rows.findIndex((row) => row.key === key);
   const menuPosition = $derived(menuFor === null ? -1 : positionOf(menuFor));
@@ -60,7 +71,42 @@
     const position = menuPosition;
     const key = menuFor;
     if (key === null || position < 1) return [];
+    const row = rows[position];
+    if (!row) return [];
     const actions: SheetAction[] = [];
+    if (row.albumId) {
+      actions.push({
+        label: m.go_to_album(),
+        disabled,
+        onselect: () =>
+          withRow(key, (p) => {
+            const albumId = rows[p]?.albumId;
+            if (albumId) onalbum(albumId);
+          }),
+      });
+    }
+    if ((row.artists ?? []).length > 0) {
+      actions.push({
+        label: m.go_to_artist(),
+        disabled,
+        onselect: () =>
+          withRow(key, (p) => {
+            const artists = rows[p]?.artists ?? [];
+            const [only] = artists;
+            if (only && artists.length === 1) onartist(only);
+            else if (artists.length > 1) artistChoices = artists;
+          }),
+      });
+    }
+    actions.push({
+      label: m.playlist_add(),
+      disabled: disabled || !playlistsAvailable || !row.trackId,
+      onselect: () =>
+        withRow(key, (p) => {
+          const current = rows[p];
+          if (current?.trackId) onplaylist(current, menuTrigger);
+        }),
+    });
     if (position > 1) {
       actions.push({
         label: m.queue_move_up(),
@@ -142,6 +188,16 @@
   title={menuPosition > 0 ? (rows[menuPosition]?.title ?? '') : ''}
   actions={menuActions}
   onclose={() => (menuFor = null)}
+  trigger={menuTrigger}
+/>
+<ActionSheet
+  open={artistChoices !== null}
+  title={m.go_to_artist()}
+  actions={(artistChoices ?? []).map((artist): SheetAction => ({
+    label: artist.name,
+    onselect: () => onartist(artist),
+  }))}
+  onclose={() => (artistChoices = null)}
   trigger={menuTrigger}
 />
 

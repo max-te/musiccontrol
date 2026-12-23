@@ -1,7 +1,16 @@
+<script module lang="ts">
+  import type { PlaylistSong } from '../lib/playlists/types';
+
+  export type PlaylistPickerTarget = {
+    title: string;
+    tracks: readonly PlaylistSong[];
+    trigger?: HTMLElement | null;
+  };
+</script>
+
 <script lang="ts">
   import { getServices } from '../app/context';
   import { m } from '../lib/i18n';
-  import type { Track } from '../lib/library/types';
   import { canEditPlaylists } from '../lib/playlists/availability';
   import { splitRecent } from '../lib/playlists/recent-playlists.svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
@@ -9,20 +18,19 @@
   import { toasts } from '../ui/toasts.svelte';
   import { runPlaylistCommand } from './playlist-command';
   import PlaylistNameDialog from './PlaylistNameDialog.svelte';
-  import type { TrackMenuTarget } from './TrackMenu.svelte';
 
-  let { target, onclose }: { target: TrackMenuTarget | null; onclose: () => void } = $props();
+  let { target, onclose }: { target: PlaylistPickerTarget | null; onclose: () => void } = $props();
 
   const { playlistService, playlists, recentPlaylists, connection } = getServices();
   const disabled = $derived(!canEditPlaylists(connection));
   // Kept apart from target, which is cleared before the name dialog is answered.
-  let creatingFor = $state<readonly Track[] | null>(null);
+  let creatingFor = $state<readonly PlaylistSong[] | null>(null);
 
   $effect(() => {
     if (target) return playlists.watch();
   });
 
-  async function addTo(name: string, tracks: readonly Track[]) {
+  async function addTo(name: string, tracks: readonly PlaylistSong[]) {
     const added = await runPlaylistCommand(() => playlistService.add(name, tracks));
     if (added === undefined) return;
     toasts.show(
@@ -31,7 +39,7 @@
     );
   }
 
-  async function createWith(name: string, tracks: readonly Track[]) {
+  async function createWith(name: string, tracks: readonly PlaylistSong[]) {
     creatingFor = null;
     const created = await runPlaylistCommand(async () => {
       await playlistService.create(name, tracks);

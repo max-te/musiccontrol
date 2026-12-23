@@ -235,6 +235,20 @@ describe('KodiApi responses', () => {
     });
   });
 
+  it('getSongArtists asks for the song artists and unwraps songdetails', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetSongDetails', {
+      songdetails: { artist: ['ABBA'], artistid: [4] },
+    });
+    await expect(new KodiApi(rpc).getSongArtists(7)).resolves.toEqual({
+      artist: ['ABBA'],
+      artistid: [4],
+    });
+    expect(rpc.calls[0]).toEqual({
+      method: 'AudioLibrary.GetSongDetails',
+      params: { songid: 7, properties: ['artist', 'artistid'] },
+    });
+  });
+
   it('getPlayerItem unwraps item', async () => {
     const rpc = new FakeRpc().respond('Player.GetItem', {
       item: { id: 1, type: 'song', label: 'x' },

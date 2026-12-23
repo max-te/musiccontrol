@@ -20,6 +20,7 @@ import {
   type KodiPlaylistItem,
   type KodiRepeat,
   type KodiSong,
+  type KodiSongArtists,
 } from './types';
 
 const ALBUM_PROPERTIES = ['title', 'displayartist', 'year', 'thumbnail', 'compilation', 'artistid'];
@@ -167,6 +168,15 @@ export class KodiApi {
       sort: { method: 'track' },
     });
     return result.songs ?? [];
+  }
+
+  /** Song artists with their library ids, which playlist items do not carry. */
+  async getSongArtists(songid: number): Promise<KodiSongArtists> {
+    const result = await this.#rpc.call<{ songdetails?: KodiSongArtists }>(
+      'AudioLibrary.GetSongDetails',
+      { songid, properties: ['artist', 'artistid'] },
+    );
+    return result.songdetails ?? {};
   }
 
   async getArtists(): Promise<KodiArtist[]> {

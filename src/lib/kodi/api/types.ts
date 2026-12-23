@@ -106,6 +106,8 @@ export type KodiSong = {
 /** A song with what the library mirror needs: its file, song artists and genres. */
 export type KodiLinkedSong = KodiSong & { file: string; artistid: number[]; genreid: number[] };
 
+export type KodiSongArtists = { artist?: string[]; artistid?: number[] };
+
 export type KodiLibraryCounts = { songs: number; albums: number; artists: number };
 
 export type KodiActivePlayer = {

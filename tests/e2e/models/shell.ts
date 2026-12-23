@@ -68,7 +68,14 @@ export function PlayerBar() {
   };
 }
 
-export const QUEUE_ROW_ACTIONS = ['Nach oben', 'Nach unten', 'Entfernen'] as const;
+export const QUEUE_ROW_ACTIONS = [
+  'Zum Album',
+  'Zum Interpreten',
+  'Zur Playlist hinzufügen…',
+  'Nach oben',
+  'Nach unten',
+  'Entfernen',
+] as const;
 
 export function NowPlayingSheet() {
   return (parent: Locator) => {

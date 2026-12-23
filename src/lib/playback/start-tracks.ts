@@ -1,8 +1,8 @@
 import type { KodiApi } from '../kodi/api/api';
-import { kodiNumericId } from '../library/ids';
+import { kodiNumericId, type TrackId } from '../library/ids';
 import type { Track } from '../library/types';
 
-export function songIdsOf(tracks: readonly Track[]): number[] {
+export function songIdsOf(tracks: readonly { id: TrackId }[]): number[] {
   return tracks.map((track) => {
     const songid = kodiNumericId(track.id);
     if (songid === null) throw new Error(`Track ${track.id} is not playable via Kodi`);

@@ -2,12 +2,13 @@ import { fireEvent, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { flushSync } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
-import { kodiAlbumId, kodiTrackId } from '../../src/lib/library/ids';
+import { kodiAlbumId, kodiArtistId, kodiTrackId } from '../../src/lib/library/ids';
 import type { QueueItem } from '../../src/lib/queue/types';
 import QueuePanel from '../../src/routes/QueuePanel.svelte';
 import { renderWithServices, stubServices } from '../helpers/stub-services';
 
 const albumId = kodiAlbumId(3);
+const artistId = kodiArtistId(4);
 
 function queueItem(index: number): QueueItem {
   return {
@@ -16,6 +17,7 @@ function queueItem(index: number): QueueItem {
     trackId: kodiTrackId(index + 1),
     title: `Song ${index + 1}`,
     artist: 'ABBA',
+    artists: [{ id: artistId, name: 'ABBA' }],
     album: 'Arrival',
     albumId,
     duration: 180,
@@ -67,6 +69,25 @@ describe('QueuePanel', () => {
     ).toEqual(['Warteschlange', 'Läuft gerade', 'Als Nächstes']);
     await userEvent.click(within(panel).getByRole('button', { name: /Song 2/ }));
     expect(stub.queue.jumpTo).toHaveBeenCalledWith(1);
+  });
+
+  it('opens album, artist and playlist actions from a queue row menu', async () => {
+    const { stub } = setup();
+    const row = screen.getByText('Song 2').closest('li')!;
+    await userEvent.click(within(row).getByRole('button', { name: 'Weitere Aktionen' }));
+    let menu = screen.getByRole('dialog', { name: 'Song 2' });
+    await userEvent.click(within(menu).getByRole('button', { name: 'Zum Album' }));
+    expect(stub.router.navigate).toHaveBeenCalledWith({ name: 'album', id: albumId });
+
+    await userEvent.click(within(row).getByRole('button', { name: 'Weitere Aktionen' }));
+    menu = screen.getByRole('dialog', { name: 'Song 2' });
+    await userEvent.click(within(menu).getByRole('button', { name: 'Zum Interpreten' }));
+    expect(stub.router.navigate).toHaveBeenCalledWith({ name: 'artist', id: artistId });
+
+    await userEvent.click(within(row).getByRole('button', { name: 'Weitere Aktionen' }));
+    menu = screen.getByRole('dialog', { name: 'Song 2' });
+    await userEvent.click(within(menu).getByRole('button', { name: 'Zur Playlist hinzufügen…' }));
+    expect(screen.getByRole('dialog', { name: 'Zur Playlist hinzufügen' })).toBeVisible();
   });
 
   it('closes with the button', async () => {

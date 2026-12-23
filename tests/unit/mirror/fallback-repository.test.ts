@@ -12,6 +12,7 @@ const METHODS = [
   'getAlbum',
   'getArtists',
   'getArtist',
+  'getTrackArtists',
   'getGenres',
   'getGenreAlbums',
   'search',

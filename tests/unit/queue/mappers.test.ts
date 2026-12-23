@@ -32,6 +32,7 @@ describe('mapQueueItems', () => {
         trackId: 'k:42',
         title: 'Dancing Queen',
         artist: 'ABBA',
+        artists: [],
         album: 'Arrival',
         albumId: 'k:7',
         artwork: 'image://cover/',
@@ -43,12 +44,27 @@ describe('mapQueueItems', () => {
         trackId: null,
         title: 'stream.mp3',
         artist: 'A, B',
+        artists: [],
         album: '',
         albumId: null,
         artwork: undefined,
         duration: 0,
       },
     ]);
+  });
+
+  it('links the song artists', () => {
+    const [item] = mapQueueItems([
+      {
+        id: 1,
+        type: 'song',
+        label: 'Waterloo',
+        displayartist: 'ABBA',
+        artist: ['ABBA'],
+        artistid: [4],
+      },
+    ]);
+    expect(item!.artists).toEqual([{ id: 'k:4', name: 'ABBA' }]);
   });
 
   it('gives duplicates distinct keys', () => {

@@ -8,7 +8,7 @@ import { PlaylistHelperError, PlaylistTimeoutError, PlaylistTooLargeError } from
 import { detailOf, fillAt, fillEntries, pendingEntries, toDetail, withLibrary } from './mappers';
 import { nameFromFile } from './names';
 import type { RecentPlaylists } from './recent-playlists.svelte';
-import type { PlaylistDetail, PlaylistEntry } from './types';
+import type { PlaylistDetail, PlaylistEntry, PlaylistSong } from './types';
 
 export const REPLY_TIMEOUT_MS = 10_000;
 /** Kodi closes the WebSocket on requests above roughly 64 KB. */
@@ -114,7 +114,7 @@ export class PlaylistService {
     return toDetail(name, reply.entries ?? []);
   }
 
-  create(name: string, tracks: readonly Track[]): Promise<void> {
+  create(name: string, tracks: readonly PlaylistSong[]): Promise<void> {
     return this.#edits.run(async () => {
       await this.#call('create', [name, ...songArgs(tracks)]);
       this.#recent.touch(name);
@@ -122,7 +122,7 @@ export class PlaylistService {
   }
 
   /** Appends the songs not yet in the playlist; resolves with how many it added. */
-  add(name: string, tracks: readonly Track[]): Promise<number> {
+  add(name: string, tracks: readonly PlaylistSong[]): Promise<number> {
     return this.#edits.run(async () => {
       const { added = 0 } = await this.#call('append', [name, ...songArgs(tracks)]);
       if (added > 0) this.#recent.touch(name);
@@ -208,7 +208,7 @@ export class PlaylistService {
   }
 }
 
-function songArgs(tracks: readonly Track[]): string[] {
+function songArgs(tracks: readonly PlaylistSong[]): string[] {
   return songIdsOf(tracks).map((songid) => `song:${songid}`);
 }
 
