@@ -63,7 +63,7 @@
 {:else}
   <ResourceState resource={detail} errorMessage={m.artist_load_error()}>
     {#snippet children(data)}
-      {@const artist = data.artist}
+      {const artist = $derived(data.artist)}
       <header>
         <div class="portrait">
           <Cover
