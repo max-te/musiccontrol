@@ -46,7 +46,7 @@
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
     "prek": "aqua:j178/prek@^0.6.1",
-    "svelte": "^5.62.0",
+    "svelte": "^5.63.0",
     "svelte-check": "^4.8.1",
     "typescript": "npm:tsrs@7.1.0",
     "uv": "aqua:astral-sh/uv@^0.14.0",
