@@ -163,7 +163,7 @@
               playing={player.item?.trackId === track.id}
               disabled={!canControl}
               onclick={() => playTrack(track)}
-              onmore={() => (menu = { title: track.title, tracks: [track] })}
+              onmore={(trigger) => (menu = { title: track.title, tracks: [track], trigger })}
             />
           </li>
         {/each}

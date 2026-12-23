@@ -40,8 +40,10 @@
   );
 
   let headerMenuOpen = $state(false);
+  let headerMenuTrigger = $state<HTMLElement | null>(null);
   /** Key of the row whose menu is open; a reload may move the row. */
   let menuFor = $state<string | null>(null);
+  let menuTrigger = $state<HTMLElement | null>(null);
   const menuPosition = $derived(menuFor === null ? -1 : positionOf(menuFor));
   let confirmingDelete = $state(false);
   let renaming = $state(false);
@@ -239,7 +241,10 @@
       <IconButton
         label={m.more_actions()}
         disabled={!canControl}
-        onclick={() => (headerMenuOpen = true)}
+        onclick={(event) => {
+          headerMenuTrigger = event.currentTarget;
+          headerMenuOpen = true;
+        }}
       >
         <Ellipsis />
       </IconButton>
@@ -257,7 +262,10 @@
       disabled={!canControl}
       {playingKey}
       onplay={playAt}
-      onmore={(position) => (menuFor = editor.entries[position]?.key ?? null)}
+      onmore={(position, trigger) => {
+        menuTrigger = trigger;
+        menuFor = editor.entries[position]?.key ?? null;
+      }}
       onmove={(from, to) => void move(from, to)}
     />
   {/if}
@@ -268,18 +276,21 @@
   title={name}
   actions={headerActions}
   onclose={() => (headerMenuOpen = false)}
+  trigger={headerMenuTrigger}
 />
 <ActionSheet
   open={menuPosition >= 0}
   title={rows[menuPosition]?.title ?? ''}
   actions={rowActions}
   onclose={() => (menuFor = null)}
+  trigger={menuTrigger}
 />
 <ActionSheet
   open={confirmingDelete}
   title={m.playlist_delete_confirm({ name })}
   actions={[{ label: m.playlist_delete(), onselect: () => void deletePlaylist() }]}
   onclose={() => (confirmingDelete = false)}
+  trigger={headerMenuTrigger}
 />
 <PlaylistNameDialog
   open={renaming}

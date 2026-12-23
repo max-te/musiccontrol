@@ -28,6 +28,7 @@
 
   /** Key of the row whose menu is open. */
   let menuFor = $state<string | null>(null);
+  let menuTrigger = $state<HTMLElement | null>(null);
 
   const positionOf = (key: string) => rows.findIndex((row) => row.key === key);
   const menuPosition = $derived(menuFor === null ? -1 : positionOf(menuFor));
@@ -112,7 +113,14 @@
         <button type="button" class="jump" {disabled} onclick={() => onjump(row.index)}>
           {@render content(row)}
         </button>
-        <IconButton label={m.more_actions()} {disabled} onclick={() => (menuFor = row.key)}>
+        <IconButton
+          label={m.more_actions()}
+          {disabled}
+          onclick={(event) => {
+            menuTrigger = event.currentTarget;
+            menuFor = row.key;
+          }}
+        >
           <Ellipsis />
         </IconButton>
         <span
@@ -134,6 +142,7 @@
   title={menuPosition > 0 ? (rows[menuPosition]?.title ?? '') : ''}
   actions={menuActions}
   onclose={() => (menuFor = null)}
+  trigger={menuTrigger}
 />
 
 <style>

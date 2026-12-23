@@ -19,7 +19,7 @@
     disabled?: boolean;
     playingKey?: string | null;
     onplay: (position: number) => void;
-    onmore: (position: number) => void;
+    onmore: (position: number, trigger: HTMLElement) => void;
     onmove: (from: number, to: number) => void;
   } = $props();
 
@@ -56,7 +56,7 @@
         label={m.more_actions()}
         describedby="{uid}-title-{position}"
         {disabled}
-        onclick={() => onmore(positionOf(row.key))}
+        onclick={(event) => onmore(positionOf(row.key), event.currentTarget)}
       >
         <Ellipsis />
       </IconButton>

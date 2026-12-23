@@ -66,7 +66,13 @@
   });
 </script>
 
-<ActionSheet open={target !== null} title={m.playlist_picker_title()} {actions} {onclose} />
+<ActionSheet
+  open={target !== null}
+  title={m.playlist_picker_title()}
+  {actions}
+  {onclose}
+  trigger={target?.trigger ?? null}
+/>
 <PlaylistNameDialog
   open={creatingFor !== null}
   mode="create"

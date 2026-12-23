@@ -1,7 +1,11 @@
 <script module lang="ts">
   import type { Track } from '../lib/library/types';
 
-  export type TrackMenuTarget = { title: string; tracks: readonly Track[] };
+  export type TrackMenuTarget = {
+    title: string;
+    tracks: readonly Track[];
+    trigger?: HTMLElement | null;
+  };
 </script>
 
 <script lang="ts">
@@ -53,5 +57,11 @@
   });
 </script>
 
-<ActionSheet open={target !== null} title={target?.title ?? ''} {actions} {onclose} />
+<ActionSheet
+  open={target !== null}
+  title={target?.title ?? ''}
+  {actions}
+  {onclose}
+  trigger={target?.trigger ?? null}
+/>
 <PlaylistPicker target={picking} onclose={() => (picking = null)} />

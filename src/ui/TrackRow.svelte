@@ -21,7 +21,7 @@
     playing?: boolean;
     disabled?: boolean;
     onplay: () => void;
-    onmore?: () => void;
+    onmore?: (trigger: HTMLElement) => void;
   } = $props();
   const uid = $props.id();
 </script>
@@ -42,7 +42,12 @@
     <span class="duration">{formatDuration(duration)}</span>
   </button>
   {#if onmore}
-    <IconButton label={m.more_actions()} describedby="{uid}-title" {disabled} onclick={onmore}>
+    <IconButton
+      label={m.more_actions()}
+      describedby="{uid}-title"
+      {disabled}
+      onclick={(event) => onmore(event.currentTarget)}
+    >
       <Ellipsis />
     </IconButton>
   {/if}

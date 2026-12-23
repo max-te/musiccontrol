@@ -12,7 +12,7 @@
     children,
   }: {
     label: string;
-    onclick?: (event: MouseEvent) => void;
+    onclick?: (event: MouseEvent & { currentTarget: HTMLButtonElement }) => void;
     disabled?: boolean;
     size?: 'm' | 'l' | 'xl';
     variant?: 'plain' | 'filled';

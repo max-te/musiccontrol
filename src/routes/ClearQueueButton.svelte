@@ -9,6 +9,7 @@
   const { player, connection, queue } = getServices();
 
   let confirming = $state(false);
+  let trigger: HTMLElement | undefined = $state();
   const disabled = $derived(
     connection.status !== 'connected' || player.item === null || queue.upcoming.length <= 1,
   );
@@ -22,7 +23,14 @@
   }
 </script>
 
-<IconButton label={m.queue_clear()} {disabled} onclick={() => (confirming = true)}>
+<IconButton
+  label={m.queue_clear()}
+  {disabled}
+  onclick={(event) => {
+    trigger = event.currentTarget;
+    confirming = true;
+  }}
+>
   <ListX />
 </IconButton>
 
@@ -31,4 +39,5 @@
   title={m.queue_clear_upcoming_confirm()}
   actions={[{ label: m.queue_clear(), onselect: clear }]}
   onclose={() => (confirming = false)}
+  {trigger}
 />

@@ -12,6 +12,7 @@
   const { player, connection, queue } = getServices();
 
   let confirming = $state(false);
+  let trigger: HTMLElement | undefined = $state();
   const disabled = $derived(connection.status !== 'connected' || player.item === null);
 
   $effect(() => {
@@ -27,7 +28,14 @@
   }
 </script>
 
-<IconButton label={m.player_stop()} {disabled} onclick={() => (confirming = true)}>
+<IconButton
+  label={m.player_stop()}
+  {disabled}
+  onclick={(event) => {
+    trigger = event.currentTarget;
+    confirming = true;
+  }}
+>
   <Square />
 </IconButton>
 
@@ -36,4 +44,5 @@
   title={m.queue_clear_all_confirm()}
   actions={[{ label: m.player_stop(), onselect: () => void stopPlayback() }]}
   onclose={() => (confirming = false)}
+  {trigger}
 />

@@ -50,7 +50,7 @@ describe('PlaylistTracks', () => {
     const more = screen.getAllByRole('button', { name: 'Weitere Aktionen' })[1]!;
     expect(more).toHaveAccessibleDescription('Zwei');
     await fireEvent.click(more);
-    expect(onmore).toHaveBeenCalledExactlyOnceWith(1);
+    expect(onmore).toHaveBeenCalledExactlyOnceWith(1, expect.any(HTMLButtonElement));
   });
 
   it('marks the playing row', () => {

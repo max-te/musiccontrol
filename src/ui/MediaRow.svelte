@@ -24,7 +24,7 @@
     round?: boolean;
     href?: string;
     onclick?: () => void;
-    onmore?: () => void;
+    onmore?: (trigger: HTMLElement) => void;
     playing?: boolean;
     disabled?: boolean;
   } = $props();
@@ -54,7 +54,12 @@
     </button>
   {/if}
   {#if onmore}
-    <IconButton label={m.more_actions()} describedby="{uid}-title" {disabled} onclick={onmore}>
+    <IconButton
+      label={m.more_actions()}
+      describedby="{uid}-title"
+      {disabled}
+      onclick={(event) => onmore(event.currentTarget)}
+    >
       <Ellipsis />
     </IconButton>
   {/if}

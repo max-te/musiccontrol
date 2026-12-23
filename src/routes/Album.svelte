@@ -85,7 +85,12 @@
         <IconButton
           label={m.more_actions()}
           disabled={!canControl}
-          onclick={() => (menu = { title: album.title, tracks: album.tracks })}
+          onclick={(event) =>
+            (menu = {
+              title: album.title,
+              tracks: album.tracks,
+              trigger: event.currentTarget,
+            })}
         >
           <Ellipsis />
         </IconButton>
@@ -107,7 +112,7 @@
               playing={player.item?.trackId === track.id}
               disabled={!canControl}
               onplay={() => play(album.tracks.indexOf(track))}
-              onmore={() => (menu = { title: track.title, tracks: [track] })}
+              onmore={(trigger) => (menu = { title: track.title, tracks: [track], trigger })}
             />
           </li>
         {/each}

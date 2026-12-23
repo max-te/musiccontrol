@@ -21,6 +21,7 @@
   } = $props();
 
   let choosing = $state(false);
+  let trigger: HTMLElement | undefined = $state();
 
   const actions = $derived(
     artists.map((artist): SheetAction => ({
@@ -37,13 +38,16 @@
 </script>
 
 {#if artists.length > 0}
-  <button type="button" class={['artist-link', className]} onclick={open}>{label}</button>
+  <button bind:this={trigger} type="button" class={['artist-link', className]} onclick={open}>
+    {label}
+  </button>
   {#if artists.length > 1}
     <ActionSheet
       open={choosing}
       title={m.go_to_artist()}
       {actions}
       onclose={() => (choosing = false)}
+      {trigger}
     />
   {/if}
 {:else}
