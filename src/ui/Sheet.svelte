@@ -69,9 +69,7 @@
 
 <div
   bind:this={dialog}
-  class="sheet"
-  class:open
-  class:dragging={startY !== null}
+  class={['sheet', { open, dragging: startY !== null }]}
   role="dialog"
   tabindex="-1"
   aria-modal="true"

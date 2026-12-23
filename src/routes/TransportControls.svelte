@@ -30,7 +30,7 @@
   }
 </script>
 
-<div class="transport" class:compact>
+<div class={['transport', { compact }]}>
   <IconButton
     label={m.player_shuffle()}
     pressed={player.shuffled}

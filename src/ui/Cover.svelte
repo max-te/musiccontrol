@@ -39,7 +39,7 @@
       loading={size === 'hero' ? 'eager' : 'lazy'}
       decoding="async"
       draggable="false"
-      class:loaded
+      class={{ loaded }}
       onload={() => (loadedSrc = src)}
       onerror={() => (failedSrc = src)}
     />

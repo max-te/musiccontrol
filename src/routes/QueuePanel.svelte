@@ -21,8 +21,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside
-  class="queue-panel"
-  class:docked
+  class={['queue-panel', { docked }]}
   aria-label={m.queue_title()}
   {onkeydown}
   transition:fly={{ x: '100%', duration: motionMs(240), easing: cubicOut }}

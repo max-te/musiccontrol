@@ -105,9 +105,11 @@
     />
   {/if}
   <main
-    class:wide={wide.current}
-    class:with-player={player.item !== null}
-    class:with-docked-queue={queueDocked.current && queuePanel.open}
+    class={{
+      wide: wide.current,
+      'with-player': player.item !== null,
+      'with-docked-queue': queueDocked.current && queuePanel.open,
+    }}
   >
     {#if showOffline}
       <OfflineCard

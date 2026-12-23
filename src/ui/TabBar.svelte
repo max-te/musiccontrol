@@ -13,7 +13,11 @@
 
 <nav class="tabbar">
   {#each tabs as tab (tab.href)}
-    <a href={tab.href} class:active={tab.active} aria-current={tab.active ? 'page' : undefined}>
+    <a
+      href={tab.href}
+      class={{ active: tab.active }}
+      aria-current={tab.active ? 'page' : undefined}
+    >
       <tab.icon size={24} aria-hidden="true" />
       <span>{tab.label}</span>
     </a>

@@ -50,7 +50,7 @@
   });
 </script>
 
-<div class="seek" class:inline>
+<div class={['seek', { inline }]}>
   {#if inline}<span class="time">{formatDuration(position)}</span>{/if}
   <Slider
     value={Math.floor(position)}

@@ -29,8 +29,7 @@
 <div class="track-row">
   <button
     type="button"
-    class="row"
-    class:playing
+    class={['row', { playing }]}
     aria-current={playing ? 'true' : undefined}
     {disabled}
     onclick={onplay}

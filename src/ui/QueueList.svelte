@@ -100,8 +100,10 @@
       </li>
     {/if}
     <li
-      class:current={position === 0}
-      class:dragging={reorder.isDragging(row.key)}
+      class={{
+        current: position === 0,
+        dragging: reorder.isDragging(row.key),
+      }}
       style:transform={reorder.offset(row.key)}
     >
       {#if position === 0}

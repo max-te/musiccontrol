@@ -48,7 +48,7 @@
   style:--rows={letters.length}
 >
   {#each letters as letter (letter)}
-    <span class:active={letter === active}>{letter}</span>
+    <span class={{ active: letter === active }}>{letter}</span>
   {/each}
 </div>
 {#if active}

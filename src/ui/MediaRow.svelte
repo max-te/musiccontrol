@@ -41,13 +41,11 @@
 
 <div class="media-row">
   {#if href}
-    <a class="row" class:round {href}>{@render content()}</a>
+    <a class={['row', { round }]} {href}>{@render content()}</a>
   {:else}
     <button
       type="button"
-      class="row"
-      class:round
-      class:playing
+      class={['row', { round, playing }]}
       aria-current={playing ? 'true' : undefined}
       {disabled}
       {onclick}

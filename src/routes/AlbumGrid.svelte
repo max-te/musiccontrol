@@ -21,7 +21,7 @@
   const { artwork } = getServices();
 </script>
 
-<ul class="grid" class:scrubber-gap={scrubberGap}>
+<ul class={['grid', { 'scrubber-gap': scrubberGap }]}>
   {#each albums as album (album.id)}
     <li id={anchorIdFor(album.id)}>
       <AlbumTile

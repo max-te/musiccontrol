@@ -66,7 +66,7 @@
       hue={placeholderFor(player.item.album || player.item.title).hue}
     />
   {/if}
-  <div class="now-playing" class:with-queue={showQueue}>
+  <div class={['now-playing', { 'with-queue': showQueue }]}>
     <div class="top">
       <IconButton label={m.close()} onclick={onclose}><ChevronDown /></IconButton>
       {#if player.item}
@@ -96,7 +96,7 @@
           <QueueContent />
         </div>
       {:else}
-        <div class="art" class:paused={!player.playing}>
+        <div class={['art', { paused: !player.playing }]}>
           {#key coverKey}
             <div
               class="art-cover"

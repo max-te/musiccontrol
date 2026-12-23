@@ -38,11 +38,10 @@
 
 <ol class="tracks">
   {#each reorder.shown as row, position (row.key)}
-    <li class:dragging={reorder.isDragging(row.key)} style:transform={reorder.offset(row.key)}>
+    <li class={{ dragging: reorder.isDragging(row.key) }} style:transform={reorder.offset(row.key)}>
       <button
         type="button"
-        class="play"
-        class:playing={row.key === playingKey}
+        class={['play', { playing: row.key === playingKey }]}
         aria-current={row.key === playingKey ? 'true' : undefined}
         disabled={disabled || !row.available}
         onclick={() => onplay(positionOf(row.key))}

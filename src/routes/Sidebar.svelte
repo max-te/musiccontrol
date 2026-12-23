@@ -28,7 +28,7 @@
   <a
     href={hrefFor(route)}
     title={label}
-    class:indented={!Icon}
+    class={{ indented: !Icon }}
     aria-current={currentHref(route) === current ? 'page' : undefined}
   >
     {#if Icon}<Icon aria-hidden="true" />{/if}
