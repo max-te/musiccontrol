@@ -98,7 +98,7 @@ export function ArtistPage(name: string | RegExp) {
         }),
       }),
       appearsOnSection: Section({
-        title: 'Enthalten auf',
+        title: 'Erscheint auf',
         content: (locator: Locator) => ({
           track: (title: string) => TrackRowItem({ title })(locator),
         }),

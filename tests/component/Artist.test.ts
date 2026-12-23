@@ -93,7 +93,7 @@ describe('Artist', () => {
       'href',
       `#/album/${encodeURIComponent(ownAlbumId)}`,
     );
-    expect(screen.getByRole('heading', { level: 2, name: 'Enthalten auf' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'Erscheint auf' })).toBeVisible();
     expect(screen.getByRole('button', { name: /Guest Hit/ })).toBeVisible();
     expect(screen.queryByRole('button', { name: /Dancing Queen/ })).toBeNull();
   });
@@ -105,7 +105,7 @@ describe('Artist', () => {
 
     expect(await screen.findByText('Keine Titel von diesem Interpreten.')).toBeVisible();
     expect(screen.queryByRole('heading', { level: 2, name: 'Alben' })).toBeNull();
-    expect(screen.queryByRole('heading', { level: 2, name: 'Enthalten auf' })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Erscheint auf' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Abspielen' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Zufällig' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Weitere Aktionen' })).toBeNull();
