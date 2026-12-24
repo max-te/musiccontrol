@@ -30,7 +30,7 @@
   --text-xl: 1.75rem;
 
   --tabbar-height: 56px;
-  --player-height: 64px;
+  --player-height: 96px;
   /* Side padding of the page. */
   --page-gutter: var(--space-4);
   --shelf-tile: 120px;
