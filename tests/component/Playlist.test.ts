@@ -216,7 +216,7 @@ describe('Playlist', () => {
       });
     });
 
-    it('offers no album for a file outside the library', async () => {
+    it('offers only its own actions for a file outside the library', async () => {
       const { helper, show } = setup();
       helper.playlists.set('Sonntag', [songEntry(1), { file: '/m/weg.mp3', song: null }]);
       show();
@@ -225,7 +225,21 @@ describe('Playlist', () => {
         screen.getByRole('button', { name: 'Weitere Aktionen', description: 'weg.mp3' }),
       );
       const menu = screen.getByRole('dialog', { name: 'weg.mp3' });
-      expect(within(menu).getByRole('button', { name: 'Zum Album' })).toBeDisabled();
+      expect(within(menu).queryByRole('button', { name: 'Zum Album' })).toBeNull();
+      expect(within(menu).queryByRole('button', { name: 'Als Nächstes spielen' })).toBeNull();
+      expect(within(menu).getByRole('button', { name: 'Aus Playlist entfernen' })).toBeEnabled();
+    });
+
+    it('hides moving up on the first row and down on the last', async () => {
+      const { show } = setup();
+      show();
+      await screen.findByRole('button', { name: /T1/ });
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Weitere Aktionen', description: 'T1' }),
+      );
+      const menu = screen.getByRole('dialog', { name: 'T1' });
+      expect(within(menu).queryByRole('button', { name: 'Nach oben' })).toBeNull();
+      expect(within(menu).getByRole('button', { name: 'Nach unten' })).toBeEnabled();
     });
   });
 });

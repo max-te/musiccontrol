@@ -2,24 +2,21 @@
   import { getServices } from '../app/context';
   import { placeholderFor } from '../lib/artwork/artwork';
   import { m } from '../lib/i18n';
-  import type { AlbumId } from '../lib/library/ids';
-  import type { ArtistRef } from '../lib/library/types';
-  import { canEditPlaylists } from '../lib/playlists/availability';
   import QueueList from '../ui/QueueList.svelte';
   import type { QueueRow } from '../ui/queue-list';
   import { withErrorToast } from '../ui/toasts.svelte';
-  import PlaylistPicker, { type PlaylistPickerTarget } from './PlaylistPicker.svelte';
+  import { positionActions } from './position-actions';
   import { queueView } from './queue-view';
+  import TrackMenu, { type TrackMenuTarget } from './TrackMenu.svelte';
 
   let { sectioned = false }: { sectioned?: boolean } = $props();
 
-  const { player, connection, artwork, queue, router } = getServices();
+  const { player, connection, artwork, queue } = getServices();
 
   // The queue follows Kodi's playlist only while a view shows it.
   $effect(() => queue.activate());
 
   const disabled = $derived(connection.status !== 'connected' || player.item === null);
-  const playlistsAvailable = $derived(canEditPlaylists(connection));
   const rows = $derived(
     queue.upcoming.map((item): QueueRow => ({
       key: item.key,
@@ -34,24 +31,55 @@
     })),
   );
   const view = $derived(queueView(queue.status, rows.length));
-  let picking = $state<PlaylistPickerTarget | null>(null);
+  /** Key of the row whose menu is open; the queue may change while the menu is open. */
+  let menuFor = $state<string | null>(null);
+  let menuTrigger = $state<HTMLElement | null>(null);
+  // The playing song (position 0) has no menu.
+  const menuPosition = $derived(
+    menuFor === null ? -1 : rows.findIndex((row) => row.key === menuFor),
+  );
+
+  $effect(() => {
+    if (menuFor !== null && menuPosition < 1) menuFor = null;
+  });
 
   function act(action: () => Promise<void>) {
     void withErrorToast(action, m.toast_action_failed());
   }
 
-  function openAlbum(albumId: AlbumId) {
-    router.navigate({ name: 'album', id: albumId });
+  /** Runs a menu action against the row's position at selection time. */
+  function withRow(key: string, action: (position: number) => void) {
+    const position = rows.findIndex((row) => row.key === key);
+    if (position >= 1) action(position);
   }
 
-  function openArtist(artist: ArtistRef) {
-    router.navigate({ name: 'artist', id: artist.id });
+  function moveBy(position: number, step: -1 | 1) {
+    const source = rows[position];
+    const target = rows[position + step];
+    if (source && target) act(() => queue.move(source.index, target.index));
   }
 
-  function addToPlaylist(row: QueueRow, trigger: HTMLElement | null) {
-    if (!row.trackId) return;
-    picking = { title: row.title, tracks: [{ id: row.trackId }], trigger };
-  }
+  const menu = $derived.by((): TrackMenuTarget | null => {
+    const key = menuFor;
+    const position = menuPosition;
+    const row = rows[position];
+    if (key === null || position < 1 || !row) return null;
+    return {
+      title: row.title,
+      trigger: menuTrigger,
+      queued: { trackId: row.trackId, albumId: row.albumId ?? undefined, artists: row.artists },
+      position: positionActions({
+        up: position > 1 ? () => withRow(key, (p) => moveBy(p, -1)) : undefined,
+        down: position < rows.length - 1 ? () => withRow(key, (p) => moveBy(p, 1)) : undefined,
+        remove: () =>
+          withRow(key, (p) => {
+            const current = rows[p];
+            if (current) act(() => queue.remove(current.index));
+          }),
+        removeLabel: m.queue_remove(),
+      }),
+    };
+  });
 </script>
 
 {#if view === 'error'}
@@ -72,20 +100,19 @@
     {rows}
     {disabled}
     {sectioned}
-    {playlistsAvailable}
     onjump={(index) => act(() => queue.jumpTo(index))}
-    onremove={(index) => act(() => queue.remove(index))}
     onmove={(from, to) => act(() => queue.move(from, to))}
-    onalbum={openAlbum}
-    onartist={openArtist}
-    onplaylist={addToPlaylist}
+    onmore={(row, trigger) => {
+      menuTrigger = trigger;
+      menuFor = row.key;
+    }}
   />
   {#if rows.length <= 1}
     <p class="message">{m.queue_no_more()}</p>
   {/if}
 {/if}
 
-<PlaylistPicker target={picking} onclose={() => (picking = null)} />
+<TrackMenu target={menu} onclose={() => (menuFor = null)} />
 
 <style>
   .message {

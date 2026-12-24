@@ -90,6 +90,76 @@ describe('QueuePanel', () => {
     expect(screen.getByRole('dialog', { name: 'Zur Playlist hinzufügen' })).toBeVisible();
   });
 
+  describe('queue row menu', () => {
+    const openMenu = async (title: string) => {
+      const row = screen.getByText(title).closest('li')!;
+      await userEvent.click(within(row).getByRole('button', { name: 'Weitere Aktionen' }));
+      return screen.getByRole('dialog', { name: title });
+    };
+
+    it('does not offer queueing a song that is already queued', async () => {
+      setup();
+      const menu = await openMenu('Song 2');
+      expect(within(menu).queryByRole('button', { name: 'Als Nächstes spielen' })).toBeNull();
+    });
+
+    it('moves the first upcoming song down but not up, and removes it', async () => {
+      const { stub } = setup();
+      let menu = await openMenu('Song 2');
+      expect(within(menu).queryByRole('button', { name: 'Nach oben' })).toBeNull();
+      await userEvent.click(within(menu).getByRole('button', { name: 'Nach unten' }));
+      expect(stub.queue.move).toHaveBeenCalledExactlyOnceWith(1, 2);
+
+      menu = await openMenu('Song 2');
+      await userEvent.click(within(menu).getByRole('button', { name: 'Entfernen' }));
+      expect(stub.queue.remove).toHaveBeenCalledExactlyOnceWith(1);
+    });
+
+    it('moves the last song up but not down', async () => {
+      const { stub } = setup();
+      const menu = await openMenu('Song 3');
+      expect(within(menu).queryByRole('button', { name: 'Nach unten' })).toBeNull();
+      await userEvent.click(within(menu).getByRole('button', { name: 'Nach oben' }));
+      expect(stub.queue.move).toHaveBeenCalledExactlyOnceWith(2, 1);
+    });
+
+    it('asks which artist when a song has several', async () => {
+      const { stub } = setup();
+      const queen = { id: kodiArtistId(5), name: 'Queen' };
+      stub.queue.items = stub.queue.items.map((item) => ({
+        ...item,
+        artists: [...item.artists, queen],
+      }));
+      const menu = await openMenu('Song 2');
+      await userEvent.click(within(menu).getByRole('button', { name: 'Zum Interpreten' }));
+      const chooser = screen.getByRole('dialog', { name: 'Zum Interpreten' });
+      await userEvent.click(within(chooser).getByRole('button', { name: 'Queen' }));
+      expect(stub.router.navigate).toHaveBeenCalledExactlyOnceWith({
+        name: 'artist',
+        id: queen.id,
+      });
+    });
+
+    it('follows its song when the queue changes underneath', async () => {
+      const { stub } = setup();
+      const [first, second, third] = stub.queue.items;
+      const menu = await openMenu('Song 2');
+      stub.queue.items = [first!, { ...third!, index: 1 }, { ...second!, index: 2 }];
+      flushSync();
+      await userEvent.click(within(menu).getByRole('button', { name: 'Entfernen' }));
+      expect(stub.queue.remove).toHaveBeenCalledExactlyOnceWith(2);
+    });
+
+    it('closes when its song leaves the queue', async () => {
+      const { stub } = setup();
+      await openMenu('Song 2');
+      stub.queue.items = stub.queue.items.filter((item) => item.index !== 1);
+      flushSync();
+      expect(screen.queryByRole('dialog', { name: 'Song 2' })).toBeNull();
+      expect(stub.queue.remove).not.toHaveBeenCalled();
+    });
+  });
+
   it('closes with the button', async () => {
     const { onclose } = setup({ docked: true });
     await userEvent.click(screen.getByRole('button', { name: 'Schließen' }));

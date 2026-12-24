@@ -23,21 +23,10 @@ const rows: QueueRow[] = ['Jetzt', 'Zwei', 'Drei', 'Vier'].map((title, i) => ({
 
 function setup({ shown = rows }: { shown?: QueueRow[] } = {}) {
   const onjump = vi.fn();
-  const onremove = vi.fn();
   const onmove = vi.fn();
-  const onalbum = vi.fn();
-  const onartist = vi.fn();
-  const onplaylist = vi.fn();
-  const result = render(QueueList, {
-    rows: shown,
-    onjump,
-    onremove,
-    onmove,
-    onalbum,
-    onartist,
-    onplaylist,
-  });
-  return { ...result, onjump, onremove, onmove, onalbum, onartist, onplaylist };
+  const onmore = vi.fn();
+  const result = render(QueueList, { rows: shown, onjump, onmove, onmore });
+  return { ...result, onjump, onmove, onmore };
 }
 
 afterEach(() => {
@@ -63,7 +52,7 @@ describe('QueueList', () => {
       rows,
       sectioned: true,
       onjump: vi.fn(),
-      onremove: vi.fn(),
+
       onmove: vi.fn(),
     });
     const headings = () =>
@@ -80,98 +69,11 @@ describe('QueueList', () => {
     expect(onjump).toHaveBeenCalledWith(7);
   });
 
-  it('row menu: first upcoming song can move down but not up', async () => {
-    const { onmove } = setup();
-    await fireEvent.click(screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!);
-    const menu = screen.getByRole('dialog', { name: 'Zwei' });
-    expect(within(menu).queryByRole('button', { name: 'Nach oben' })).toBeNull();
-    await fireEvent.click(within(menu).getByRole('button', { name: 'Nach unten' }));
-    expect(onmove).toHaveBeenCalledWith(6, 7);
-  });
-
-  it('row menu: last song can move up, and remove sends its playlist index', async () => {
-    const { onmove, onremove } = setup();
-    const last = () => screen.getAllByRole('button', { name: 'Weitere Aktionen' })[2]!;
-    await fireEvent.click(last());
-    let menu = screen.getByRole('dialog', { name: 'Vier' });
-    expect(within(menu).queryByRole('button', { name: 'Nach unten' })).toBeNull();
-    await fireEvent.click(within(menu).getByRole('button', { name: 'Nach oben' }));
-    expect(onmove).toHaveBeenCalledWith(8, 7);
-
-    await fireEvent.click(last());
-    menu = screen.getByRole('dialog', { name: 'Vier' });
-    await fireEvent.click(within(menu).getByRole('button', { name: 'Entfernen' }));
-    expect(onremove).toHaveBeenCalledWith(8);
-  });
-
-  it('row menu: goes to the album and artist of a row', async () => {
-    const { onalbum, onartist } = setup();
-    const first = () => screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!;
-    await fireEvent.click(first());
-    await fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Zwei' })).getByRole('button', {
-        name: 'Zum Album',
-      }),
-    );
-    expect(onalbum).toHaveBeenCalledExactlyOnceWith(albumId);
-
-    await fireEvent.click(first());
-    await fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Zwei' })).getByRole('button', {
-        name: 'Zum Interpreten',
-      }),
-    );
-    expect(onartist).toHaveBeenCalledExactlyOnceWith(abba);
-  });
-
-  it('row menu: asks which artist when a row has several', async () => {
-    const queen: ArtistRef = { id: kodiArtistId(2), name: 'Queen' };
-    const together = rows.map((row) => ({ ...row, artists: [abba, queen] }));
-    const { onartist } = setup({ shown: together });
-    await fireEvent.click(screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!);
-    const menu = screen.getByRole('dialog', { name: 'Zwei' });
-    await fireEvent.click(within(menu).getByRole('button', { name: 'Zum Interpreten' }));
-    const chooser = screen.getByRole('dialog', { name: 'Zum Interpreten' });
-    await fireEvent.click(within(chooser).getByRole('button', { name: 'Queen' }));
-    expect(onartist).toHaveBeenCalledExactlyOnceWith(queen);
-  });
-
-  it('row menu: adds the row to a playlist', async () => {
-    const { onplaylist } = setup();
-    await fireEvent.click(screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!);
-    const menu = screen.getByRole('dialog', { name: 'Zwei' });
-    await fireEvent.click(within(menu).getByRole('button', { name: 'Zur Playlist hinzufügen…' }));
-    expect(onplaylist).toHaveBeenCalledWith(
-      expect.objectContaining({ index: 6, trackId: kodiTrackId(101) }),
-      expect.any(HTMLElement),
-    );
-  });
-
-  it('row menu: disables adding to a playlist without a library track or live playlists', async () => {
-    const { unmount } = setup({
-      shown: rows.map((row) => ({ ...row, trackId: null })),
-    });
-    await fireEvent.click(screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!);
-    expect(
-      within(screen.getByRole('dialog', { name: 'Zwei' })).getByRole('button', {
-        name: 'Zur Playlist hinzufügen…',
-      }),
-    ).toBeDisabled();
-    unmount();
-
-    render(QueueList, {
-      rows,
-      onjump: vi.fn(),
-      onremove: vi.fn(),
-      onmove: vi.fn(),
-      playlistsAvailable: false,
-    });
-    await fireEvent.click(screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!);
-    expect(
-      within(screen.getByRole('dialog', { name: 'Zwei' })).getByRole('button', {
-        name: 'Zur Playlist hinzufügen…',
-      }),
-    ).toBeDisabled();
+  it('asks to open the menu of an upcoming song with its row and button', async () => {
+    const { onmore } = setup();
+    const [button] = screen.getAllByRole('button', { name: 'Weitere Aktionen' });
+    await fireEvent.click(button!);
+    expect(onmore).toHaveBeenCalledExactlyOnceWith(rows[1], button);
   });
 
   it('drags an upcoming song by its handle', async () => {
@@ -252,23 +154,6 @@ describe('QueueList', () => {
       await fireEvent.pointerUp(window, { clientY: 212, pointerId: 3 });
       expect(onmove).not.toHaveBeenCalled();
     });
-
-    it('(e) row menu follows the row when rows change', async () => {
-      const { onremove, rerender } = setup();
-      await fireEvent.click(screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!);
-      await rerender({ rows: swapped });
-      const menu = screen.getByRole('dialog', { name: 'Zwei' });
-      await fireEvent.click(within(menu).getByRole('button', { name: 'Entfernen' }));
-      expect(onremove).toHaveBeenCalledWith(7);
-    });
-
-    it('(e) row menu closes when its row vanishes', async () => {
-      const { onremove, rerender } = setup();
-      await fireEvent.click(screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!);
-      await rerender({ rows: [rows[0]!, rows[2]!, rows[3]!] });
-      expect(screen.queryByRole('dialog', { name: 'Zwei' })).toBeNull();
-      expect(onremove).not.toHaveBeenCalled();
-    });
   });
 
   it('auto-scrolls its scrollable container instead of the window', async () => {
@@ -303,7 +188,7 @@ describe('QueueList', () => {
     try {
       const onmove = vi.fn();
       render(QueueList, {
-        props: { rows: manyRows, onjump: vi.fn(), onremove: vi.fn(), onmove },
+        props: { rows: manyRows, onjump: vi.fn(), onmove },
         target: wrapper,
       });
       const handle = wrapper.querySelectorAll<HTMLElement>('[data-no-sheet-drag]')[0]!;
@@ -345,7 +230,7 @@ describe('QueueList', () => {
 
     try {
       render(QueueList, {
-        props: { rows, onjump: vi.fn(), onremove: vi.fn(), onmove: vi.fn() },
+        props: { rows, onjump: vi.fn(), onmove: vi.fn() },
         target: wrapper,
       });
       const handle = wrapper.querySelectorAll<HTMLElement>('[data-no-sheet-drag]')[0]!;
@@ -409,7 +294,7 @@ describe('QueueList', () => {
     try {
       const onmove = vi.fn();
       render(QueueList, {
-        props: { rows: manyRows, onjump: vi.fn(), onremove: vi.fn(), onmove },
+        props: { rows: manyRows, onjump: vi.fn(), onmove },
         target: wrapper,
       });
       const handle = wrapper.querySelectorAll<HTMLElement>('[data-no-sheet-drag]')[0]!;

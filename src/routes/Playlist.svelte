@@ -9,17 +9,19 @@
   import type { EditFailure } from '../lib/playlists/errors';
   import { hrefFor } from '../lib/router/router.svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
-  import type { SheetAction } from '../ui/action-sheet';
+  import { joinSections } from '../ui/action-sheet';
   import { formatDuration } from '../ui/format';
   import IconButton from '../ui/IconButton.svelte';
   import PlaylistTracks from '../ui/PlaylistTracks.svelte';
   import { toasts, withErrorToast } from '../ui/toasts.svelte';
   import { randomStartIndex } from './album-view';
   import BackButton from './BackButton.svelte';
-  import { enqueueTracks } from './enqueue';
+  import { enqueueActions } from './enqueue';
   import { onVisible } from './on-visible';
   import PlaylistNameDialog from './PlaylistNameDialog.svelte';
   import { editFailureMessage, playlistRows, trackIndexAt } from './playlist-view';
+  import { positionActions } from './position-actions';
+  import TrackMenu, { type TrackMenuTarget } from './TrackMenu.svelte';
 
   let { name }: { name: string } = $props();
 
@@ -119,73 +121,46 @@
     else router.replace({ name: 'playlists' });
   }
 
-  const headerActions = $derived.by((): SheetAction[] => {
-    const noTracks = !canControl || editor.tracks.length === 0;
-    return [
-      {
-        label: m.queue_play_next(),
-        disabled: noTracks,
-        onselect: () => void enqueueTracks(queue, 'next', editor.tracks),
-      },
-      {
-        label: m.queue_add(),
-        disabled: noTracks,
-        onselect: () => void enqueueTracks(queue, 'end', editor.tracks),
-      },
+  const headerActions = $derived(
+    joinSections(enqueueActions(queue, editor.tracks, !canControl), [
       { label: m.playlist_rename(), disabled: !canControl, onselect: () => (renaming = true) },
       {
         label: m.playlist_delete(),
         disabled: !canControl,
         onselect: () => (confirmingDelete = true),
       },
-    ];
-  });
+    ]),
+  );
 
-  const rowActions = $derived.by((): SheetAction[] => {
+  const rowMenu = $derived.by((): TrackMenuTarget | null => {
     const key = menuFor;
     const position = menuPosition;
-    if (key === null || position < 0) return [];
+    if (key === null || position < 0) return null;
     const entry = editor.entries[position];
-    const list = entry?.kind === 'track' ? [entry.track] : [];
-    const noTrack = !canControl || list.length === 0;
-    return [
-      {
-        label: m.queue_play_next(),
-        disabled: noTrack,
-        onselect: () => void enqueueTracks(queue, 'next', list),
-      },
-      {
-        label: m.queue_add(),
-        disabled: noTrack,
-        onselect: () => void enqueueTracks(queue, 'end', list),
-      },
-      {
-        label: m.go_to_album(),
-        disabled: noTrack,
-        onselect: () => router.navigate({ name: 'album', id: list[0]!.albumId }),
-      },
-      {
-        label: m.queue_move_up(),
-        disabled: !canControl || position === 0,
-        onselect: () =>
-          withRow(key, (p) => {
-            if (p > 0) void move(p, p - 1);
-          }),
-      },
-      {
-        label: m.queue_move_down(),
-        disabled: !canControl || position === editor.entries.length - 1,
-        onselect: () =>
-          withRow(key, (p) => {
-            if (p < editor.entries.length - 1) void move(p, p + 1);
-          }),
-      },
-      {
-        label: m.playlist_remove(),
+    return {
+      title: rows[position]?.title ?? '',
+      trigger: menuTrigger,
+      tracks: entry?.kind === 'track' ? [entry.track] : [],
+      position: positionActions({
         disabled: !canControl,
-        onselect: () => withRow(key, (p) => void removeAt(p)),
-      },
-    ];
+        up:
+          position > 0
+            ? () =>
+                withRow(key, (p) => {
+                  if (p > 0) void move(p, p - 1);
+                })
+            : undefined,
+        down:
+          position < editor.entries.length - 1
+            ? () =>
+                withRow(key, (p) => {
+                  if (p < editor.entries.length - 1) void move(p, p + 1);
+                })
+            : undefined,
+        remove: () => withRow(key, (p) => void removeAt(p)),
+        removeLabel: m.playlist_remove(),
+      }),
+    };
   });
 </script>
 
@@ -278,13 +253,7 @@
   onclose={() => (headerMenuOpen = false)}
   trigger={headerMenuTrigger}
 />
-<ActionSheet
-  open={menuPosition >= 0}
-  title={rows[menuPosition]?.title ?? ''}
-  actions={rowActions}
-  onclose={() => (menuFor = null)}
-  trigger={menuTrigger}
-/>
+<TrackMenu target={rowMenu} onclose={() => (menuFor = null)} />
 <ActionSheet
   open={confirmingDelete}
   title={m.playlist_delete_confirm({ name })}

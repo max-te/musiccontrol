@@ -239,7 +239,7 @@
         {#if action.group && action.group !== actions[i - 1]?.group}
           <li class="group"><h2>{action.group}</h2></li>
         {/if}
-        <li>
+        <li class={{ divider: action.divider }}>
           <button type="button" disabled={action.disabled} onclick={() => choose(action)}>
             {action.label}
           </button>
@@ -325,6 +325,11 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .divider {
+    margin-top: var(--space-1);
+    padding-top: var(--space-1);
+    border-top: 1px solid var(--color-border);
   }
   .group h2 {
     margin: var(--space-2) 0 0;
