@@ -34,13 +34,12 @@
   /** Key of the row whose menu is open; the queue may change while the menu is open. */
   let menuFor = $state<string | null>(null);
   let menuTrigger = $state<HTMLElement | null>(null);
-  // The playing song (position 0) has no menu.
   const menuPosition = $derived(
     menuFor === null ? -1 : rows.findIndex((row) => row.key === menuFor),
   );
 
   $effect(() => {
-    if (menuFor !== null && menuPosition < 1) menuFor = null;
+    if (menuFor !== null && menuPosition < 0) menuFor = null;
   });
 
   function act(action: () => Promise<void>) {
@@ -63,21 +62,25 @@
     const key = menuFor;
     const position = menuPosition;
     const row = rows[position];
-    if (key === null || position < 1 || !row) return null;
+    if (key === null || !row) return null;
     return {
       title: row.title,
       trigger: menuTrigger,
       queued: { trackId: row.trackId, albumId: row.albumId ?? undefined, artists: row.artists },
-      position: positionActions({
-        up: position > 1 ? () => withRow(key, (p) => moveBy(p, -1)) : undefined,
-        down: position < rows.length - 1 ? () => withRow(key, (p) => moveBy(p, 1)) : undefined,
-        remove: () =>
-          withRow(key, (p) => {
-            const current = rows[p];
-            if (current) act(() => queue.remove(current.index));
-          }),
-        removeLabel: m.queue_remove(),
-      }),
+      position:
+        position >= 1
+          ? positionActions({
+              up: position > 1 ? () => withRow(key, (p) => moveBy(p, -1)) : undefined,
+              down:
+                position < rows.length - 1 ? () => withRow(key, (p) => moveBy(p, 1)) : undefined,
+              remove: () =>
+                withRow(key, (p) => {
+                  const current = rows[p];
+                  if (current) act(() => queue.remove(current.index));
+                }),
+              removeLabel: m.queue_remove(),
+            })
+          : [],
     };
   });
 </script>

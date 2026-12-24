@@ -62,7 +62,16 @@
       style:transform={reorder.offset(row.key)}
     >
       {#if position === 0}
-        <div class="jump" aria-current="true">{@render content(row)}</div>
+        <div class="jump" aria-current="true">
+          {@render content(row)}
+        </div>
+        <IconButton
+          label={m.more_actions()}
+          {disabled}
+          onclick={(event) => onmore(row, event.currentTarget)}
+        >
+          <Ellipsis />
+        </IconButton>
       {:else}
         <button type="button" class="jump" {disabled} onclick={() => onjump(row.index)}>
           {@render content(row)}

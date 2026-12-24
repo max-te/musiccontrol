@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 describe('QueueList', () => {
-  it('marks the playing song and offers actions only on upcoming songs', () => {
+  it('marks the playing song and offers actions on every song', () => {
     setup();
     const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(4);
@@ -43,8 +43,7 @@ describe('QueueList', () => {
       'aria-current',
       'true',
     );
-    expect(within(items[0]!).queryByRole('button', { name: 'Weitere Aktionen' })).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Weitere Aktionen' })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: 'Weitere Aktionen' })).toHaveLength(4);
   });
 
   it('puts headings before the playing and the next songs when sectioned', () => {
@@ -69,10 +68,17 @@ describe('QueueList', () => {
     expect(onjump).toHaveBeenCalledWith(7);
   });
 
+  it('asks to open the menu of the playing song with its row and button', async () => {
+    const { onmore } = setup();
+    const button = screen.getAllByRole('button', { name: 'Weitere Aktionen' })[0]!;
+    await fireEvent.click(button);
+    expect(onmore).toHaveBeenCalledExactlyOnceWith(rows[0], button);
+  });
+
   it('asks to open the menu of an upcoming song with its row and button', async () => {
     const { onmore } = setup();
-    const [button] = screen.getAllByRole('button', { name: 'Weitere Aktionen' });
-    await fireEvent.click(button!);
+    const button = screen.getAllByRole('button', { name: 'Weitere Aktionen' })[1]!;
+    await fireEvent.click(button);
     expect(onmore).toHaveBeenCalledExactlyOnceWith(rows[1], button);
   });
 

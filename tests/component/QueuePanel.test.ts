@@ -103,6 +103,16 @@ describe('QueuePanel', () => {
       expect(within(menu).queryByRole('button', { name: 'Als Nächstes spielen' })).toBeNull();
     });
 
+    it('opens the menu of the playing song without move or remove', async () => {
+      const { stub } = setup();
+      const menu = await openMenu('Song 1');
+      expect(within(menu).queryByRole('button', { name: 'Nach oben' })).toBeNull();
+      expect(within(menu).queryByRole('button', { name: 'Nach unten' })).toBeNull();
+      expect(within(menu).queryByRole('button', { name: 'Entfernen' })).toBeNull();
+      expect(stub.queue.move).not.toHaveBeenCalled();
+      expect(stub.queue.remove).not.toHaveBeenCalled();
+    });
+
     it('moves the first upcoming song down but not up, and removes it', async () => {
       const { stub } = setup();
       let menu = await openMenu('Song 2');
