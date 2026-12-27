@@ -6,7 +6,28 @@
 pnpm run package    # → webinterface.musiccontrol-<version>.zip
 ```
 
-## Install (first time)
+## Install via Kodi add-on repository (recommended)
+
+Once the GitHub repository (`github.com/max-te/musiccontrol`) has GitHub Pages set to **Source:
+GitHub Actions** and at least one `v*` tag has been pushed, the workflow in
+`.github/workflows/release.yml` publishes both a GitHub Release and the Kodi repository at
+`https://max-te.github.io/musiccontrol/`.
+
+1. In Kodi: Settings → File manager → Add source → `https://max-te.github.io/musiccontrol/` (name it
+   `MusicControl`).
+2. Settings → Add-ons → Install from zip file → `MusicControl` → `repository.musiccontrol-1.0.0.zip`.
+   (Alternatively, download `repository.musiccontrol-*.zip` from GitHub Releases and install it the
+   same way.)
+3. Settings → Add-ons → Install from repository → **MusicControl Repository** → Web interface →
+   **MusicControl** → Install.
+4. Continue at step 3 of the manual install below. Kodi checks for updates automatically after each
+   new `v*` release.
+
+To rebuild the GitHub Pages catalog manually from all published releases (for example after editing
+a release or updating `repository/addon.xml`), run the **Release and Kodi Repository** workflow via
+`workflow_dispatch` on GitHub.
+
+## Install (first time, manual zip)
 
 1. Copy the zip to the Pi, for example via the Samba share `\\<pi>\Downloads`, or
    `scp webinterface.musiccontrol-*.zip root@<pi>:/storage/downloads/`.

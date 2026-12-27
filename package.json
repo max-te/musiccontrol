@@ -26,6 +26,7 @@
     "kodi:logs": "docker compose --profile sample --profile personal logs -f",
     "fixtures:record": "node scripts/record-fixtures.mjs",
     "package": "pnpm run build && node scripts/package.mjs",
+    "repo:build": "node scripts/build-repo.mjs",
     "deploy": "pnpm run build && scripts/deploy.sh",
     "prepare": "if [ -z \"${CI:-}\" ] && git rev-parse --git-dir >/dev/null 2>&1; then prek install; fi"
   },

@@ -9,3 +9,5 @@ test-results/
 project.inlang/cache/
 __pycache__/
 .vitest/
+repo-site/
+_site/
