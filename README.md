@@ -56,4 +56,4 @@ Install the zip from `pnpm run package` once. After that, `pnpm run deploy` buil
 the page to see the new build. The target is `KODI_SSH=root@<host>` in `.env`, or pass it:
 `pnpm run deploy root@<host>`. Changes to `addon.xml` only take effect after a Kodi restart.
 
-Deployment to the real Pi: see `docs/deploy.md`.
+Installation and deployment: see `docs/deploy.md`.

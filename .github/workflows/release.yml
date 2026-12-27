@@ -1,3 +1,11 @@
+# Publishes a GitHub Release on every v* tag and deploys the Kodi add-on
+# repository to GitHub Pages. Set GitHub Pages to Source: GitHub Actions in
+# the repository settings before the first deployment.
+#
+# Run this workflow manually (workflow_dispatch) to rebuild the GitHub Pages
+# catalog from all published releases, for example after editing a release or
+# updating repository/addon.xml.
+
 name: Release and Kodi Repository
 
 on:
