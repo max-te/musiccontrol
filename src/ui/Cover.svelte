@@ -71,7 +71,7 @@
     width: 100%;
   }
   .thumb {
-    width: 48px;
+    width: 64px;
     flex: none;
     border-radius: var(--radius-s);
   }
