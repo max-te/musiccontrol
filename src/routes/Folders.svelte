@@ -211,12 +211,14 @@
     </div>
   </header>
 
-  {#if tagInspector.available && unscannedPaths.length > AUTO_INSPECT_LIMIT}
+  {#if tagInspector.available && unscannedPaths.length > 0}
     <div class={['tag-check-banner', { error: bannerState === 'failed' }]} role="status">
       {#if bannerState === 'failed'}
         <AlertCircle size={16} aria-hidden="true" />
         <span class="tag-check-text">
-          {m.folders_check_tags_failed({ count: uncheckedPaths.length })}
+          {uncheckedPaths.length === 1
+            ? m.folders_check_tags_failed_one()
+            : m.folders_check_tags_failed({ count: uncheckedPaths.length })}
         </span>
       {:else if bannerState === 'checking'}
         <Info size={16} aria-hidden="true" />
@@ -229,19 +231,23 @@
       {:else if bannerState === 'done'}
         <Check size={16} aria-hidden="true" />
         <span class="tag-check-text">
-          {folderReasonPrefix}{actionableIssueCount === 0
-            ? m.folders_check_tags_done_clean({ total: unscannedPaths.length })
-            : m.folders_check_tags_done_issues({
-                total: unscannedPaths.length,
-                issues: actionableIssueCount,
-              })}
+          {folderReasonPrefix}{unscannedPaths.length === 1
+            ? actionableIssueCount === 0
+              ? m.folders_check_tags_done_clean_one()
+              : m.folders_check_tags_done_issues_one()
+            : actionableIssueCount === 0
+              ? m.folders_check_tags_done_clean({ total: unscannedPaths.length })
+              : m.folders_check_tags_done_issues({
+                  total: unscannedPaths.length,
+                  issues: actionableIssueCount,
+                })}
         </span>
       {:else}
         <Info size={16} aria-hidden="true" />
         <span class="tag-check-text">
-          {folderReasonPrefix}{m.folders_check_tags_notice({
-            count: uncheckedPaths.length,
-          })}
+          {folderReasonPrefix}{uncheckedPaths.length === 1
+            ? m.folders_check_tags_notice_one()
+            : m.folders_check_tags_notice({ count: uncheckedPaths.length })}
         </span>
       {/if}
       <button

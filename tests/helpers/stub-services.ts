@@ -120,7 +120,7 @@ export function stubServices() {
     isInspecting: (file: string) => tagPending.has(file),
     folderReasonFor: (folder: string) => folderReasons.get(folder),
     checkFolder: vi.fn(async () => {}),
-    inspect: vi.fn(async () => {}),
+    inspect: vi.fn(async (_files: readonly string[], _options?: { force?: boolean }) => {}),
     clear: vi.fn(() => {
       tagReports.clear();
       tagPending.clear();

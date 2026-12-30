@@ -194,11 +194,15 @@ describe('Folders directory view', () => {
     stub.connection.mode = 'websocket';
     stub.files.getSources.mockResolvedValue(sources);
     stub.files.getDirectory.mockResolvedValue(listing);
+    stub.tagInspector.inspect.mockImplementation(async (files: readonly string[]) => {
+      for (const file of files) stub.tagPending.add(file);
+    });
     renderWithServices(stub.services, Folders, { path: '/music/Rock/' });
 
     await screen.findByText('02_demo.mp3');
     expect(stub.tagInspector.inspect).toHaveBeenCalledWith(['/music/Rock/02_demo.mp3']);
-    expect(screen.queryByRole('button', { name: 'Tags prüfen' })).toBeNull();
+    expect(screen.getByText('0 / 1 geprüft…')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Tags werden geprüft…' })).toBeDisabled();
   });
 
   it('shows a manual Check tags button above 25 unscanned files and inspects on click', async () => {
@@ -311,6 +315,8 @@ describe('Folders directory view', () => {
     expect(
       await screen.findByText('Nicht in der Bibliothek · Titel fehlt · Chip — Retro'),
     ).toBeVisible();
+    expect(screen.getByText('1 Datei geprüft · 1 mit Tag-Problemen')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Erneut prüfen' })).toBeVisible();
   });
 
   it('flags files outside configured music sources even over HTTP', async () => {
