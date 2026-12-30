@@ -32,6 +32,18 @@ const REPORT_KEYS = [
   'hasArtwork',
 ] as const;
 
+const TAG_ISSUES = [
+  'missing_title',
+  'missing_artist',
+  'missing_album',
+  'no_tags',
+  'unsupported_format',
+  'unreadable',
+  'read_error',
+  'excluded_from_scan',
+  'nomedia',
+] as const;
+
 function assertTagReportShape(report: unknown): asserts report is TagReport {
   expect(report).toBeTypeOf('object');
   expect(report).not.toBeNull();
@@ -44,6 +56,9 @@ function assertTagReportShape(report: unknown): asserts report is TagReport {
   expect(Array.isArray(obj.tagFormats)).toBe(true);
   expect(Array.isArray(obj.presentKeys)).toBe(true);
   expect(Array.isArray(obj.issues)).toBe(true);
+  for (const issue of obj.issues as unknown[]) {
+    expect(TAG_ISSUES).toContain(issue);
+  }
   expect(obj.truncated).toBeTypeOf('boolean');
   expect(obj.hasArtwork).toBeTypeOf('boolean');
 

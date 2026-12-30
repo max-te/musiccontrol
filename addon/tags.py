@@ -1,11 +1,15 @@
 """Pure-stdlib audio tag inspector run through Kodi's xbmcvfs."""
 
 import os
+import re
 import struct
 import traceback
-from collections.abc import Callable
+import xml.etree.ElementTree as ET
+from collections.abc import Callable, Sequence
 from typing import Protocol
 from urllib.parse import unquote
+
+_ARCHIVE_SCHEME_RE = re.compile(r"^(?:zip|rar|tar|gz|bz2|7z)://", re.IGNORECASE)
 
 MAX_HEADER_BYTES = 262_144
 MAX_TAG_SKIP_BYTES = 4 * 1024 * 1024
@@ -698,6 +702,76 @@ def _parse_ogg(state: _ParseState) -> None:
                     return
 
 
+def load_excludefromscan_patterns(advancedsettings_path: str) -> list[re.Pattern[str]]:
+    """Reads compiled audio/excludefromscan regexes from advancedsettings.xml."""
+    try:
+        root = ET.parse(advancedsettings_path).getroot()
+    except (OSError, ET.ParseError):
+        return []
+    patterns: list[re.Pattern[str]] = []
+    for elem in root.findall("audio/excludefromscan/regexp"):
+        raw = (elem.text or "").strip()
+        if not raw:
+            continue
+        try:
+            patterns.append(re.compile(raw, re.IGNORECASE))
+        except re.error:
+            continue
+    return patterns
+
+
+def _parent_dir(path: str) -> str | None:
+    trimmed = path.rstrip("/\\")
+    idx = max(trimmed.rfind("/"), trimmed.rfind("\\"))
+    if idx < 0:
+        return None
+    dir_path = trimmed[: idx + 1]
+    # Do not step above a URI host to a bare scheme like "smb://".
+    if dir_path.endswith("://"):
+        return None
+    return dir_path
+
+
+def nomedia_in_ancestors(
+    path: str,
+    exists: Callable[[str], bool],
+    cache: dict[str, bool],
+) -> bool:
+    """Checks whether path's directory or any ancestor contains a .nomedia marker."""
+    if _ARCHIVE_SCHEME_RE.match(path):
+        return False
+    current = _parent_dir(path)
+    while current is not None:
+        hit = cache.get(current)
+        if hit is None:
+            try:
+                hit = bool(exists(f"{current}.nomedia"))
+            except OSError:
+                hit = False
+            cache[current] = hit
+        if hit:
+            return True
+        current = _parent_dir(current)
+    return False
+
+
+def exclusion_reason(
+    path: str,
+    patterns: Sequence[re.Pattern[str]],
+    exists: Callable[[str], bool] | None = None,
+    nomedia_cache: dict[str, bool] | None = None,
+) -> str | None:
+    """Returns why Kodi excludes path from scanning, or None if not excluded."""
+    for pattern in patterns:
+        if pattern.search(path):
+            return "excluded_from_scan"
+    if exists is not None:
+        cache = nomedia_cache if nomedia_cache is not None else {}
+        if nomedia_in_ancestors(path, exists, cache):
+            return "nomedia"
+    return None
+
+
 def _build_report(
     file_path: str,
     status: str,
@@ -707,9 +781,13 @@ def _build_report(
     present_keys: list[str] | None = None,
     truncated: bool = False,
     has_artwork: bool = False,
+    exclusion: str | None = None,
 ) -> dict:
     resolved_formats = tag_formats if tag_formats is not None else []
     resolved_tags = tags if tags is not None else empty_fields()
+    issues = derive_issues(status, resolved_formats, resolved_tags)
+    if exclusion is not None:
+        issues.insert(0, exclusion)
     return {
         "file": file_path,
         "status": status,
@@ -717,7 +795,7 @@ def _build_report(
         "tagFormats": resolved_formats,
         "tags": resolved_tags,
         "presentKeys": present_keys if present_keys is not None else [],
-        "issues": derive_issues(status, resolved_formats, resolved_tags),
+        "issues": issues,
         "truncated": truncated,
         "hasArtwork": has_artwork,
     }
@@ -755,14 +833,22 @@ class _PrefixedReader:
         self._reader.close()
 
 
-def inspect_file(path: str, open_file: Callable[[str], FileReader]) -> dict:
+def inspect_file(
+    path: str,
+    open_file: Callable[[str], FileReader],
+    *,
+    exclude_patterns: Sequence[re.Pattern[str]] = (),
+    exists: Callable[[str], bool] | None = None,
+    nomedia_cache: dict[str, bool] | None = None,
+) -> dict:
     """Inspect audio container and tags for one file path within bounded I/O."""
+    exclusion = exclusion_reason(path, exclude_patterns, exists, nomedia_cache)
     try:
         reader = open_file(path)
     except OSError:
-        return _build_report(path, "unreadable", "unknown")
+        return _build_report(path, "unreadable", "unknown", exclusion=exclusion)
     except Exception:
-        return _build_report(path, "error", "unknown")
+        return _build_report(path, "error", "unknown", exclusion=exclusion)
 
     try:
         head = _read_exact(reader, 16)
@@ -781,6 +867,7 @@ def inspect_file(path: str, open_file: Callable[[str], FileReader]) -> dict:
                 state.present_keys,
                 state.truncated,
                 state.has_artwork,
+                exclusion=exclusion,
             )
 
         if head.startswith(b"fLaC"):
@@ -797,6 +884,7 @@ def inspect_file(path: str, open_file: Callable[[str], FileReader]) -> dict:
                 state.present_keys,
                 state.truncated,
                 state.has_artwork,
+                exclusion=exclusion,
             )
 
         if len(head) >= 8 and head[4:8] == b"ftyp":
@@ -812,6 +900,7 @@ def inspect_file(path: str, open_file: Callable[[str], FileReader]) -> dict:
                 state.present_keys,
                 state.truncated,
                 state.has_artwork,
+                exclusion=exclusion,
             )
 
         if head.startswith(b"OggS"):
@@ -827,10 +916,11 @@ def inspect_file(path: str, open_file: Callable[[str], FileReader]) -> dict:
                 state.present_keys,
                 state.truncated,
                 state.has_artwork,
+                exclusion=exclusion,
             )
 
         if len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WAVE":
-            return _build_report(path, "unsupported", "wav")
+            return _build_report(path, "unsupported", "wav", exclusion=exclusion)
 
         is_mp3_sync = len(head) >= 2 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0
         if is_mp3_sync or path.lower().endswith(".mp3"):
@@ -846,13 +936,14 @@ def inspect_file(path: str, open_file: Callable[[str], FileReader]) -> dict:
                     state.present_keys,
                     state.truncated,
                     state.has_artwork,
+                    exclusion=exclusion,
                 )
 
-        return _build_report(path, "unsupported", "unknown")
+        return _build_report(path, "unsupported", "unknown", exclusion=exclusion)
     except OSError:
-        return _build_report(path, "unreadable", "unknown")
+        return _build_report(path, "unreadable", "unknown", exclusion=exclusion)
     except Exception:
-        return _build_report(path, "error", "unknown")
+        return _build_report(path, "error", "unknown", exclusion=exclusion)
     finally:
         reader.close()
 
@@ -861,11 +952,24 @@ def inspect_tags(
     files: list[str],
     open_file: Callable[[str], FileReader],
     progress: Callable[[dict], None],
+    *,
+    exclude_patterns: Sequence[re.Pattern[str]] = (),
+    exists: Callable[[str], bool] | None = None,
 ) -> list[dict]:
     """Inspect every file path, emitting batched progress replies."""
     results: list[dict] = []
+    nomedia_cache: dict[str, bool] = {}
     for start in range(0, len(files), PROGRESS_BATCH):
-        batch = [inspect_file(file, open_file) for file in files[start : start + PROGRESS_BATCH]]
+        batch = [
+            inspect_file(
+                file,
+                open_file,
+                exclude_patterns=exclude_patterns,
+                exists=exists,
+                nomedia_cache=nomedia_cache,
+            )
+            for file in files[start : start + PROGRESS_BATCH]
+        ]
         progress({"offset": start, "results": batch})
         results.extend(batch)
     return results
@@ -876,6 +980,9 @@ def handle_inspect(
     open_file: Callable[[str], FileReader],
     notify: Callable[[dict], None],
     log: Callable[[str], None] = lambda _message: None,
+    *,
+    exclude_patterns: Sequence[re.Pattern[str]] = (),
+    exists: Callable[[str], bool] | None = None,
 ) -> None:
     """Handle inspect_tags arguments ([request_id, *encoded_files]) and notify replies."""
     request = argv[0] if argv else ""
@@ -889,7 +996,7 @@ def handle_inspect(
         def progress(body: dict) -> None:
             notify({"request": request, "ok": True, "partial": True, **body})
 
-        results = inspect_tags(files, open_file, progress)
+        results = inspect_tags(files, open_file, progress, exclude_patterns=exclude_patterns, exists=exists)
         reply = {"request": request, "ok": True, "results": results}
     except Exception:
         log(traceback.format_exc())

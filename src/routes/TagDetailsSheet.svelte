@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getServices } from '../app/context';
+  import { isInsideMusicSource } from '../lib/files/paths';
   import type { TagReport } from '../lib/files/tag-inspector.svelte';
   import type { FolderFile } from '../lib/files/types';
   import { m } from '../lib/i18n';
@@ -7,15 +8,22 @@
 
   let { file, onclose }: { file: FolderFile | null; onclose: () => void } = $props();
 
-  const { tagInspector } = getServices();
+  const { musicSources, tagInspector } = getServices();
 
   const report = $derived(file ? tagInspector.reportFor(file.path) : undefined);
+  const outsideSource = $derived(
+    file !== null &&
+      file.songId === null &&
+      (musicSources.value?.length ?? 0) > 0 &&
+      !isInsideMusicSource(file.path, musicSources.value ?? []),
+  );
   const isInspecting = $derived(file ? tagInspector.isInspecting(file.path) : false);
   const showLoading = $derived(
     file !== null && report === undefined && (isInspecting || tagInspector.available),
   );
   const banner = $derived(report ? statusBanner(report) : null);
 
+  $effect(() => (file ? musicSources.watch() : undefined));
   $effect(() => {
     if (!file || !tagInspector.available) return;
     if (tagInspector.reportFor(file.path) !== undefined) return;
@@ -116,11 +124,20 @@
       </div>
     </header>
 
+    {#if outsideSource}
+      <p class="banner" role="status">{m.tag_details_outside_source()}</p>
+    {/if}
     {#if showLoading}
       <p class="loading">{m.tag_details_loading()}</p>
     {/if}
 
     {#if report}
+      {#if report.issues.includes('excluded_from_scan')}
+        <p class="banner" role="status">{m.tag_details_excluded()}</p>
+      {/if}
+      {#if report.issues.includes('nomedia')}
+        <p class="banner" role="status">{m.tag_details_nomedia()}</p>
+      {/if}
       {#if banner}
         <p class={['banner', { error: report.status !== 'ok' }]} role="status">{banner}</p>
       {/if}

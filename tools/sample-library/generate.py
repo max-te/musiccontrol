@@ -129,7 +129,21 @@ def write_unscanned_fixtures(out_dir: Path, tmp_dir: Path) -> int:
     no_tags = unsorted / "No Tags.mp3"
     shutil.copyfile(short_template, no_tags)
     ID3().delete(no_tags)
-    return 2
+
+    excluded = out_dir / "Excluded"
+    excluded.mkdir(parents=True, exist_ok=True)
+    hidden = excluded / "Hidden Track.mp3"
+    shutil.copyfile(short_template, hidden)
+    hidden_tags = ID3()
+    hidden_tags.add(TIT2(encoding=3, text="Hidden Track"))
+    hidden_tags.add(TPE1(encoding=3, text="Quiet Band"))
+    hidden_tags.add(TALB(encoding=3, text="Secret Album"))
+    hidden_tags.add(TDRC(encoding=3, text="2021"))
+    hidden_tags.add(TCON(encoding=3, text="Ambient"))
+    hidden_tags.update_to_v23()
+    hidden_tags.save(hidden, v2_version=3)
+    (excluded / ".nomedia").write_bytes(b"")
+    return 3
 
 
 def main() -> int:

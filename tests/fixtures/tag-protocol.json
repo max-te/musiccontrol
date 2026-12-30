@@ -14,6 +14,9 @@
     },
     "http://server/Unsorted/Track%201.mp3": {
       "kind": "percent_encoded_ok"
+    },
+    "/music/Excluded/Hidden Track.mp3": {
+      "kind": "percent_encoded_ok"
     }
   },
   "cases": [
@@ -287,6 +290,68 @@
               },
               "presentKeys": ["TIT2", "TPE1", "TALB"],
               "issues": [],
+              "truncated": false,
+              "hasArtwork": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "inspect_nomedia_excluded",
+      "request": ["inspect_tags", "t4", "/music/Excluded/Hidden%20Track.mp3"],
+      "existingPaths": ["/music/Excluded/.nomedia"],
+      "openedFiles": ["/music/Excluded/Hidden Track.mp3"],
+      "messages": [
+        {
+          "request": "t4",
+          "ok": true,
+          "partial": true,
+          "offset": 0,
+          "results": [
+            {
+              "file": "/music/Excluded/Hidden Track.mp3",
+              "status": "ok",
+              "container": "mp3",
+              "tagFormats": ["id3v2.3"],
+              "tags": {
+                "title": "Track 1",
+                "artist": "Artist",
+                "albumArtist": null,
+                "album": "Album",
+                "track": null,
+                "disc": null,
+                "year": null,
+                "genre": null
+              },
+              "presentKeys": ["TIT2", "TPE1", "TALB"],
+              "issues": ["nomedia"],
+              "truncated": false,
+              "hasArtwork": false
+            }
+          ]
+        },
+        {
+          "request": "t4",
+          "ok": true,
+          "results": [
+            {
+              "file": "/music/Excluded/Hidden Track.mp3",
+              "status": "ok",
+              "container": "mp3",
+              "tagFormats": ["id3v2.3"],
+              "tags": {
+                "title": "Track 1",
+                "artist": "Artist",
+                "albumArtist": null,
+                "album": "Album",
+                "track": null,
+                "disc": null,
+                "year": null,
+                "genre": null
+              },
+              "presentKeys": ["TIT2", "TPE1", "TALB"],
+              "issues": ["nomedia"],
               "truncated": false,
               "hasArtwork": false
             }

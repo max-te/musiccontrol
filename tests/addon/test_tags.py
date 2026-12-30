@@ -676,3 +676,195 @@ def test_xbmcvfs_reader_wraps_file_methods(monkeypatch):
     unseekable = tags.open_xbmcvfs_file("/music/stream.mp3")
     assert unseekable.seek(4) is False
     unseekable.close()
+
+
+def test_load_excludefromscan_patterns(tmp_path):
+    assert tags.load_excludefromscan_patterns(str(tmp_path / "missing.xml")) == []
+
+    malformed = tmp_path / "malformed.xml"
+    malformed.write_text("<advancedsettings><audio>", encoding="utf-8")
+    assert tags.load_excludefromscan_patterns(str(malformed)) == []
+
+    settings = tmp_path / "advancedsettings.xml"
+    settings.write_text(
+        """<advancedsettings>
+  <audio>
+    <excludefromscan>
+      <regexp>/samples/</regexp>
+      <regexp>   </regexp>
+      <regexp></regexp>
+      <regexp>[invalid(regex</regexp>
+      <regexp>\\.bak$</regexp>
+    </excludefromscan>
+  </audio>
+</advancedsettings>""",
+        encoding="utf-8",
+    )
+    patterns = tags.load_excludefromscan_patterns(str(settings))
+    assert len(patterns) == 2
+    assert patterns[0].search("/music/SAMPLES/loop.mp3") is not None
+    assert patterns[1].search("/music/track.BAK") is not None
+    assert patterns[0].search("/music/album/track.mp3") is None
+
+
+def test_nomedia_in_ancestors_walks_caches_and_stops_safely():
+    calls: list[str] = []
+
+    def make_exists(markers: set[str], failing: set[str] = set()):
+        def exists(path: str) -> bool:
+            calls.append(path)
+            if path in failing:
+                raise OSError("network unreachable")
+            return path in markers
+
+        return exists
+
+    # Same directory
+    cache: dict[str, bool] = {}
+    calls.clear()
+    exists = make_exists({"/music/excluded/.nomedia"})
+    assert tags.nomedia_in_ancestors("/music/excluded/a.mp3", exists, cache) is True
+    assert calls == ["/music/excluded/.nomedia"]
+
+    # Second file in same directory hits cache
+    assert tags.nomedia_in_ancestors("/music/excluded/b.mp3", exists, cache) is True
+    assert calls == ["/music/excluded/.nomedia"]
+
+    # Parent directory hit and memoization across siblings
+    cache = {}
+    calls.clear()
+    exists = make_exists({"/music/.nomedia"})
+    assert tags.nomedia_in_ancestors("/music/sub/a.mp3", exists, cache) is True
+    assert calls == ["/music/sub/.nomedia", "/music/.nomedia"]
+    assert tags.nomedia_in_ancestors("/music/sub/b.mp3", exists, cache) is True
+    assert calls == ["/music/sub/.nomedia", "/music/.nomedia"]
+
+    # Stops before bare URI scheme (never checks "smb://.nomedia")
+    cache = {}
+    calls.clear()
+    exists = make_exists(set())
+    assert tags.nomedia_in_ancestors("smb://nas/share/track.mp3", exists, cache) is False
+    assert calls == ["smb://nas/share/.nomedia", "smb://nas/.nomedia"]
+
+    # Skips archive entry URIs without calling exists
+    cache = {}
+    calls.clear()
+    for scheme in ("zip", "rar", "tar", "gz", "bz2", "7z"):
+        uri = f"{scheme}://http%3a%2f%2fserver%2fost.zip/Disc/track.mp3"
+        assert tags.nomedia_in_ancestors(uri, make_exists({"zip://.nomedia"}), cache) is False
+    assert calls == []
+
+    # OSError from exists is treated as False and cached
+    cache = {}
+    calls.clear()
+    exists = make_exists({"/music/.nomedia"}, failing={"/music/bad/.nomedia"})
+    assert tags.nomedia_in_ancestors("/music/bad/track.mp3", exists, cache) is True
+    assert calls == ["/music/bad/.nomedia", "/music/.nomedia"]
+    assert cache["/music/bad/"] is False
+
+    # Windows paths
+    cache = {}
+    calls.clear()
+    exists = make_exists({"C:\\Music\\.nomedia"})
+    assert tags.nomedia_in_ancestors("C:\\Music\\Sub\\track.mp3", exists, cache) is True
+    assert calls == ["C:\\Music\\Sub\\.nomedia", "C:\\Music\\.nomedia"]
+
+
+def test_inspect_file_prepends_exclusions_and_preserves_tags():
+    import re
+
+    full_mp3 = (
+        build_id3v2(
+            3,
+            id3v23_text("TIT2", "Hidden Track")
+            + id3v23_text("TPE1", "Quiet Band")
+            + id3v23_text("TALB", "Secret Album"),
+        )
+        + mp3_sync()
+    )
+    missing_title_mp3 = build_id3v2(3, id3v23_text("TPE1", "Artist") + id3v23_text("TALB", "Album")) + mp3_sync()
+    patterns = [re.compile(r"/excluded/", re.IGNORECASE)]
+
+    # Excluded by regex takes precedence over .nomedia
+    checked: list[str] = []
+
+    def exists_nomedia(p: str) -> bool:
+        checked.append(p)
+        return p == "/music/excluded/.nomedia"
+
+    report_excluded = tags.inspect_file(
+        "/music/excluded/Hidden.mp3",
+        open_map({"/music/excluded/Hidden.mp3": full_mp3}),
+        exclude_patterns=patterns,
+        exists=exists_nomedia,
+    )
+    assert report_excluded["status"] == "ok"
+    assert report_excluded["issues"] == ["excluded_from_scan"]
+    assert report_excluded["tags"]["title"] == "Hidden Track"
+    assert report_excluded["tags"]["artist"] == "Quiet Band"
+    assert report_excluded["tags"]["album"] == "Secret Album"
+    assert checked == []
+
+    # Excluded by .nomedia keeps full tags and issues list
+    report_nomedia = tags.inspect_file(
+        "/music/nomedia/Hidden.mp3",
+        open_map({"/music/nomedia/Hidden.mp3": full_mp3}),
+        exists=lambda p: p == "/music/nomedia/.nomedia",
+    )
+    assert report_nomedia["status"] == "ok"
+    assert report_nomedia["issues"] == ["nomedia"]
+    assert report_nomedia["tags"]["title"] == "Hidden Track"
+
+    # Prepends exclusion before tag-level issues
+    report_both = tags.inspect_file(
+        "/music/nomedia/Partial.mp3",
+        open_map({"/music/nomedia/Partial.mp3": missing_title_mp3}),
+        exists=lambda p: p == "/music/nomedia/.nomedia",
+    )
+    assert report_both["issues"] == ["nomedia", "missing_title"]
+
+
+def test_inspect_tags_shares_nomedia_cache():
+    mp3 = build_id3v2(3, id3v23_text("TIT2", "Song")) + mp3_sync()
+    files = ["/music/dir/1.mp3", "/music/dir/2.mp3", "/music/dir/3.mp3"]
+    checked: list[str] = []
+
+    def exists(p: str) -> bool:
+        checked.append(p)
+        return p == "/music/dir/.nomedia"
+
+    results = tags.inspect_tags(files, open_map({f: mp3 for f in files}), lambda _b: None, exists=exists)
+    assert all(r["issues"][0] == "nomedia" for r in results)
+    assert checked == ["/music/dir/.nomedia"]
+
+
+def test_playlists_handle_loads_advancedsettings_and_forwards_exists(tmp_path):
+    import playlists
+
+    settings = tmp_path / "advancedsettings.xml"
+    settings.write_text(
+        "<advancedsettings><audio><excludefromscan><regexp>/skip/</regexp></excludefromscan></audio></advancedsettings>",
+        encoding="utf-8",
+    )
+    mp3 = (
+        build_id3v2(
+            3,
+            id3v23_text("TIT2", "Song") + id3v23_text("TPE1", "Artist") + id3v23_text("TALB", "Album"),
+        )
+        + mp3_sync()
+    )
+    replies = []
+    playlists.handle(
+        ["inspect_tags", "req-ex", "/music/skip/a.mp3", "/music/nm/b.mp3"],
+        str(tmp_path),
+        lambda _m, _p: (_ for _ in ()).throw(AssertionError("unexpected rpc")),
+        lambda _r: None,
+        notify_tags=replies.append,
+        open_file=open_map({"/music/skip/a.mp3": mp3, "/music/nm/b.mp3": mp3}),
+        advancedsettings_path=str(settings),
+        exists=lambda p: p == "/music/nm/.nomedia",
+    )
+    final = replies[-1]
+    assert final["ok"] is True
+    assert final["results"][0]["issues"] == ["excluded_from_scan"]
+    assert final["results"][1]["issues"] == ["nomedia"]

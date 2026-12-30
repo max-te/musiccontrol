@@ -193,4 +193,56 @@ describe('TagDetailsSheet', () => {
     await fireEvent.keyDown(window, { key: 'Escape' });
     expect(onclose).toHaveBeenCalledTimes(2);
   });
+
+  it('shows the outside-source banner even over HTTP without a tag report', async () => {
+    const stub = stubServices();
+    stub.connection.mode = 'http';
+    stub.files.getSources.mockResolvedValue([{ path: '/other/', label: 'Other' }]);
+
+    renderWithServices(stub.services, TagDetailsSheet, {
+      file: sampleFile,
+      onclose: () => {},
+    });
+
+    expect(
+      await screen.findByText(
+        'Diese Datei liegt außerhalb der eingerichteten Musikquellen in Kodi und wird daher nicht in die Bibliothek aufgenommen.',
+      ),
+    ).toBeVisible();
+    expect(stub.tagInspector.inspect).not.toHaveBeenCalled();
+  });
+
+  it('shows banners for excluded_from_scan and nomedia while preserving parsed tags', () => {
+    const stub = stubServices();
+    stub.tagReports.set(sampleFile.path, {
+      ...partialReport,
+      tags: {
+        ...partialReport.tags,
+        title: 'Hidden Track',
+        artist: 'Quiet Band',
+        album: 'Secret Album',
+      },
+      issues: ['excluded_from_scan', 'nomedia'],
+      truncated: false,
+    });
+
+    renderWithServices(stub.services, TagDetailsSheet, {
+      file: sampleFile,
+      onclose: () => {},
+    });
+
+    expect(
+      screen.getByText(
+        'Diese Datei entspricht einer <excludefromscan>-Regel in der advancedsettings.xml.',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        'Dieser Ordner (oder ein übergeordneter Ordner) enthält eine .nomedia-Datei, sodass Kodi ihn beim Scannen überspringt.',
+      ),
+    ).toBeVisible();
+    expect(screen.getByText('Hidden Track')).toBeVisible();
+    expect(screen.getByText('Quiet Band')).toBeVisible();
+    expect(screen.getByText('Secret Album')).toBeVisible();
+  });
 });

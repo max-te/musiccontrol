@@ -5,6 +5,7 @@ import {
   directoryOf,
   displayName,
   isArchiveRoot,
+  isInsideMusicSource,
   isPlaylistFile,
   parentFolder,
   sameFolderPath,
@@ -83,6 +84,29 @@ describe('isArchiveRoot', () => {
     ['/music/Arrival/', false],
   ])('%s -> %s', (input, expected) => {
     expect(isArchiveRoot(input)).toBe(expected);
+  });
+});
+
+describe('isInsideMusicSource', () => {
+  it('returns true for paths inside a configured source and false outside or with empty sources', () => {
+    expect(isInsideMusicSource('/var/music/Rock/01.flac', sources)).toBe(true);
+    expect(isInsideMusicSource('smb://nas/music/hi-res/01.flac', sources)).toBe(true);
+    expect(isInsideMusicSource('/var/music2/Rock/01.flac', sources)).toBe(false);
+    expect(isInsideMusicSource('/other/dir/01.flac', sources)).toBe(false);
+    expect(isInsideMusicSource('/var/music/Rock/01.flac', [])).toBe(false);
+  });
+
+  it('checks the decoded archive path against music sources', () => {
+    const httpSources: MusicSource[] = [{ path: 'http://elec/music/', label: 'Music Library' }];
+    expect(
+      isInsideMusicSource(
+        'zip://http%3a%2f%2felec%2fmusic%2fUnsorted%2fost.zip/track.mp3',
+        httpSources,
+      ),
+    ).toBe(true);
+    expect(
+      isInsideMusicSource('zip://http%3a%2f%2felec%2fother%2fost.zip/track.mp3', httpSources),
+    ).toBe(false);
   });
 });
 

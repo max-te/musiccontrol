@@ -188,6 +188,9 @@
   "folders_file_count_other": "{count} Dateien",
   "folders_unscanned_count": "{count} nicht in der Bibliothek",
   "folders_back_to_sources": "Zurück zu Ordner",
+  "folders_tag_outside_source": "Nicht in einer Musikquelle",
+  "folders_tag_excluded": "Vom Scan ausgeschlossen (advancedsettings.xml)",
+  "folders_tag_nomedia": "Übersprungen (.nomedia)",
   "folders_tag_no_tags": "Keine Tags",
   "folders_tag_missing_title": "Titel fehlt",
   "folders_tag_truncated_no_title": "Titel nicht gefunden (Header abgeschnitten)",
@@ -222,5 +225,8 @@
   "tag_details_unreadable": "Diese Datei konnte nicht gelesen werden.",
   "tag_details_unsupported": "Dieses Dateiformat wird für die Tag-Prüfung nicht unterstützt.",
   "tag_details_read_error": "Beim Lesen der Tags ist ein Fehler aufgetreten.",
+  "tag_details_outside_source": "Diese Datei liegt außerhalb der eingerichteten Musikquellen in Kodi und wird daher nicht in die Bibliothek aufgenommen.",
+  "tag_details_excluded": "Diese Datei entspricht einer <excludefromscan>-Regel in der advancedsettings.xml.",
+  "tag_details_nomedia": "Dieser Ordner (oder ein übergeordneter Ordner) enthält eine .nomedia-Datei, sodass Kodi ihn beim Scannen überspringt.",
   "tag_details_no_tags": "In dieser Datei wurden keine Audio-Tags gefunden."
 }

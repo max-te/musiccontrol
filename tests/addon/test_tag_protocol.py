@@ -82,6 +82,17 @@ def test_tag_protocol_case(tmp_path, case):
     def no_rpc(method, _params):
         raise AssertionError(f"unexpected call to {method}")
 
+    existing = set(case.get("existingPaths", []))
+    advancedsettings_path = None
+    if "excludePatterns" in case:
+        settings = tmp_path / "advancedsettings.xml"
+        regexps = "".join(f"<regexp>{pattern}</regexp>" for pattern in case["excludePatterns"])
+        settings.write_text(
+            f"<advancedsettings><audio><excludefromscan>{regexps}</excludefromscan></audio></advancedsettings>",
+            encoding="utf-8",
+        )
+        advancedsettings_path = str(settings)
+
     playlists.handle(
         case["request"],
         str(tmp_path),
@@ -89,6 +100,8 @@ def test_tag_protocol_case(tmp_path, case):
         playlist_messages.append,
         notify_tags=tag_messages.append,
         open_file=_make_open_file(opened),
+        advancedsettings_path=advancedsettings_path,
+        exists=(lambda path: path in existing) if "existingPaths" in case else None,
     )
 
     assert playlist_messages == []

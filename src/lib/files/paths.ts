@@ -124,6 +124,11 @@ function matchingSource(path: string, sources: readonly MusicSource[]): MusicSou
   return best;
 }
 
+export function isInsideMusicSource(path: string, sources: readonly MusicSource[]): boolean {
+  const archive = parseArchivePath(path);
+  return matchingSource(archive ? archive.inner : path, sources) !== null;
+}
+
 export function parentFolder(path: string, sources: readonly MusicSource[]): string | null {
   const archive = parseArchivePath(path);
   if (archive) {

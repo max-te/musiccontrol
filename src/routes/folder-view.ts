@@ -5,6 +5,9 @@ import type { PlayableItem } from '../lib/playback/start-tracks';
 export const AUTO_INSPECT_LIMIT = 25;
 
 export type DiagnosticLabels = {
+  outsideSource: string;
+  excludedFromScan: string;
+  nomedia: string;
   noTags: string;
   missingTitle: string;
   truncatedNoTitle: string;
@@ -27,10 +30,20 @@ export function fileSubtitle(
   notInLibraryLabel: string,
   report?: TagReport,
   diagnostics?: DiagnosticLabels,
+  options?: { outsideSource?: boolean },
 ): string {
   const tags = tagSummary(file);
   if (file.songId !== null) return tags;
+  if (options?.outsideSource && diagnostics) {
+    return `${notInLibraryLabel} · ${diagnostics.outsideSource}`;
+  }
   if (report && diagnostics) {
+    if (report.issues.includes('excluded_from_scan')) {
+      return `${notInLibraryLabel} · ${diagnostics.excludedFromScan}`;
+    }
+    if (report.issues.includes('nomedia')) {
+      return `${notInLibraryLabel} · ${diagnostics.nomedia}`;
+    }
     if (
       report.issues.includes('unreadable') ||
       report.issues.includes('read_error') ||

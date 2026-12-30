@@ -278,4 +278,97 @@ describe('Folders directory view', () => {
       await screen.findByText('Nicht in der Bibliothek · Titel fehlt · Chip — Retro'),
     ).toBeVisible();
   });
+
+  it('flags files outside configured music sources even over HTTP', async () => {
+    const outsideFile: FolderFile = {
+      ...unscannedFile,
+      path: '/outside/dir/03_stray.mp3',
+      filename: '03_stray.mp3',
+    };
+    const stub = stubServices();
+    stub.connection.mode = 'http';
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue({
+      path: '/outside/dir/',
+      dirs: [],
+      files: [outsideFile],
+    });
+    renderWithServices(stub.services, Folders, { path: '/outside/dir/' });
+
+    expect(
+      await screen.findByText('Nicht in der Bibliothek · Nicht in einer Musikquelle'),
+    ).toBeVisible();
+    expect(stub.tagInspector.inspect).not.toHaveBeenCalled();
+  });
+
+  it('renders excluded_from_scan and nomedia diagnostics from tagInspector reports', async () => {
+    const excludedFile: FolderFile = {
+      ...unscannedFile,
+      path: '/music/Excluded/a.mp3',
+      filename: 'a.mp3',
+    };
+    const nomediaFile: FolderFile = {
+      ...unscannedFile,
+      path: '/music/Excluded/b.mp3',
+      filename: 'b.mp3',
+    };
+    const stub = stubServices();
+    stub.connection.mode = 'websocket';
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue({
+      path: '/music/Excluded/',
+      dirs: [],
+      files: [excludedFile, nomediaFile],
+    });
+    stub.tagReports.set(excludedFile.path, {
+      file: excludedFile.path,
+      status: 'ok',
+      container: 'mp3',
+      tagFormats: ['id3v2.3'],
+      tags: {
+        title: 'A',
+        artist: null,
+        albumArtist: null,
+        album: null,
+        track: null,
+        disc: null,
+        year: null,
+        genre: null,
+      },
+      presentKeys: ['TIT2'],
+      issues: ['excluded_from_scan'],
+      truncated: false,
+      hasArtwork: false,
+    });
+    stub.tagReports.set(nomediaFile.path, {
+      file: nomediaFile.path,
+      status: 'ok',
+      container: 'mp3',
+      tagFormats: ['id3v2.3'],
+      tags: {
+        title: 'B',
+        artist: null,
+        albumArtist: null,
+        album: null,
+        track: null,
+        disc: null,
+        year: null,
+        genre: null,
+      },
+      presentKeys: ['TIT2'],
+      issues: ['nomedia'],
+      truncated: false,
+      hasArtwork: false,
+    });
+    renderWithServices(stub.services, Folders, { path: '/music/Excluded/' });
+
+    expect(
+      await screen.findByText(
+        'Nicht in der Bibliothek · Vom Scan ausgeschlossen (advancedsettings.xml)',
+      ),
+    ).toBeVisible();
+    expect(
+      await screen.findByText('Nicht in der Bibliothek · Übersprungen (.nomedia)'),
+    ).toBeVisible();
+  });
 });

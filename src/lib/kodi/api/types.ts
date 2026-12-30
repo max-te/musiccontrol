@@ -77,7 +77,9 @@ export type TagIssue =
   | 'no_tags'
   | 'unsupported_format'
   | 'unreadable'
-  | 'read_error';
+  | 'read_error'
+  | 'excluded_from_scan'
+  | 'nomedia';
 export type TagFields = {
   title: string | null;
   artist: string | null;

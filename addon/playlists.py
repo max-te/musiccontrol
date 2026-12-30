@@ -209,11 +209,23 @@ def handle(
     *,
     notify_tags: Callable[[dict], None] | None = None,
     open_file: Callable[[str], Any] | None = None,
+    advancedsettings_path: str | None = None,
+    exists: Callable[[str], bool] | None = None,
 ) -> None:
     if argv and argv[0] == "inspect_tags":
         import tags
 
-        tags.handle_inspect(argv[1:], open_file or tags.open_xbmcvfs_file, notify_tags or notify, log)
+        exclude_patterns = (
+            tags.load_excludefromscan_patterns(advancedsettings_path) if advancedsettings_path else ()
+        )
+        tags.handle_inspect(
+            argv[1:],
+            open_file or tags.open_xbmcvfs_file,
+            notify_tags or notify,
+            log,
+            exclude_patterns=exclude_patterns,
+            exists=exists,
+        )
         return
     request = argv[1] if len(argv) > 1 else ""
     try:
@@ -258,7 +270,17 @@ def main() -> None:
 
     import tags
 
-    handle(sys.argv[1:], folder, rpc, notify, log, notify_tags=notify_tags, open_file=tags.open_xbmcvfs_file)
+    handle(
+        sys.argv[1:],
+        folder,
+        rpc,
+        notify,
+        log,
+        notify_tags=notify_tags,
+        open_file=tags.open_xbmcvfs_file,
+        advancedsettings_path=xbmcvfs.translatePath("special://userdata/advancedsettings.xml"),
+        exists=xbmcvfs.exists,
+    )
 
 
 if __name__ == "__main__":

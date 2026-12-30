@@ -10,6 +10,9 @@ import {
 } from '../../../src/routes/folder-view';
 
 const labels: DiagnosticLabels = {
+  outsideSource: 'Outside music source',
+  excludedFromScan: 'Excluded from scan (advancedsettings.xml)',
+  nomedia: 'Skipped (.nomedia)',
   noTags: 'No tags',
   missingTitle: 'Missing title',
   truncatedNoTitle: 'Title not found (header truncated)',
@@ -178,6 +181,61 @@ describe('fileSubtitle', () => {
         labels,
       ),
     ).toBe('Not in library · Has tags (rescan library?)');
+  });
+
+  it('prioritizes outsideSource, excluded_from_scan, and nomedia ahead of tag diagnostics', () => {
+    const fullTags = {
+      title: 'Hidden Track',
+      artist: 'Quiet Band',
+      albumArtist: null,
+      album: 'Secret Album',
+      track: null,
+      disc: null,
+      year: '2021',
+      genre: 'Ambient',
+    };
+
+    expect(
+      fileSubtitle(
+        makeFile(),
+        'Not in library',
+        makeReport({ status: 'ok', issues: ['excluded_from_scan'], tags: fullTags }),
+        labels,
+        { outsideSource: true },
+      ),
+    ).toBe('Not in library · Outside music source');
+
+    expect(
+      fileSubtitle(makeFile(), 'Not in library', undefined, labels, { outsideSource: true }),
+    ).toBe('Not in library · Outside music source');
+
+    expect(
+      fileSubtitle(
+        makeFile(),
+        'Not in library',
+        makeReport({ status: 'ok', issues: ['excluded_from_scan', 'nomedia'], tags: fullTags }),
+        labels,
+      ),
+    ).toBe('Not in library · Excluded from scan (advancedsettings.xml)');
+
+    expect(
+      fileSubtitle(
+        makeFile(),
+        'Not in library',
+        makeReport({ status: 'unreadable', issues: ['nomedia', 'unreadable'] }),
+        labels,
+      ),
+    ).toBe('Not in library · Skipped (.nomedia)');
+
+    expect(
+      fileSubtitle(
+        makeFile({ songId: 5, tagArtist: 'Artist', tagTitle: 'Song' }),
+        'Not in library',
+        undefined,
+        labels,
+        { outsideSource: true },
+      ),
+    ).toBe('Artist — Song');
   });
 });
 

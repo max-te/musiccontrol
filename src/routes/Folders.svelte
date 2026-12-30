@@ -10,7 +10,13 @@
   import { getServices } from '../app/context';
   import { placeholderFor } from '../lib/artwork/artwork';
   import { FolderNotFoundError } from '../lib/files/files-service';
-  import { breadcrumbsFor, displayName, isArchiveRoot, parentFolder } from '../lib/files/paths';
+  import {
+    breadcrumbsFor,
+    displayName,
+    isArchiveRoot,
+    isInsideMusicSource,
+    parentFolder,
+  } from '../lib/files/paths';
   import type { FolderFile, FolderListing } from '../lib/files/types';
   import { m } from '../lib/i18n';
   import { hrefFor } from '../lib/router/router.svelte';
@@ -50,6 +56,9 @@
       : [],
   );
   const diagnosticLabels = $derived<DiagnosticLabels>({
+    outsideSource: m.folders_tag_outside_source(),
+    excludedFromScan: m.folders_tag_excluded(),
+    nomedia: m.folders_tag_nomedia(),
     noTags: m.folders_tag_no_tags(),
     missingTitle: m.folders_tag_missing_title(),
     truncatedNoTitle: m.folders_tag_truncated_no_title(),
@@ -204,6 +213,7 @@
                   m.folders_not_in_library(),
                   tagInspector.reportFor(file.path),
                   diagnosticLabels,
+                  { outsideSource: sources.length > 0 && !isInsideMusicSource(file.path, sources) },
                 )}
               </span>
             </span>
