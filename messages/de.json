@@ -175,5 +175,17 @@
   "shelf_see_all": "Alle anzeigen",
   "shelves_load_error": "Einige Listen konnten nicht geladen werden.",
   "shelf_empty": "Noch keine Alben.",
-  "shelf_see_all_label": "Alle anzeigen: {shelf}"
+  "shelf_see_all_label": "Alle anzeigen: {shelf}",
+  "nav_folders": "Ordner",
+  "go_to_folder": "Zum Ordner",
+  "folders_sources_empty": "In Kodi sind keine Musikquellen eingerichtet.",
+  "folders_sources_load_error": "Die Musikquellen konnten nicht geladen werden.",
+  "folders_empty": "Dieser Ordner ist leer.",
+  "folders_load_error": "Dieser Ordner konnte nicht geladen werden.",
+  "folders_not_found": "Dieser Ordner wurde nicht gefunden.",
+  "folders_not_in_library": "Nicht in der Bibliothek",
+  "folders_file_count_one": "1 Datei",
+  "folders_file_count_other": "{count} Dateien",
+  "folders_unscanned_count": "{count} nicht in der Bibliothek",
+  "folders_back_to_sources": "Zurück zu Ordner"
 }

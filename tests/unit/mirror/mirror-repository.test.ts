@@ -85,6 +85,13 @@ describe('MirrorRepository', () => {
     expect(await repo.getTrackArtists(kodiTrackId(999))).toEqual([]);
   });
 
+  it('resolves the file path of a track', async () => {
+    const file = await repo.getTrackFile(kodiTrackId(14));
+    expect(typeof file).toBe('string');
+    expect(file).toBeTruthy();
+    expect(await repo.getTrackFile(kodiTrackId(999))).toBeNull();
+  });
+
   it('lists genres by name and the albums of a genre', async () => {
     expect((await repo.getGenres()).map((g) => g.name)).toEqual(['Liedermacher', 'Pop', 'Rock']);
     const pop = await repo.getGenreAlbums('k:1' as GenreId);

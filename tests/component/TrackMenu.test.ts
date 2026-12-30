@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
+import type { FolderFile } from '../../src/lib/files/types';
 import { kodiAlbumId, kodiArtistId, kodiTrackId } from '../../src/lib/library/ids';
 import type { Track } from '../../src/lib/library/types';
 import type { Route } from '../../src/lib/router/router.svelte';
@@ -156,5 +157,115 @@ describe('TrackMenu', () => {
       'Eigene Aktion',
       'Abbrechen',
     ]);
+  });
+
+  describe('folder links and folder file targets', () => {
+    it('shows Go to folder for a single library track and navigates to its directory', async () => {
+      const stub = stubServices();
+      stub.library.getTrackFile.mockResolvedValue('/music/ABBA/01 Waterloo.flac');
+      renderWithServices(stub.services, TrackMenu, {
+        target: { title: 'Waterloo', tracks },
+        onclose: () => {},
+      });
+      await fireEvent.click(await screen.findByRole('button', { name: 'Zum Ordner' }));
+      expect(stub.library.getTrackFile).toHaveBeenCalledWith(tracks[0]!.id);
+      expect(stub.router.navigate).toHaveBeenCalledExactlyOnceWith({
+        name: 'folders',
+        path: '/music/ABBA/',
+      });
+    });
+
+    it('shows Go to folder for an unscanned queued item without calling library lookup', async () => {
+      const stub = stubServices();
+      renderWithServices(stub.services, TrackMenu, {
+        target: {
+          title: 'Loose Track',
+          queued: {
+            trackId: null,
+            artists: [],
+            file: '/music/loose/01.mp3',
+          },
+        },
+        onclose: () => {},
+      });
+      await fireEvent.click(screen.getByRole('button', { name: 'Zum Ordner' }));
+      expect(stub.library.getTrackFile).not.toHaveBeenCalled();
+      expect(stub.router.navigate).toHaveBeenCalledExactlyOnceWith({
+        name: 'folders',
+        path: '/music/loose/',
+      });
+    });
+
+    it('hides Go to folder when already viewing that folder regardless of trailing slash', async () => {
+      const stub = stubServices();
+      stub.router.route = { name: 'folders', path: '/music/loose' };
+      const file: FolderFile = {
+        path: '/music/loose/01.mp3',
+        filename: '01.mp3',
+        duration: 120,
+        tagTitle: '',
+        tagArtist: '',
+        tagAlbum: '',
+        track: null,
+        songId: null,
+        albumId: null,
+        artists: [],
+      };
+      renderWithServices(stub.services, TrackMenu, {
+        target: { title: '01.mp3', file },
+        onclose: () => {},
+      });
+      expect(screen.queryByRole('button', { name: 'Zum Ordner' })).toBeNull();
+    });
+
+    it('enqueues an unscanned folder file by path and hides library-only actions', async () => {
+      const stub = stubServices();
+      const file: FolderFile = {
+        path: '/music/unscanned/01.flac',
+        filename: '01.flac',
+        duration: 120,
+        tagTitle: '',
+        tagArtist: '',
+        tagAlbum: '',
+        track: null,
+        songId: null,
+        albumId: null,
+        artists: [],
+      };
+      renderWithServices(stub.services, TrackMenu, {
+        target: { title: '01.flac', file },
+        onclose: () => {},
+      });
+      expect(screen.queryByRole('button', { name: 'Zur Playlist hinzufügen…' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Zum Album' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Zum Interpreten' })).toBeNull();
+      await fireEvent.click(screen.getByRole('button', { name: 'Als Nächstes spielen' }));
+      expect(stub.queue.playNextItems).toHaveBeenCalledWith([{ file: '/music/unscanned/01.flac' }]);
+    });
+
+    it('enqueues a scanned folder file by songid and shows library actions', async () => {
+      const stub = stubServices();
+      const file: FolderFile = {
+        path: '/music/ABBA/01.flac',
+        filename: '01.flac',
+        duration: 180,
+        tagTitle: 'Waterloo',
+        tagArtist: 'ABBA',
+        tagAlbum: 'Waterloo',
+        track: null,
+        songId: 12,
+        albumId: kodiAlbumId(1),
+        artists: [{ id: kodiArtistId(1), name: 'ABBA' }],
+      };
+      renderWithServices(stub.services, TrackMenu, {
+        target: { title: '01.flac', file },
+        onclose: () => {},
+      });
+      expect(screen.getByRole('button', { name: 'Zur Playlist hinzufügen…' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Zum Album' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Zum Interpreten' })).toBeEnabled();
+      await fireEvent.click(screen.getByRole('button', { name: 'Zur Warteschlange hinzufügen' }));
+      expect(stub.queue.appendItems).toHaveBeenCalledWith([{ songid: 12 }]);
+    });
   });
 });

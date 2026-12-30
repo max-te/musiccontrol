@@ -164,6 +164,19 @@ describe('KodiLiveRepository artists', () => {
     expect(await repo.getTrackArtists(kodiTrackId(1))).toEqual([{ id: 'k:4', name: 'ABBA' }]);
     expect(await repo.getTrackArtists(kodiTrackId(2))).toEqual([]);
   });
+
+  it('getTrackFile returns the song file path and null for unknown songs', async () => {
+    const rpc = new FakeRpc().respond(
+      'AudioLibrary.GetSongDetails',
+      (params: Record<string, unknown> | undefined) => {
+        if (params?.['songid'] === 1) return { songdetails: { file: '/music/abba.flac' } };
+        throw new KodiRpcError('AudioLibrary.GetSongDetails', -32602, 'Invalid params.');
+      },
+    );
+    const repo = new KodiLiveRepository(new KodiApi(rpc));
+    expect(await repo.getTrackFile(kodiTrackId(1))).toBe('/music/abba.flac');
+    expect(await repo.getTrackFile(kodiTrackId(2))).toBeNull();
+  });
 });
 
 describe('KodiLiveRepository genres', () => {

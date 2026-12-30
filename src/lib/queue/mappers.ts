@@ -23,6 +23,7 @@ export function mapQueueItems(items: readonly KodiPlaylistItem[]): QueueItem[] {
       albumId: itemAlbumId(item),
       artwork: toArtworkRef(item.thumbnail),
       duration: item.duration ?? 0,
+      ...(item.file ? { file: item.file } : {}),
     };
   });
 }

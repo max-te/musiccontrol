@@ -26,6 +26,7 @@
       artist: item.artist,
       artists: item.artists,
       albumId: item.albumId,
+      file: item.file,
       coverSrc: artwork(item.artwork),
       placeholder: placeholderFor(item.album || item.title),
     })),
@@ -66,7 +67,12 @@
     return {
       title: row.title,
       trigger: menuTrigger,
-      queued: { trackId: row.trackId, albumId: row.albumId ?? undefined, artists: row.artists },
+      queued: {
+        trackId: row.trackId,
+        albumId: row.albumId ?? undefined,
+        artists: row.artists,
+        file: row.file,
+      },
       position:
         position >= 1
           ? positionActions({

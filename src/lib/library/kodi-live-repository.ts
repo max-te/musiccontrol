@@ -38,6 +38,7 @@ type LibraryApi = Pick<
   | 'getArtists'
   | 'getArtistDetails'
   | 'getSongArtists'
+  | 'getSongFile'
   | 'getAlbumsByArtist'
   | 'getSongsByArtist'
   | 'getGenres'
@@ -96,6 +97,17 @@ export class KodiLiveRepository implements LibraryRepository {
       return mapArtistRefs(details.artistid, details.artist);
     } catch (error) {
       if (error instanceof KodiRpcError && error.code === INVALID_PARAMS) return [];
+      throw error;
+    }
+  }
+
+  async getTrackFile(id: TrackId): Promise<string | null> {
+    const songid = kodiNumericId(id);
+    if (songid === null) return null;
+    try {
+      return await this.#api.getSongFile(songid);
+    } catch (error) {
+      if (error instanceof KodiRpcError && error.code === INVALID_PARAMS) return null;
       throw error;
     }
   }

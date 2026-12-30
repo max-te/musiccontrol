@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import type { Track } from '../../src/lib/library/types';
+import type { PlayableItem } from '../../src/lib/playback/start-tracks';
 import type { QueueStatus } from '../../src/lib/queue/queue.svelte';
 import type { QueueItem } from '../../src/lib/queue/types';
 
@@ -35,7 +36,9 @@ export class StubQueue {
   clear = vi.fn(async (): Promise<void> => {});
   clearUpcoming = vi.fn(async (): Promise<void> => {});
   playNext = vi.fn(async (_tracks: readonly Track[]): Promise<void> => {});
+  playNextItems = vi.fn(async (_items: readonly PlayableItem[]): Promise<void> => {});
   append = vi.fn(async (_tracks: readonly Track[]): Promise<void> => {});
+  appendItems = vi.fn(async (_items: readonly PlayableItem[]): Promise<void> => {});
   startPartyMode = vi.fn(async (): Promise<void> => {});
   stopPartyMode = vi.fn(async (): Promise<void> => {});
 }

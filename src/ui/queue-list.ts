@@ -10,6 +10,7 @@ export type QueueRow = {
   artist: string;
   artists: readonly ArtistRef[];
   albumId: AlbumId | null;
+  file?: string;
   coverSrc?: string;
   placeholder: { initials: string; hue: number };
 };

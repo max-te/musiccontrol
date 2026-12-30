@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import type { FolderFile } from '../lib/files/types';
   import type { AlbumId, TrackId } from '../lib/library/ids';
   import type { ArtistRef, Track } from '../lib/library/types';
   import type { SheetAction } from '../ui/action-sheet';
@@ -8,6 +9,7 @@
     trackId: TrackId | null;
     albumId?: AlbumId;
     artists: readonly ArtistRef[];
+    file?: string;
   };
 
   export type TrackMenuTarget = {
@@ -15,16 +17,19 @@
     trigger?: HTMLElement | null;
     /** The host's own entries, such as move and remove, listed last. */
     position?: readonly SheetAction[];
-  } & ({ tracks: readonly Track[] } | { queued: QueuedTrack });
+  } & ({ tracks: readonly Track[] } | { queued: QueuedTrack } | { file: FolderFile });
 </script>
 
 <script lang="ts">
   import { getServices } from '../app/context';
+  import { directoryOf } from '../lib/files/paths';
   import { m } from '../lib/i18n';
+  import { kodiTrackId } from '../lib/library/ids';
   import { canEditPlaylists } from '../lib/playlists/availability';
   import ActionSheet from '../ui/ActionSheet.svelte';
   import { joinSections } from '../ui/action-sheet';
-  import { enqueueActions } from './enqueue';
+  import { enqueueActions, enqueueItemActions } from './enqueue';
+  import { playableItemOfFile } from './folder-view';
   import { navigationActions } from './library-actions';
   import { playlistAddActions } from './playlist-actions';
   import PlaylistPicker, { type PlaylistPickerTarget } from './PlaylistPicker.svelte';
@@ -40,31 +45,61 @@
   );
 
   const libraryTracks = $derived(target && 'tracks' in target ? target.tracks : []);
+  const folderFile = $derived(target && 'file' in target ? target.file : null);
+  const queued = $derived(target && 'queued' in target ? target.queued : null);
+
   const songs = $derived(
-    target && 'queued' in target
-      ? target.queued.trackId
-        ? [{ id: target.queued.trackId }]
+    queued
+      ? queued.trackId
+        ? [{ id: queued.trackId }]
         : []
-      : libraryTracks.map((track) => ({ id: track.id })),
+      : folderFile
+        ? folderFile.songId !== null
+          ? [{ id: kodiTrackId(folderFile.songId) }]
+          : []
+        : libraryTracks.map((track) => ({ id: track.id })),
   );
   const albumId = $derived(
-    target && 'queued' in target
-      ? target.queued.albumId
-      : libraryTracks.length === 1
-        ? libraryTracks[0]?.albumId
-        : undefined,
+    queued
+      ? queued.albumId
+      : folderFile
+        ? (folderFile.albumId ?? undefined)
+        : libraryTracks.length === 1
+          ? libraryTracks[0]?.albumId
+          : undefined,
   );
 
-  // Library tracks carry no artist ids, so a single track's artists are looked up on open.
-  let lookedUp = $state<readonly ArtistRef[]>([]);
+  const artistLookupId = $derived(
+    libraryTracks.length === 1
+      ? libraryTracks[0]!.id
+      : folderFile && folderFile.songId !== null && folderFile.artists.length === 0
+        ? kodiTrackId(folderFile.songId)
+        : null,
+  );
+  const fileLookupId = $derived(
+    folderFile
+      ? null
+      : queued
+        ? queued.file
+          ? null
+          : queued.trackId
+        : libraryTracks.length === 1
+          ? libraryTracks[0]!.id
+          : null,
+  );
+
+  // Library tracks carry no artist ids or file path, so a single track's details are looked up on open.
+  let lookedUpArtists = $state<readonly ArtistRef[]>([]);
+  let lookedUpFile = $state<string | null>(null);
+
   $effect(() => {
-    const only = libraryTracks.length === 1 ? libraryTracks[0]!.id : null;
-    lookedUp = [];
-    if (only === null) return;
+    const id = artistLookupId;
+    lookedUpArtists = [];
+    if (id === null) return;
     let current = true;
-    library.getTrackArtists(only).then(
-      (artists) => {
-        if (current) lookedUp = artists;
+    library.getTrackArtists(id).then(
+      (found) => {
+        if (current) lookedUpArtists = found;
       },
       () => {},
     );
@@ -72,13 +107,40 @@
       current = false;
     };
   });
-  const artists = $derived(target && 'queued' in target ? target.queued.artists : lookedUp);
+
+  $effect(() => {
+    const id = fileLookupId;
+    lookedUpFile = null;
+    if (id === null) return;
+    let current = true;
+    library.getTrackFile(id).then(
+      (found) => {
+        if (current) lookedUpFile = found;
+      },
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  });
+
+  const artists = $derived(
+    queued
+      ? queued.artists
+      : folderFile && folderFile.artists.length > 0
+        ? folderFile.artists
+        : lookedUpArtists,
+  );
+  const filePath = $derived(folderFile?.path ?? queued?.file ?? lookedUpFile);
+  const folderPath = $derived(filePath ? directoryOf(filePath) : null);
 
   const actions = $derived.by(() => {
     if (!target) return [];
     const trigger = target.trigger ?? null;
     return joinSections(
-      enqueueActions(queue, libraryTracks, disabled),
+      folderFile
+        ? enqueueItemActions(queue, [playableItemOfFile(folderFile)], disabled)
+        : enqueueActions(queue, libraryTracks, disabled),
       playlistAddActions(
         songs,
         playlistsAvailable,
@@ -88,6 +150,7 @@
         route: router.route,
         albumId,
         artists,
+        folderPath,
         disabled,
         navigate: (route) => router.navigate(route),
         chooseArtist: (choices) => (choosing = { artists: choices, trigger }),

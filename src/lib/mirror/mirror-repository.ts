@@ -115,6 +115,10 @@ export class MirrorRepository implements LibraryRepository, TrackFiles {
     });
   }
 
+  async getTrackFile(id: TrackId): Promise<string | null> {
+    return this.#songById.get(id)?.file ?? null;
+  }
+
   async getGenres(): Promise<GenreSummary[]> {
     return [...this.#genres];
   }

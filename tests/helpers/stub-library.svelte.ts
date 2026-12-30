@@ -24,6 +24,7 @@ export class StubLibrary {
     throw new Error('getArtist is not stubbed');
   });
   getTrackArtists = vi.fn(async (_id: TrackId): Promise<ArtistRef[]> => []);
+  getTrackFile = vi.fn(async (_id: TrackId): Promise<string | null> => null);
   getGenreAlbums = vi.fn(
     async (_id: GenreId): Promise<{ genre: GenreSummary; albums: AlbumSummary[] }> => {
       throw new Error('getGenreAlbums is not stubbed');

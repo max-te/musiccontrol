@@ -15,4 +15,5 @@ export type QueueItem = {
   albumId: AlbumId | null;
   artwork?: ArtworkRef;
   duration: number;
+  file?: string;
 };

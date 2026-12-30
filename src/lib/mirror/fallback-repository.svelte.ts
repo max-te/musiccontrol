@@ -90,6 +90,10 @@ export class FallbackRepository implements LibraryRepository {
     return (await this.#repo()).getTrackArtists(id);
   }
 
+  async getTrackFile(id: TrackId): Promise<string | null> {
+    return (await this.#repo()).getTrackFile(id);
+  }
+
   async getGenres(): Promise<GenreSummary[]> {
     return (await this.#repo()).getGenres();
   }

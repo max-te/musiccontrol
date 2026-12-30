@@ -21,6 +21,8 @@ export interface LibraryRepository {
   getArtist(id: ArtistId): Promise<ArtistDetail>;
   /** Song artists for a track; used for playlist items, which lack artist ids. */
   getTrackArtists(id: TrackId): Promise<ArtistRef[]>;
+  /** Kodi file path for a library track; used to open its containing folder. */
+  getTrackFile(id: TrackId): Promise<string | null>;
   getGenres(): Promise<GenreSummary[]>;
   /** @throws GenreNotFoundError */
   getGenreAlbums(id: GenreId): Promise<{ genre: GenreSummary; albums: AlbumSummary[] }>;
