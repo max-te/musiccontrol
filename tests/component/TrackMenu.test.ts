@@ -323,7 +323,7 @@ describe('TrackMenu', () => {
       expect(stub.tagInspector.inspect).toHaveBeenCalledExactlyOnceWith([file.path]);
     });
 
-    it('omits tag inspection action for scanned files, library tracks, and HTTP mode', () => {
+    it('shows tag inspection action for scanned folder files and library tracks with a file path', async () => {
       const scannedFile: FolderFile = {
         path: '/music/ABBA/01.flac',
         filename: '01.flac',
@@ -343,22 +343,44 @@ describe('TrackMenu', () => {
         onclose: () => {},
       });
       expect(screen.getByRole('button', { name: 'Zur Playlist hinzufügen…' })).toBeEnabled();
-      expect(screen.queryByRole('button', { name: 'Tag-Details' })).toBeNull();
+      await fireEvent.click(screen.getByRole('button', { name: 'Tag-Details' }));
+      expect(scannedStub.tagInspector.inspect).toHaveBeenCalledExactlyOnceWith([scannedFile.path]);
       scannedView.unmount();
 
       const libraryStub = stubServices();
       libraryStub.connection.mode = 'websocket';
+      libraryStub.library.getTrackFile.mockResolvedValue('/music/ABBA/01.flac');
       const libraryView = renderWithServices(libraryStub.services, TrackMenu, {
         target: { title: 'Waterloo', tracks },
         onclose: () => {},
       });
-      expect(screen.queryByRole('button', { name: 'Tag-Details' })).toBeNull();
+      await fireEvent.click(await screen.findByRole('button', { name: 'Tag-Details' }));
+      expect(libraryStub.tagInspector.inspect).toHaveBeenCalledExactlyOnceWith([
+        '/music/ABBA/01.flac',
+      ]);
       libraryView.unmount();
+    });
+
+    it('omits tag inspection action in HTTP mode and for multi-track selections', () => {
+      const multiStub = stubServices();
+      multiStub.connection.mode = 'websocket';
+      const multiView = renderWithServices(multiStub.services, TrackMenu, {
+        target: { title: 'Album', tracks: [...tracks, { ...tracks[0]!, id: kodiTrackId(99) }] },
+        onclose: () => {},
+      });
+      expect(screen.queryByRole('button', { name: 'Tag-Details' })).toBeNull();
+      multiView.unmount();
 
       const httpStub = stubServices();
       httpStub.connection.mode = 'http';
       const unscannedFile: FolderFile = {
-        ...scannedFile,
+        path: '/music/ABBA/01.flac',
+        filename: '01.flac',
+        duration: 180,
+        tagTitle: 'Waterloo',
+        tagArtist: 'ABBA',
+        tagAlbum: 'Waterloo',
+        track: null,
         songId: null,
         albumId: null,
         artists: [],

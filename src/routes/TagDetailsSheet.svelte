@@ -7,7 +7,11 @@
   import { m } from '../lib/i18n';
   import Sheet from '../ui/Sheet.svelte';
 
-  let { file, onclose }: { file: FolderFile | null; onclose: () => void } = $props();
+  let {
+    file,
+    onclose,
+  }: { file: Pick<FolderFile, 'path' | 'filename' | 'songId'> | null; onclose: () => void } =
+    $props();
 
   const { musicSources, tagInspector } = getServices();
 
