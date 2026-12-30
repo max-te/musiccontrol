@@ -268,7 +268,11 @@ def main() -> None:
     def log(message: str) -> None:
         xbmc.log(f"[{SENDER}] {message}", xbmc.LOGERROR)
 
-    import tags
+    advancedsettings_path = (
+        xbmcvfs.translatePath("special://userdata/advancedsettings.xml")
+        if sys.argv[1:2] == ["inspect_tags"]
+        else None
+    )
 
     handle(
         sys.argv[1:],
@@ -277,8 +281,7 @@ def main() -> None:
         notify,
         log,
         notify_tags=notify_tags,
-        open_file=tags.open_xbmcvfs_file,
-        advancedsettings_path=xbmcvfs.translatePath("special://userdata/advancedsettings.xml"),
+        advancedsettings_path=advancedsettings_path,
         exists=xbmcvfs.exists,
     )
 

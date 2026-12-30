@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import type { KodiApi } from '../kodi/api/api';
 import { MUSICCONTROL_ADDON_ID, type TagReport } from '../kodi/api/types';
@@ -61,21 +62,24 @@ export class TagInspector {
   async inspect(files: readonly string[], options?: { force?: boolean }): Promise<void> {
     if (!this.available) return;
     const force = options?.force ?? false;
-    const toInspect: string[] = [];
-    // Local deduplication set; never read by reactive UI.
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity
-    const seen = new Set<string>();
-    for (const file of files) {
-      if (seen.has(file)) continue;
-      seen.add(file);
-      if (!force && this.#reports.has(file)) continue;
-      if (this.#pending.has(file)) continue;
-      toInspect.push(file);
-    }
+    const toInspect = untrack(() => {
+      const pending: string[] = [];
+      // Local deduplication set; never read by reactive UI.
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity
+      const seen = new Set<string>();
+      for (const file of files) {
+        if (seen.has(file)) continue;
+        seen.add(file);
+        if (!force && this.#reports.has(file)) continue;
+        if (this.#pending.has(file)) continue;
+        pending.push(file);
+      }
+      for (const file of pending) this.#pending.add(file);
+      return pending;
+    });
     if (toInspect.length === 0) return;
 
     const epoch = this.#epoch;
-    for (const file of toInspect) this.#pending.add(file);
     for (const batch of chunkFiles(toInspect)) {
       if (epoch !== this.#epoch) return;
       await this.#inspectChunk(batch, epoch);

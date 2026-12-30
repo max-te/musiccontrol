@@ -852,6 +852,8 @@ def inspect_file(
 
     try:
         head = _read_exact(reader, 16)
+        if not head:
+            return _build_report(path, "unreadable", "unknown", exclusion=exclusion)
         if head.startswith(b"ID3"):
             source: FileReader = _PrefixedReader(head[10:], reader) if len(head) > 10 else reader
             state = _ParseState(source, "mp3")
@@ -945,7 +947,10 @@ def inspect_file(
     except Exception:
         return _build_report(path, "error", "unknown", exclusion=exclusion)
     finally:
-        reader.close()
+        try:
+            reader.close()
+        except Exception:
+            pass
 
 
 def inspect_tags(

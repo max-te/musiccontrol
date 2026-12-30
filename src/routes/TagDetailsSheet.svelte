@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { getServices } from '../app/context';
   import { isInsideMusicSource } from '../lib/files/paths';
   import type { TagReport } from '../lib/files/tag-inspector.svelte';
@@ -18,17 +19,21 @@
       !isInsideMusicSource(file.path, musicSources.value ?? []),
   );
   const isInspecting = $derived(file ? tagInspector.isInspecting(file.path) : false);
-  const showLoading = $derived(
-    file !== null && report === undefined && (isInspecting || tagInspector.available),
+  const showLoading = $derived(file !== null && report === undefined && isInspecting);
+  const showLoadError = $derived(
+    file !== null && report === undefined && !isInspecting && tagInspector.available,
   );
   const banner = $derived(report ? statusBanner(report) : null);
 
   $effect(() => (file ? musicSources.watch() : undefined));
   $effect(() => {
     if (!file || !tagInspector.available) return;
-    if (tagInspector.reportFor(file.path) !== undefined) return;
-    if (tagInspector.isInspecting(file.path)) return;
-    void tagInspector.inspect([file.path]);
+    const path = file.path;
+    untrack(() => {
+      if (tagInspector.reportFor(path) !== undefined) return;
+      if (tagInspector.isInspecting(path)) return;
+      void tagInspector.inspect([path]);
+    });
   });
 
   function statusBanner(current: TagReport): string | null {
@@ -129,6 +134,8 @@
     {/if}
     {#if showLoading}
       <p class="loading">{m.tag_details_loading()}</p>
+    {:else if showLoadError}
+      <p class="banner error" role="status">{m.tag_details_read_error()}</p>
     {/if}
 
     {#if report}
@@ -162,31 +169,33 @@
         </div>
       </dl>
 
-      <dl class="fields">
-        {#each fields as field (field.key)}
-          <div
-            class={[
-              'row',
-              {
-                'missing-title':
-                  (field.value === null || field.value === '') && field.requiredByKodi,
-              },
-            ]}
-          >
-            <dt>{field.label}</dt>
-            <dd>
-              {#if field.value === null || field.value === ''}
-                <span class="missing">{m.tag_details_missing()}</span>
-                {#if field.requiredByKodi}
-                  <span class="hint">{m.tag_details_required_by_kodi()}</span>
+      {#if report.status === 'ok'}
+        <dl class="fields">
+          {#each fields as field (field.key)}
+            <div
+              class={[
+                'row',
+                {
+                  'missing-title':
+                    (field.value === null || field.value === '') && field.requiredByKodi,
+                },
+              ]}
+            >
+              <dt>{field.label}</dt>
+              <dd>
+                {#if field.value === null || field.value === ''}
+                  <span class="missing">{m.tag_details_missing()}</span>
+                  {#if field.requiredByKodi}
+                    <span class="hint">{m.tag_details_required_by_kodi()}</span>
+                  {/if}
+                {:else}
+                  {field.value}
                 {/if}
-              {:else}
-                {field.value}
-              {/if}
-            </dd>
-          </div>
-        {/each}
-      </dl>
+              </dd>
+            </div>
+          {/each}
+        </dl>
+      {/if}
 
       {#if report.presentKeys.length > 0}
         <section class="raw-keys">

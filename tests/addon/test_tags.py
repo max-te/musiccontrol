@@ -868,3 +868,47 @@ def test_playlists_handle_loads_advancedsettings_and_forwards_exists(tmp_path):
     assert final["ok"] is True
     assert final["results"][0]["issues"] == ["excluded_from_scan"]
     assert final["results"][1]["issues"] == ["nomedia"]
+
+
+def test_empty_read_reports_unreadable():
+    report = tags.inspect_file("/empty.mp3", open_map({"/empty.mp3": b""}))
+    assert report["status"] == "unreadable"
+    assert report["container"] == "unknown"
+    assert report["issues"] == ["unreadable"]
+
+
+def test_close_error_does_not_abort_batch():
+    class FailingCloseReader:
+        def __init__(self, data: bytes):
+            self._data = data
+            self._offset = 0
+
+        def read(self, size: int) -> bytes:
+            chunk = self._data[self._offset : self._offset + size]
+            self._offset += len(chunk)
+            return chunk
+
+        def seek(self, offset: int, whence: int = 0) -> int:
+            if whence == 2:
+                self._offset = len(self._data) + offset
+            elif whence == 1:
+                self._offset += offset
+            else:
+                self._offset = offset
+            return self._offset
+
+        def size(self) -> int:
+            return len(self._data)
+
+        def close(self) -> None:
+            raise OSError("close failed")
+
+    files = ["/a.mp3", "/b.mp3"]
+    data = mp3_sync()
+    batches = []
+    results = tags.inspect_tags(files, lambda _p: FailingCloseReader(data), batches.append)
+
+    assert len(results) == 2
+    assert all(r["status"] == "ok" for r in results)
+    assert len(batches) == 1
+

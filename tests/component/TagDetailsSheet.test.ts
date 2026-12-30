@@ -105,7 +105,7 @@ describe('TagDetailsSheet', () => {
     ['unreadable', 'Diese Datei konnte nicht gelesen werden.'],
     ['unsupported', 'Dieses Dateiformat wird für die Tag-Prüfung nicht unterstützt.'],
     ['error', 'Beim Lesen der Tags ist ein Fehler aufgetreten.'],
-  ] as const)('shows a status banner for %s', (status, message) => {
+  ] as const)('shows a status banner without tag fields for %s', (status, message) => {
     const stub = stubServices();
     stub.tagReports.set(sampleFile.path, {
       ...partialReport,
@@ -117,16 +117,22 @@ describe('TagDetailsSheet', () => {
       hasArtwork: false,
     });
 
-    renderWithServices(stub.services, TagDetailsSheet, {
+    const { container } = renderWithServices(stub.services, TagDetailsSheet, {
       file: sampleFile,
       onclose: () => {},
     });
 
     expect(screen.getByText(message)).toBeVisible();
+    expect(container.querySelector('dl.fields')).toBeNull();
+    expect(screen.queryByText('Von Kodi benötigt')).toBeNull();
+    expect(screen.queryByText('Fehlt')).toBeNull();
   });
 
   it('inspects on open when no report is cached and shows loading state', () => {
     const stub = stubServices();
+    stub.tagInspector.inspect.mockImplementation(async () => {
+      stub.tagPending.add(sampleFile.path);
+    });
 
     renderWithServices(stub.services, TagDetailsSheet, {
       file: sampleFile,
@@ -135,6 +141,18 @@ describe('TagDetailsSheet', () => {
 
     expect(stub.tagInspector.inspect).toHaveBeenCalledExactlyOnceWith([sampleFile.path]);
     expect(screen.getByText('Audio-Tags werden gelesen…')).toBeVisible();
+  });
+
+  it('shows failure banner instead of loading state when inspection finishes without a report', () => {
+    const stub = stubServices();
+
+    renderWithServices(stub.services, TagDetailsSheet, {
+      file: sampleFile,
+      onclose: () => {},
+    });
+
+    expect(screen.queryByText('Audio-Tags werden gelesen…')).toBeNull();
+    expect(screen.getByText('Beim Lesen der Tags ist ein Fehler aufgetreten.')).toBeVisible();
   });
 
   it('shows loading state without re-requesting while inspection is already pending', () => {
