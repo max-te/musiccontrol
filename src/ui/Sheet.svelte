@@ -32,6 +32,15 @@
     return () => sheet.removeEventListener('touchmove', ontouchmove);
   });
 
+  /* Portal to document.body so sheets inside isolated route containers (e.g. TagDetailsSheet)
+     stack above the fixed player bar, sidebar, and queue panel. */
+  $effect(() => {
+    const sheet = dialog;
+    if (!sheet || sheet.parentNode === document.body) return;
+    document.body.appendChild(sheet);
+    return () => sheet.remove();
+  });
+
   $effect(() => {
     if (!open) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;

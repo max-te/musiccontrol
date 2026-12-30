@@ -21,6 +21,15 @@ describe('Sheet', () => {
     expect(screen.getByRole('dialog', { name: 'Läuft gerade' })).toHaveTextContent('Inhalt');
   });
 
+  it('portals the dialog to document.body and removes it on unmount', () => {
+    const view = render(Sheet, { open: true, label: 'Tag-Details', onclose: vi.fn(), children });
+    const dialog = screen.getByRole('dialog', { name: 'Tag-Details' });
+    expect(dialog.parentNode).toBe(document.body);
+    expect(dialog.parentNode).not.toBe(view.container);
+    view.unmount();
+    expect(dialog.isConnected).toBe(false);
+  });
+
   it('is hidden from the accessibility tree when closed', () => {
     render(Sheet, { open: false, label: 'Läuft gerade', onclose: vi.fn(), children });
     expect(screen.queryByRole('dialog')).toBeNull();
