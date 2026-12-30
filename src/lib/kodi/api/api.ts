@@ -485,10 +485,12 @@ export class KodiApi {
     return result.sources ?? [];
   }
 
-  /** Library roots registered in Kodi's music database (excludes browsable-only sources). */
-  async getLibrarySources(): Promise<KodiSource[]> {
-    const result = await this.#rpc.call<{ sources?: KodiSource[] }>('AudioLibrary.GetSources', {});
-    return result.sources ?? [];
+  /** All song file paths currently indexed in Kodi's music library. */
+  async getSongFiles(): Promise<string[]> {
+    const result = await this.#rpc.call<{ songs?: { file: string }[] }>('AudioLibrary.GetSongs', {
+      properties: ['file'],
+    });
+    return (result.songs ?? []).map((song) => song.file);
   }
 
   async getDirectory(directory: string): Promise<KodiDirectoryEntry[]> {

@@ -146,6 +146,45 @@ export function isInsideMusicSource(path: string, sources: readonly MusicSource[
   return matchingSource(archive ? archive.inner : path, expandSourcePaths(sources)) !== null;
 }
 
+function commonDirectory(a: string, b: string, sep: '/' | '\\'): string {
+  const partsA = normalizeForComparison(a).split(/[/\\]/);
+  const partsB = normalizeForComparison(b).split(/[/\\]/);
+  const limit = Math.min(partsA.length, partsB.length);
+  let shared = 0;
+  while (shared < limit && partsA[shared] === partsB[shared]) shared++;
+  const joined = partsA.slice(0, shared).join(sep);
+  if (!joined) return sep;
+  return joined.endsWith(':') ? `${joined}${sep}` : `${joined}${sep}`;
+}
+
+/**
+ * Derives actual library roots from configured music sources and indexed song files.
+ * Kodi's `AudioLibrary.GetSources` includes unscanned `sources.xml` entries, so we drop
+ * sources with zero indexed songs and narrow each remaining source to the deepest common
+ * directory of its indexed songs (unwrapping archive URIs first).
+ */
+export function deriveLibraryRoots(
+  sources: readonly MusicSource[],
+  songFiles: readonly string[],
+): MusicSource[] {
+  const expanded = expandSourcePaths(sources);
+  const lcaByPath = new Map<string, MusicSource>();
+  for (const file of songFiles) {
+    const archive = parseArchivePath(file);
+    const target = archive ? archive.inner : file;
+    const source = matchingSource(target, expanded);
+    if (!source) continue;
+    const dir = directoryOf(target);
+    if (!dir) continue;
+    const current = lcaByPath.get(source.path);
+    const nextPath = current ? commonDirectory(current.path, dir, separatorOf(source.path)) : dir;
+    // Never narrow below the source's own base or expand above it.
+    const clamped = matchingSource(nextPath, [source]) ? nextPath : source.path;
+    lcaByPath.set(source.path, { path: clamped, label: source.label });
+  }
+  return [...lcaByPath.values()];
+}
+
 export function parentFolder(path: string, sources: readonly MusicSource[]): string | null {
   const archive = parseArchivePath(path);
   if (archive) {

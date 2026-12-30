@@ -608,16 +608,20 @@ describe('KodiApi folder browsing', () => {
     await expect(new KodiApi(empty).getMusicSources()).resolves.toEqual([]);
   });
 
-  it('getLibrarySources calls AudioLibrary.GetSources without media param', async () => {
-    const rpc = new FakeRpc().respond('AudioLibrary.GetSources', {
-      sources: [{ file: '/music/', label: 'Music', sourceid: 1 }],
+  it('getSongFiles calls AudioLibrary.GetSongs with file property', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetSongs', {
+      songs: [{ file: '/music/a.mp3' }, { file: '/music/b.flac' }],
     });
-    await expect(new KodiApi(rpc).getLibrarySources()).resolves.toEqual([
-      { file: '/music/', label: 'Music', sourceid: 1 },
+    await expect(new KodiApi(rpc).getSongFiles()).resolves.toEqual([
+      '/music/a.mp3',
+      '/music/b.flac',
     ]);
-    expect(rpc.calls[0]).toEqual({ method: 'AudioLibrary.GetSources', params: {} });
-    const empty = new FakeRpc().respond('AudioLibrary.GetSources', {});
-    await expect(new KodiApi(empty).getLibrarySources()).resolves.toEqual([]);
+    expect(rpc.calls[0]).toEqual({
+      method: 'AudioLibrary.GetSongs',
+      params: { properties: ['file'] },
+    });
+    const empty = new FakeRpc().respond('AudioLibrary.GetSongs', {});
+    await expect(new KodiApi(empty).getSongFiles()).resolves.toEqual([]);
   });
 
   it('getDirectory calls Files.GetDirectory with folder properties', async () => {

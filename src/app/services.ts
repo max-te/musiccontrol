@@ -156,7 +156,7 @@ export function createServices(win: Window = window): Services {
   const tagInspector = new TagInspector(api, { connection });
   const musicSources = live(() => filesService.getSources(), { on: [reconnected] });
   const librarySources = live(() => filesService.getLibrarySources(), {
-    on: [reconnected, scanFinished],
+    on: [libraryChanged, reconnected],
   });
   const detailOptions = {
     on: [libraryChanged, reconnected],

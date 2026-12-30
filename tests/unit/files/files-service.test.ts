@@ -21,17 +21,58 @@ describe('FilesService', () => {
     ]);
   });
 
-  it('lists and sorts library sources', async () => {
-    const rpc = new FakeRpc().respond('AudioLibrary.GetSources', {
+  it('derives library sources from tracksByFile when available without calling GetSongs', async () => {
+    const rpc = new FakeRpc().respond('Files.GetSources', {
       sources: [
-        { file: '/music/b/', label: 'B', sourceid: 2 },
-        { file: '/music/a/', label: 'A', sourceid: 1 },
+        { file: 'http://host/music/', label: 'Music' },
+        { file: 'dav://nas/', label: 'media davs' },
       ],
     });
+    const track: Track = {
+      id: kodiTrackId(1),
+      title: 'A',
+      displayArtist: 'B',
+      albumId: kodiAlbumId(1),
+      albumTitle: 'C',
+      disc: 1,
+      trackNumber: 1,
+      duration: 60,
+    };
+    const service = new FilesService(
+      new KodiApi(rpc),
+      async () =>
+        new Map([
+          ['http://host/music/Rock/01.mp3', track],
+          ['http://host/music/Jazz/02.mp3', track],
+        ]),
+    );
+    expect(await service.getLibrarySources()).toEqual([
+      { path: 'http://host/music/', label: 'Music' },
+    ]);
+    expect(rpc.calls.map((call) => call.method)).toEqual(['Files.GetSources']);
+  });
+
+  it('falls back to AudioLibrary.GetSongs when no mirror is loaded', async () => {
+    const rpc = new FakeRpc()
+      .respond('Files.GetSources', {
+        sources: [
+          { file: 'http://host/music/', label: 'Music' },
+          { file: 'dav://nas/', label: 'media davs' },
+        ],
+      })
+      .respond('AudioLibrary.GetSongs', {
+        songs: [
+          { file: 'http://host/music/Rock/01.mp3' },
+          { file: 'http://host/music/Jazz/02.mp3' },
+        ],
+      });
     const service = new FilesService(new KodiApi(rpc));
     expect(await service.getLibrarySources()).toEqual([
-      { path: '/music/a/', label: 'A' },
-      { path: '/music/b/', label: 'B' },
+      { path: 'http://host/music/', label: 'Music' },
+    ]);
+    expect(rpc.calls.map((call) => call.method)).toEqual([
+      'Files.GetSources',
+      'AudioLibrary.GetSongs',
     ]);
   });
 
