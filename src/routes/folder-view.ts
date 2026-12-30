@@ -1,5 +1,17 @@
+import type { TagReport } from '../lib/files/tag-inspector.svelte';
 import type { FolderFile } from '../lib/files/types';
 import type { PlayableItem } from '../lib/playback/start-tracks';
+
+export const AUTO_INSPECT_LIMIT = 25;
+
+export type DiagnosticLabels = {
+  noTags: string;
+  missingTitle: string;
+  truncatedNoTitle: string;
+  unreadable: string;
+  unsupported: string;
+  hasTags: string;
+};
 
 export function playableItemOfFile(file: FolderFile): PlayableItem {
   return file.songId !== null ? { songid: file.songId } : { file: file.path };
@@ -10,9 +22,42 @@ function tagSummary(file: FolderFile): string {
   return [file.tagArtist, titleOrAlbum].filter(Boolean).join(' — ');
 }
 
-export function fileSubtitle(file: FolderFile, notInLibraryLabel: string): string {
+export function fileSubtitle(
+  file: FolderFile,
+  notInLibraryLabel: string,
+  report?: TagReport,
+  diagnostics?: DiagnosticLabels,
+): string {
   const tags = tagSummary(file);
   if (file.songId !== null) return tags;
+  if (report && diagnostics) {
+    if (
+      report.issues.includes('unreadable') ||
+      report.issues.includes('read_error') ||
+      report.status === 'unreadable' ||
+      report.status === 'error'
+    ) {
+      return `${notInLibraryLabel} · ${diagnostics.unreadable}`;
+    }
+    if (report.issues.includes('unsupported_format') || report.status === 'unsupported') {
+      return `${notInLibraryLabel} · ${diagnostics.unsupported}`;
+    }
+    if (report.issues.includes('no_tags')) {
+      return `${notInLibraryLabel} · ${diagnostics.noTags}`;
+    }
+    if (report.truncated && !report.tags.title) {
+      return `${notInLibraryLabel} · ${diagnostics.truncatedNoTitle}`;
+    }
+    if (!report.tags.title) {
+      const found = [report.tags.artist, report.tags.album].filter(Boolean).join(' — ');
+      return found
+        ? `${notInLibraryLabel} · ${diagnostics.missingTitle} · ${found}`
+        : `${notInLibraryLabel} · ${diagnostics.missingTitle}`;
+    }
+    if (report.status === 'ok') {
+      return `${notInLibraryLabel} · ${diagnostics.hasTags}`;
+    }
+  }
   return tags ? `${notInLibraryLabel} · ${tags}` : notInLibraryLabel;
 }
 

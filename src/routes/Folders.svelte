@@ -22,13 +22,20 @@
   import { withErrorToast } from '../ui/toasts.svelte';
   import BackButton from './BackButton.svelte';
   import { enqueueItemActions } from './enqueue';
-  import { fileSubtitle, playableItemOfFile, unscannedCount } from './folder-view';
+  import {
+    AUTO_INSPECT_LIMIT,
+    fileSubtitle,
+    playableItemOfFile,
+    unscannedCount,
+    type DiagnosticLabels,
+  } from './folder-view';
   import LibrarySectionTitle from './LibrarySectionTitle.svelte';
   import TrackMenu, { type TrackMenuTarget } from './TrackMenu.svelte';
 
   let { path }: { path: string | null } = $props();
 
-  const { musicSources, folder, playback, queue, connection, artwork } = getServices();
+  const { musicSources, folder, playback, queue, connection, artwork, tagInspector } =
+    getServices();
   const uid = $props.id();
 
   const currentFolder = $derived(path === null ? null : folder(path));
@@ -37,6 +44,19 @@
   const crumbs = $derived(path === null ? [] : breadcrumbsFor(path, sources, m.nav_folders()));
   const title = $derived(path === null ? m.nav_folders() : displayName(path));
   const canControl = $derived(connection.status === 'connected');
+  const unscannedPaths = $derived(
+    currentFolder?.value
+      ? currentFolder.value.files.filter((f) => f.songId === null).map((f) => f.path)
+      : [],
+  );
+  const diagnosticLabels = $derived<DiagnosticLabels>({
+    noTags: m.folders_tag_no_tags(),
+    missingTitle: m.folders_tag_missing_title(),
+    truncatedNoTitle: m.folders_tag_truncated_no_title(),
+    unreadable: m.folders_tag_unreadable(),
+    unsupported: m.folders_tag_unsupported(),
+    hasTags: m.folders_tag_has_tags(),
+  });
 
   let fileMenu = $state<TrackMenuTarget | null>(null);
   let folderMenu = $state<{ files: readonly FolderFile[]; trigger: HTMLElement | null } | null>(
@@ -45,6 +65,15 @@
 
   $effect(() => musicSources.watch());
   $effect(() => currentFolder?.watch());
+  $effect(() => {
+    if (
+      tagInspector.available &&
+      unscannedPaths.length > 0 &&
+      unscannedPaths.length <= AUTO_INSPECT_LIMIT
+    ) {
+      void tagInspector.inspect(unscannedPaths);
+    }
+  });
 
   function countText(files: readonly FolderFile[]): string {
     const total =
@@ -106,6 +135,16 @@
         <Shuffle size={20} aria-hidden="true" />
         {m.album_shuffle()}
       </button>
+      {#if tagInspector.available && unscannedPaths.length > AUTO_INSPECT_LIMIT}
+        <button
+          type="button"
+          class="button"
+          disabled={tagInspector.inspectingCount > 0}
+          onclick={() => void tagInspector.inspect(unscannedPaths)}
+        >
+          {tagInspector.inspectingCount > 0 ? m.folders_checking_tags() : m.folders_check_tags()}
+        </button>
+      {/if}
       <IconButton
         label={m.more_actions()}
         disabled={!canControl || data.files.length === 0}
@@ -160,7 +199,12 @@
             <span class="text">
               <span class="name" id="{uid}-file-{index}">{file.filename}</span>
               <span class={['sub', { unscanned: file.songId === null }]}>
-                {fileSubtitle(file, m.folders_not_in_library())}
+                {fileSubtitle(
+                  file,
+                  m.folders_not_in_library(),
+                  tagInspector.reportFor(file.path),
+                  diagnosticLabels,
+                )}
               </span>
             </span>
             {#if file.duration > 0}

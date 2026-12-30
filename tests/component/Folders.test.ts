@@ -188,4 +188,94 @@ describe('Folders directory view', () => {
     await screen.findByText('02_demo.mp3');
     expect(screen.getByText('/other/dir/')).toBeVisible();
   });
+
+  it('auto-inspects unscanned files on WebSocket when count is at or below the limit', async () => {
+    const stub = stubServices();
+    stub.connection.mode = 'websocket';
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue(listing);
+    renderWithServices(stub.services, Folders, { path: '/music/Rock/' });
+
+    await screen.findByText('02_demo.mp3');
+    expect(stub.tagInspector.inspect).toHaveBeenCalledWith(['/music/Rock/02_demo.mp3']);
+    expect(screen.queryByRole('button', { name: 'Tags prüfen' })).toBeNull();
+  });
+
+  it('shows a manual Check tags button above 25 unscanned files and inspects on click', async () => {
+    const manyFiles: FolderFile[] = Array.from({ length: 26 }, (_, i) => ({
+      path: `/music/Big/track_${i}.mp3`,
+      filename: `track_${i}.mp3`,
+      duration: 120,
+      tagTitle: '',
+      tagArtist: '',
+      tagAlbum: '',
+      track: null,
+      songId: null,
+      albumId: null,
+      artists: [],
+    }));
+    const stub = stubServices();
+    stub.connection.mode = 'websocket';
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue({
+      path: '/music/Big/',
+      dirs: [],
+      files: manyFiles,
+    });
+    renderWithServices(stub.services, Folders, { path: '/music/Big/' });
+
+    const button = await screen.findByRole('button', { name: 'Tags prüfen' });
+    expect(stub.tagInspector.inspect).not.toHaveBeenCalled();
+
+    await fireEvent.click(button);
+    expect(stub.tagInspector.inspect).toHaveBeenCalledWith(manyFiles.map((f) => f.path));
+  });
+
+  it('does not inspect or show Check tags button when connected over HTTP', async () => {
+    const stub = stubServices();
+    stub.connection.mode = 'http';
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue({
+      path: '/music/Rock/',
+      dirs: [],
+      files: [unscannedFile],
+    });
+    renderWithServices(stub.services, Folders, { path: '/music/Rock/' });
+
+    await screen.findByText('02_demo.mp3');
+    expect(stub.tagInspector.inspect).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Tags prüfen' })).toBeNull();
+  });
+
+  it('renders diagnostic subtitle from tagInspector report', async () => {
+    const stub = stubServices();
+    stub.connection.mode = 'websocket';
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue(listing);
+    stub.tagReports.set('/music/Rock/02_demo.mp3', {
+      file: '/music/Rock/02_demo.mp3',
+      status: 'ok',
+      container: 'mp3',
+      tagFormats: ['id3v2.3'],
+      tags: {
+        title: null,
+        artist: 'Chip',
+        albumArtist: null,
+        album: 'Retro',
+        track: null,
+        disc: null,
+        year: null,
+        genre: null,
+      },
+      presentKeys: ['TPE1', 'TALB'],
+      issues: ['missing_title'],
+      truncated: false,
+      hasArtwork: false,
+    });
+    renderWithServices(stub.services, Folders, { path: '/music/Rock/' });
+
+    expect(
+      await screen.findByText('Nicht in der Bibliothek · Titel fehlt · Chip — Retro'),
+    ).toBeVisible();
+  });
 });
