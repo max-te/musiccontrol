@@ -102,6 +102,15 @@ describe('parentFolder', () => {
       { label: 'Rock', path: '/music/Rock/' },
     ]);
   });
+
+  it('unwraps archive roots and subfolders for parent navigation', () => {
+    const httpSources: MusicSource[] = [{ path: 'http://elec/music/', label: 'Music Library' }];
+    const zipRoot = 'zip://http%3a%2f%2felec%2fmusic%2fUnsorted%2fblackguards.zip/';
+    const zipSub = `${zipRoot}Blackguards Original Soundtrack/`;
+    expect(parentFolder(zipSub, httpSources)).toBe(zipRoot);
+    expect(parentFolder(zipRoot, httpSources)).toBe('http://elec/music/Unsorted/');
+    expect(parentFolder('zip://%2fvar%2fmusic%2fmix.zip/', sources)).toBe('/var/music/');
+  });
 });
 
 describe('breadcrumbsFor', () => {
@@ -151,6 +160,19 @@ describe('breadcrumbsFor', () => {
       },
     ]);
   });
+
+  it('builds breadcrumbs across archive boundaries', () => {
+    const httpSources: MusicSource[] = [{ path: 'http://elec/music/', label: 'Music Library' }];
+    const zipRoot = 'zip://http%3a%2f%2felec%2fmusic%2fUnsorted%2fblackguards.zip/';
+    const zipSub = `${zipRoot}Blackguards Original Soundtrack/`;
+    expect(breadcrumbsFor(zipSub, httpSources, 'Ordner')).toEqual([
+      { label: 'Ordner', path: null },
+      { label: 'Music Library', path: 'http://elec/music/' },
+      { label: 'Unsorted', path: 'http://elec/music/Unsorted/' },
+      { label: 'blackguards.zip', path: zipRoot },
+      { label: 'Blackguards Original Soundtrack', path: zipSub },
+    ]);
+  });
 });
 
 describe('displayName', () => {
@@ -163,6 +185,12 @@ describe('displayName', () => {
     ['http://elec/music/100% Rock/', '100% Rock'],
     ['/music/100%20Pure/', '100%20Pure'],
     ['smb://nas/music/My%20Track.mp3', 'My%20Track.mp3'],
+    ['zip://http%3a%2f%2felec%2fmusic%2fUnsorted%2fblackguards_ost.zip/', 'blackguards_ost.zip'],
+    ['zip://http%3a%2f%2felec%2fmusic%2fUnsorted%2fMy%2520OST.zip/', 'My OST.zip'],
+    [
+      'zip://http%3a%2f%2felec%2fmusic%2fUnsorted%2fblackguards_ost.zip/Blackguards Original Soundtrack/',
+      'Blackguards Original Soundtrack',
+    ],
   ])('%s -> %s', (input, expected) => {
     expect(displayName(input)).toBe(expected);
   });

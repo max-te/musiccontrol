@@ -2,6 +2,16 @@ import type { Breadcrumb, MusicSource } from './types';
 
 const PLAYLIST_EXTENSIONS = ['.m3u', '.m3u8', '.pls', '.xsp', '.cue'];
 const URL_ENCODED_SCHEME = /^(?:https?|davs?):\/\//i;
+const ARCHIVE_SCHEME = /^(?:zip|rar|tar|gz|bz2|7z):\/\//i;
+
+type ArchivePath = {
+  /** Archive root URI including trailing slash, e.g. `zip://http%3a%2f%2f...zip/`. */
+  prefix: string;
+  /** Decoded path of the archive file itself. */
+  inner: string;
+  /** Entry path inside the archive without leading or trailing separators. */
+  entry: string;
+};
 
 function decodeSegment(segment: string): string {
   try {
@@ -9,6 +19,21 @@ function decodeSegment(segment: string): string {
   } catch {
     return segment;
   }
+}
+
+function parseArchivePath(path: string): ArchivePath | null {
+  const match = ARCHIVE_SCHEME.exec(path);
+  if (!match) return null;
+  const scheme = match[0];
+  const rest = path.slice(scheme.length);
+  const slash = rest.search(/[/\\]/);
+  const encodedInner = slash >= 0 ? rest.slice(0, slash) : rest;
+  const entry = slash >= 0 ? stripTrailingSeparators(rest.slice(slash + 1)) : '';
+  return {
+    prefix: `${scheme}${encodedInner}/`,
+    inner: decodeSegment(encodedInner),
+    entry,
+  };
 }
 
 function stripTrailingSeparators(path: string): string {
@@ -39,6 +64,10 @@ export function basename(path: string): string {
 }
 
 export function displayName(path: string): string {
+  const archive = parseArchivePath(path);
+  if (archive) {
+    return archive.entry ? basename(archive.entry) : displayName(archive.inner);
+  }
   const name = basename(path);
   return URL_ENCODED_SCHEME.test(path) ? decodeSegment(name) : name;
 }
@@ -91,6 +120,15 @@ function matchingSource(path: string, sources: readonly MusicSource[]): MusicSou
 }
 
 export function parentFolder(path: string, sources: readonly MusicSource[]): string | null {
+  const archive = parseArchivePath(path);
+  if (archive) {
+    if (!archive.entry) {
+      const innerDir = directoryOf(archive.inner);
+      return innerDir && matchingSource(innerDir, sources) ? innerDir : null;
+    }
+    const parentEntry = directoryOf(archive.entry);
+    return parentEntry ? `${archive.prefix}${parentEntry}` : archive.prefix;
+  }
   const source = matchingSource(path, sources);
   if (!source) return null;
   if (sameFolderPath(path, source.path)) return null;
@@ -102,6 +140,24 @@ export function breadcrumbsFor(
   sources: readonly MusicSource[],
   rootLabel: string,
 ): Breadcrumb[] {
+  const archive = parseArchivePath(path);
+  if (archive) {
+    const innerDir = directoryOf(archive.inner);
+    const crumbs: Breadcrumb[] =
+      innerDir && matchingSource(innerDir, sources)
+        ? breadcrumbsFor(innerDir, sources, rootLabel)
+        : [{ label: rootLabel, path: null }];
+    crumbs.push({ label: displayName(archive.inner), path: archive.prefix });
+    if (archive.entry) {
+      const parts = archive.entry.split(/[/\\]/).filter(Boolean);
+      let current = archive.prefix;
+      for (const part of parts) {
+        current = `${current}${part}/`;
+        crumbs.push({ label: part, path: current });
+      }
+    }
+    return crumbs;
+  }
   const source = matchingSource(path, sources);
   const encoded = URL_ENCODED_SCHEME.test(path);
   if (!source) return [{ label: encoded ? decodeSegment(path) : path, path }];

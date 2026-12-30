@@ -182,4 +182,42 @@ describe('mapDirectory', () => {
     expect(result.files[0]?.path).toBe('http://elec/music/01%20Space%20Cruise.flac');
     expect(result.files[0]?.filename).toBe('01 Space Cruise.flac');
   });
+
+  it('unwraps and sorts zip archive directory entries in their parent listing', () => {
+    const result = mapDirectory(
+      'http://elec/music/Unsorted/',
+      [
+        {
+          file: 'http://elec/music/Unsorted/Koi%20no%20Uta/',
+          filetype: 'directory',
+          label: 'Koi no Uta',
+        },
+        {
+          file: 'zip://http%3a%2f%2felec%2fmusic%2fUnsorted%2fblackguards_ost.zip/',
+          filetype: 'directory',
+          label: 'blackguards_ost.zip',
+        },
+        {
+          file: 'http://elec/music/Unsorted/Hinamatsuri/',
+          filetype: 'directory',
+          label: 'Hinamatsuri',
+        },
+      ],
+      null,
+    );
+    expect(result.dirs).toEqual([
+      {
+        path: 'zip://http%3a%2f%2felec%2fmusic%2fUnsorted%2fblackguards_ost.zip/',
+        name: 'blackguards_ost.zip',
+      },
+      {
+        path: 'http://elec/music/Unsorted/Hinamatsuri/',
+        name: 'Hinamatsuri',
+      },
+      {
+        path: 'http://elec/music/Unsorted/Koi%20no%20Uta/',
+        name: 'Koi no Uta',
+      },
+    ]);
+  });
 });
