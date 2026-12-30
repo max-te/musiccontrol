@@ -100,9 +100,10 @@ class XbmcVfsReader:
 
     def seek(self, offset: int, whence: int = 0) -> object:
         try:
-            return self._file.seek(offset, whence)  # type: ignore[attr-defined]
+            result = self._file.seek(offset, whence)  # type: ignore[attr-defined]
         except (OSError, ValueError, TypeError, AttributeError):
             return False
+        return result if _seek_succeeded(result) else False
 
     def size(self) -> int:
         try:
@@ -193,12 +194,20 @@ def _clean_text(value: str | None) -> str | None:
     return " / ".join(parts)[:MAX_FIELD_LENGTH]
 
 
+def _seek_succeeded(result: object) -> bool:
+    if isinstance(result, bool):
+        return result
+    if isinstance(result, int):
+        return result >= 0
+    return True
+
+
 def _try_seek(reader: FileReader, offset: int, whence: int = os.SEEK_SET) -> bool:
     try:
         result = reader.seek(offset, whence)
     except (OSError, ValueError, TypeError, AttributeError):
         return False
-    return result is not False
+    return _seek_succeeded(result)
 
 
 def _try_size(reader: FileReader) -> int:
@@ -332,8 +341,11 @@ def _parse_id3v2(state: _ParseState, header: bytes) -> None:
             state.truncated = True
             return
         skip_ext = max(0, ext_size - 4) if major == 4 else ext_size
+        if pos + 4 + skip_ext > tag_end:
+            state.truncated = True
+            return
         ok, pos = _skip_payload(state, pos + 4, skip_ext)
-        if not ok or pos > tag_end:
+        if not ok:
             state.truncated = True
             return
 
@@ -514,6 +526,7 @@ def _read_mp4_box_header(state: _ParseState, pos: int, limit: int) -> tuple[str,
         state.truncated = True
         return None
     if not _try_seek(state.reader, pos, os.SEEK_SET):
+        state.truncated = True
         return None
     header = _read_exact(state.reader, 8)
     state.bytes_read += len(header)
@@ -731,7 +744,7 @@ class _PrefixedReader:
 
     def seek(self, offset: int, whence: int = 0) -> object:
         result = self._reader.seek(offset, whence)
-        if result is not False:
+        if _seek_succeeded(result):
             self._offset = len(self._prefix)
         return result
 

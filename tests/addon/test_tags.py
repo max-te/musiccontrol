@@ -143,9 +143,10 @@ class BytesReader:
 
 
 class NonSeekableReader:
-    def __init__(self, data: bytes, *, raise_seek: bool = True, fake_size: int = -1):
+    def __init__(self, data: bytes, *, raise_seek: bool = True, seek_result: object = False, fake_size: int = -1):
         self._buf = io.BytesIO(data)
         self._raise_seek = raise_seek
+        self._seek_result = seek_result
         self._fake_size = fake_size
         self.closed = False
 
@@ -155,7 +156,7 @@ class NonSeekableReader:
     def seek(self, offset: int, whence: int = 0) -> object:
         if self._raise_seek:
             raise OSError("not seekable")
-        return False
+        return self._seek_result
 
     def size(self) -> int:
         return self._fake_size
@@ -343,13 +344,45 @@ def test_mp3_truncated_and_oversized_frame_bounds():
     assert r_d["status"] == "ok"
     assert r_d["truncated"] is True
 
+    # (e) Extended header claiming size past tag_end stops before skipping
+    ext_v23 = b"ID3\x03\x00\x40" + synchsafe(20) + struct.pack(">I", 500) + (b"\x00" * 16)
+    r_e = tags.inspect_file("/e.mp3", open_map({"/e.mp3": ext_v23}))
+    assert r_e["status"] == "ok"
+    assert r_e["truncated"] is True
+
+    ext_v24 = b"ID3\x04\x00\x40" + synchsafe(20) + synchsafe(25) + (b"\x00" * 16)
+    r_f = tags.inspect_file("/f.mp3", open_map({"/f.mp3": ext_v24}))
+    assert r_f["status"] == "ok"
+    assert r_f["truncated"] is True
+
+    # (f) Extended header past tag_end must not even attempt to seek/skip
+    class TrackingReader(BytesReader):
+        def __init__(self, data: bytes):
+            super().__init__(data)
+            self.seeks: list[tuple[int, int]] = []
+
+        def seek(self, offset: int, whence: int = 0) -> int:
+            self.seeks.append((offset, whence))
+            return super().seek(offset, whence)
+
+    tracker = TrackingReader(ext_v23 + mp3_sync(512))
+    r_g = tags.inspect_file("/g.mp3", lambda _p: tracker)
+    assert r_g["status"] == "ok"
+    assert r_g["truncated"] is True
+    # Only the ID3v1 tail seek may occur; no seek for the oversized extended header.
+    assert all(offset != 14 + 500 for offset, _ in tracker.seeks)
+
 
 def test_non_seekable_reader_degrades_gracefully():
     pic_payload = b"\x00PNG\x00\x00" + (b"P" * 4096)
     frames = id3v22_frame("PIC", pic_payload) + id3v22_text("TT2", "Stream Song") + id3v22_text("TP1", "Stream Artist")
     data = build_id3v2(2, frames) + mp3_sync() + build_id3v1(album="Tail Album")
 
-    for kwargs in [{"raise_seek": True, "fake_size": -1}, {"raise_seek": False, "fake_size": 0}]:
+    for kwargs in [
+        {"raise_seek": True, "fake_size": -1},
+        {"raise_seek": False, "seek_result": False, "fake_size": 0},
+        {"raise_seek": False, "seek_result": -1, "fake_size": len(data)},
+    ]:
         reader = NonSeekableReader(data, **kwargs)
         report = tags.inspect_file("http://stream/song.mp3", lambda _p, r=reader: r)
         assert report["status"] == "ok"
@@ -361,6 +394,16 @@ def test_non_seekable_reader_degrades_gracefully():
         assert report["tags"]["album"] is None
         assert report["truncated"] is False
         assert reader.closed is True
+
+
+def test_non_seekable_m4a_marks_truncated():
+    ftyp = mp4_box("ftyp", b"M4A \x00\x00\x00\x00M4A mp42")
+    reader = NonSeekableReader(ftyp + b"\x00" * 64, raise_seek=False, seek_result=-1, fake_size=-1)
+    report = tags.inspect_file("http://stream/song.m4a", lambda _p: reader)
+    assert report["status"] == "ok"
+    assert report["container"] == "m4a"
+    assert report["truncated"] is True
+    assert reader.closed is True
 
 
 def test_flac_vorbis_comment_and_picture():
@@ -623,3 +666,13 @@ def test_xbmcvfs_reader_wraps_file_methods(monkeypatch):
     reader.seek(0)
     assert reader.read(8) == b"ID3hello"
     reader.close()
+
+    # Negative seek sentinel (-1) from xbmcvfs.File is normalized to False.
+    class UnseekableVfsFile(FakeVfsFile):
+        def seek(self, offset: int, whence: int = 0) -> int:
+            return -1
+
+    monkeypatch.setitem(sys.modules, "xbmcvfs", types.SimpleNamespace(File=UnseekableVfsFile))
+    unseekable = tags.open_xbmcvfs_file("/music/stream.mp3")
+    assert unseekable.seek(4) is False
+    unseekable.close()
