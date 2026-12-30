@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import {
+  basename,
+  breadcrumbsFor,
+  directoryOf,
+  isPlaylistFile,
+  parentFolder,
+  sameFolderPath,
+} from '../../../src/lib/files/paths';
+import type { MusicSource } from '../../../src/lib/files/types';
+
+const sources: MusicSource[] = [
+  { path: 'smb://nas/music/', label: 'NAS Music' },
+  { path: 'smb://nas/music/hi-res/', label: 'Hi-Res' },
+  { path: '/var/music/', label: 'Local' },
+  { path: 'C:\\Music\\', label: 'Windows' },
+];
+
+describe('basename', () => {
+  it.each([
+    ['/music/Artist/01 track.flac', '01 track.flac'],
+    ['/music/Artist/', 'Artist'],
+    ['C:\\Music\\Album\\02.mp3', '02.mp3'],
+    ['C:\\Music\\Album\\', 'Album'],
+    ['smb://nas/music/Rock/', 'Rock'],
+    ['smb://nas/music/loose.mp3', 'loose.mp3'],
+    ['/', '/'],
+    ['bare.mp3', 'bare.mp3'],
+  ])('%s -> %s', (input, expected) => {
+    expect(basename(input)).toBe(expected);
+  });
+});
+
+describe('directoryOf', () => {
+  it.each([
+    ['/music/Artist/01.flac', '/music/Artist/'],
+    ['C:\\Music\\02.mp3', 'C:\\Music\\'],
+    ['smb://nas/music/loose.mp3', 'smb://nas/music/'],
+    ['/loose.mp3', '/'],
+    ['bare.mp3', null],
+    ['', null],
+  ])('%s -> %s', (input, expected) => {
+    expect(directoryOf(input)).toBe(expected);
+  });
+});
+
+describe('sameFolderPath', () => {
+  it('treats trailing slash differences as equal', () => {
+    expect(sameFolderPath('smb://nas/music', 'smb://nas/music/')).toBe(true);
+    expect(sameFolderPath('/music/Rock/', '/music/Rock')).toBe(true);
+    expect(sameFolderPath('C:\\Music\\', 'C:\\Music')).toBe(true);
+    expect(sameFolderPath('/music/Rock/', '/music/Jazz/')).toBe(false);
+  });
+});
+
+describe('isPlaylistFile', () => {
+  it.each([
+    ['/music/mix.m3u', true],
+    ['/music/mix.M3U8', true],
+    ['/music/mix.pls', true],
+    ['/music/smart.xsp', true],
+    ['/music/disc.cue', true],
+    ['/music/01.mp3', false],
+    ['/music/01.flac', false],
+    ['/music/01.m4a', false],
+    ['/music/m3u/', false],
+  ])('%s -> %s', (input, expected) => {
+    expect(isPlaylistFile(input)).toBe(expected);
+  });
+});
+
+describe('parentFolder', () => {
+  it('returns the parent within a matching source', () => {
+    expect(parentFolder('smb://nas/music/Rock/Album/', sources)).toBe('smb://nas/music/Rock/');
+    expect(parentFolder('smb://nas/music/Rock/', sources)).toBe('smb://nas/music/');
+    expect(parentFolder('C:\\Music\\Rock\\', sources)).toBe('C:\\Music\\');
+  });
+
+  it('returns null at a source root regardless of trailing slash', () => {
+    expect(parentFolder('smb://nas/music/', sources)).toBeNull();
+    expect(parentFolder('smb://nas/music', sources)).toBeNull();
+    expect(parentFolder('smb://nas/music/hi-res/', sources)).toBeNull();
+  });
+
+  it('returns null for a path outside all known sources', () => {
+    expect(parentFolder('/other/folder/sub/', sources)).toBeNull();
+  });
+});
+
+describe('breadcrumbsFor', () => {
+  it('builds breadcrumbs from the longest matching source', () => {
+    expect(breadcrumbsFor('smb://nas/music/Rock/Live/', sources, 'Ordner')).toEqual([
+      { label: 'Ordner', path: null },
+      { label: 'NAS Music', path: 'smb://nas/music/' },
+      { label: 'Rock', path: 'smb://nas/music/Rock/' },
+      { label: 'Live', path: 'smb://nas/music/Rock/Live/' },
+    ]);
+    expect(breadcrumbsFor('smb://nas/music/hi-res/Vinyl/', sources, 'Ordner')).toEqual([
+      { label: 'Ordner', path: null },
+      { label: 'Hi-Res', path: 'smb://nas/music/hi-res/' },
+      { label: 'Vinyl', path: 'smb://nas/music/hi-res/Vinyl/' },
+    ]);
+  });
+
+  it('preserves Windows separators', () => {
+    expect(breadcrumbsFor('C:\\Music\\Jazz\\1959\\', sources, 'Folders')).toEqual([
+      { label: 'Folders', path: null },
+      { label: 'Windows', path: 'C:\\Music\\' },
+      { label: 'Jazz', path: 'C:\\Music\\Jazz\\' },
+      { label: '1959', path: 'C:\\Music\\Jazz\\1959\\' },
+    ]);
+  });
+
+  it('falls back to the raw path when outside all known sources', () => {
+    expect(breadcrumbsFor('/other/music/', sources, 'Ordner')).toEqual([
+      { label: '/other/music/', path: '/other/music/' },
+    ]);
+  });
+});
