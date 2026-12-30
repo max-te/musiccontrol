@@ -141,10 +141,9 @@
     <button
       type="button"
       class="button"
-      disabled={mirrorBusy ||
-        maintenance.busy ||
-        !mirror.available ||
-        connection.status !== 'connected'}
+      disabled={
+        mirrorBusy || maintenance.busy || !mirror.available || connection.status !== 'connected'
+      }
       onclick={() => void mirror.check({ force: true })}
     >
       {m.settings_mirror_reload()}

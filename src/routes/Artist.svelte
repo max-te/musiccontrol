@@ -102,7 +102,8 @@
                   title: artist.name,
                   tracks: data.tracks,
                   trigger: event.currentTarget,
-                })}
+                })
+              }
             >
               <Ellipsis />
             </IconButton>

@@ -3,7 +3,7 @@
   "version": "1.1.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.30.1",
+  "packageManager": "pnpm@12.31.0",
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/write-addon-xml.mjs",
@@ -37,8 +37,8 @@
     "@changesets/cli": "^3.2.0",
     "@inlang/paraglide-js": "^3.5.1",
     "@playwright/test": "^1.66.1",
-    "@sveltejs/ts-content-mapper": "^0.2.1",
-    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/svelte": "^5.4.2",
     "@testing-library/user-event": "^14.6.15",
@@ -48,19 +48,19 @@
     "fake-indexeddb": "^6.2.9",
     "fflate": "^0.8.4",
     "jsdom": "^31.3.0",
-    "oxfmt": "0.83.0",
-    "oxlint": "1.98.0",
-    "prek": "aqua:j178/prek@^0.6.1",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "prek": "aqua:j178/prek@^0.6.2",
     "svelte": "^5.63.0",
-    "svelte-check": "^4.8.1",
+    "svelte-check": "^4.8.2",
     "typescript": "npm:tsrs@7.1.0",
     "uv": "aqua:astral-sh/uv@^0.14.0",
-    "vite": "8.4.4",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   },
   "dependencies": {
     "@leeoniya/ufuzzy": "^1.0.19",
-    "@lucide/svelte": "^1.94.0"
+    "@lucide/svelte": "^1.96.0"
   },
   "devEngines": {
     "runtime": {

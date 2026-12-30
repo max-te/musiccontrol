@@ -90,7 +90,8 @@
               title: album.title,
               tracks: album.tracks,
               trigger: event.currentTarget,
-            })}
+            })
+          }
         >
           <Ellipsis />
         </IconButton>

@@ -323,7 +323,8 @@
             describedby="{uid}-file-{index}"
             disabled={!canControl}
             onclick={(event) =>
-              (fileMenu = { title: file.filename, file, trigger: event.currentTarget })}
+              (fileMenu = { title: file.filename, file, trigger: event.currentTarget })
+            }
           >
             <Ellipsis />
           </IconButton>
@@ -386,9 +387,11 @@
 <ActionSheet
   open={folderMenu !== null}
   {title}
-  actions={folderMenu
-    ? enqueueItemActions(queue, folderMenu.files.map(playableItemOfFile), !canControl)
-    : []}
+  actions={
+    folderMenu
+      ? enqueueItemActions(queue, folderMenu.files.map(playableItemOfFile), !canControl)
+      : []
+  }
   onclose={() => (folderMenu = null)}
   trigger={folderMenu?.trigger ?? null}
 />
