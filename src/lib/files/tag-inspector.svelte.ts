@@ -29,6 +29,9 @@ export class TagInspector {
   readonly #requestId: () => string;
   readonly #reports = new SvelteMap<string, TagReport>();
   readonly #pending = new SvelteSet<string>();
+  // Plain Set on purpose: active cancellers are not rendered state.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly #active = new Set<() => void>();
   #epoch = 0;
 
   constructor(api: KodiApi, options: Options) {
@@ -79,40 +82,44 @@ export class TagInspector {
     }
   }
 
-  /** Drops cached reports and pending markers, invalidating replies from earlier requests. */
+  /** Drops cached reports and pending markers, cancelling in-flight requests. */
   clear(): void {
     this.#epoch += 1;
     this.#reports.clear();
     this.#pending.clear();
+    const cancels = [...this.#active];
+    this.#active.clear();
+    for (const cancel of cancels) cancel();
   }
 
   #inspectChunk(files: readonly string[], epoch: number): Promise<void> {
     const request = this.#requestId();
     const params = ['inspect_tags', request, ...files.map(encodeArgument)];
     return new Promise<void>((resolve) => {
+      let settled = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const clearPending = () => {
-        if (epoch !== this.#epoch) return;
-        for (const file of files) this.#pending.delete(file);
-      };
-      const settle = () => {
+      let unsubscribe: () => void = () => {};
+      const cancel = () => finish(false);
+      const finish = (clearFilePending: boolean) => {
+        if (settled) return;
+        settled = true;
         clearTimeout(timer);
         unsubscribe();
+        this.#active.delete(cancel);
+        if (clearFilePending && epoch === this.#epoch) {
+          for (const file of files) this.#pending.delete(file);
+        }
+        resolve();
       };
       const restartTimer = () => {
         clearTimeout(timer);
-        timer = setTimeout(() => {
-          settle();
-          clearPending();
-          resolve();
-        }, this.#timeoutMs);
+        timer = setTimeout(() => finish(true), this.#timeoutMs);
       };
       // Subscribe before sending so a fast reply is not missed.
-      const unsubscribe = this.#api.on('Other.tags', (reply, sender) => {
-        if (sender !== MUSICCONTROL_ADDON_ID || reply.request !== request) return;
+      unsubscribe = this.#api.on('Other.tags', (reply, sender) => {
+        if (settled || sender !== MUSICCONTROL_ADDON_ID || reply.request !== request) return;
         if (epoch !== this.#epoch) {
-          settle();
-          resolve();
+          finish(false);
           return;
         }
         if ('partial' in reply) {
@@ -123,21 +130,17 @@ export class TagInspector {
           }
           return;
         }
-        settle();
         if (reply.ok) {
           for (const report of reply.results) {
             this.#reports.set(report.file, report);
           }
         }
-        clearPending();
-        resolve();
+        finish(true);
       });
+      if (settled) return;
+      this.#active.add(cancel);
       restartTimer();
-      this.#api.executeAddon(MUSICCONTROL_ADDON_ID, params).catch(() => {
-        settle();
-        clearPending();
-        resolve();
-      });
+      this.#api.executeAddon(MUSICCONTROL_ADDON_ID, params).catch(() => finish(true));
     });
   }
 }

@@ -286,6 +286,7 @@ export function createServices(win: Window = window): Services {
       win.document.removeEventListener('visibilitychange', onVisibility);
       win.removeEventListener('online', onOnline);
       for (const stop of stops) stop();
+      tagInspector.clear();
       search.dispose();
       router.destroy();
       gate.stop();

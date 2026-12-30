@@ -287,6 +287,64 @@ describe('TagInspector', () => {
     expect(rpc.handlerCount('Other.tags')).toBe(0);
   });
 
+  it('ignores a late executeAddon rejection after the chunk has already settled', async () => {
+    const { rpc, inspector, emitReply } = setup();
+    const f1 = 'http://host/race.mp3';
+    let rejectFirst!: (reason?: unknown) => void;
+    let callCount = 0;
+
+    rpc.respond('Addons.ExecuteAddon', () => {
+      callCount += 1;
+      if (callCount === 1) {
+        return new Promise((_resolve, reject) => {
+          rejectFirst = reject;
+        });
+      }
+      return 'OK';
+    });
+
+    const first = inspector.inspect([f1]);
+    await tick();
+    emitReply({ request: 't1', ok: false, error: 'failed' });
+    await expect(first).resolves.toBeUndefined();
+
+    const second = inspector.inspect([f1]);
+    await tick();
+    expect(inspector.isInspecting(f1)).toBe(true);
+    expect(inspector.inspectingCount).toBe(1);
+
+    // Late rejection from the settled first request must not clear the second request's pending entry.
+    rejectFirst(new Error('late failure'));
+    await tick();
+    expect(inspector.isInspecting(f1)).toBe(true);
+    expect(inspector.inspectingCount).toBe(1);
+
+    const report = makeReport(f1);
+    emitReply({ request: 't2', ok: true, results: [report] });
+    await second;
+    expect(inspector.reportFor(f1)).toEqual(report);
+    expect(inspector.isInspecting(f1)).toBe(false);
+    expect(inspector.inspectingCount).toBe(0);
+  });
+
+  it('clear settles an in-flight inspect immediately and unsubscribes its listener', async () => {
+    vi.useFakeTimers();
+    const { rpc, inspector } = setup({ timeoutMs: 10_000 });
+    const f1 = 'http://host/inflight.mp3';
+
+    const done = inspector.inspect([f1]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(rpc.handlerCount('Other.tags')).toBe(1);
+    expect(inspector.isInspecting(f1)).toBe(true);
+
+    inspector.clear();
+
+    expect(rpc.handlerCount('Other.tags')).toBe(0);
+    expect(inspector.isInspecting(f1)).toBe(false);
+    expect(inspector.inspectingCount).toBe(0);
+    await expect(done).resolves.toBeUndefined();
+  });
+
   it('clears pending state cleanly on timeout without throwing', async () => {
     vi.useFakeTimers();
     const { rpc, inspector } = setup({ timeoutMs: 100 });
