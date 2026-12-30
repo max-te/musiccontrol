@@ -33,13 +33,15 @@
   import { navigationActions } from './library-actions';
   import { playlistAddActions } from './playlist-actions';
   import PlaylistPicker, { type PlaylistPickerTarget } from './PlaylistPicker.svelte';
+  import TagDetailsSheet from './TagDetailsSheet.svelte';
 
   let { target, onclose }: { target: TrackMenuTarget | null; onclose: () => void } = $props();
 
-  const { queue, connection, router, library } = getServices();
+  const { queue, connection, router, library, tagInspector } = getServices();
   const disabled = $derived(connection.status !== 'connected');
   const playlistsAvailable = $derived(canEditPlaylists(connection));
   let picking = $state<PlaylistPickerTarget | null>(null);
+  let inspectingFile = $state<FolderFile | null>(null);
   let choosing = $state<{ artists: readonly ArtistRef[]; trigger: HTMLElement | null } | null>(
     null,
   );
@@ -160,6 +162,14 @@
         navigate: (route) => router.navigate(route),
         chooseArtist: (choices) => (choosing = { artists: choices, trigger }),
       }),
+      folderFile && folderFile.songId === null && tagInspector.available
+        ? [
+            {
+              label: m.tag_details_action(),
+              onselect: () => (inspectingFile = folderFile),
+            },
+          ]
+        : [],
       target.position ?? [],
     );
   });
@@ -183,3 +193,4 @@
   trigger={choosing?.trigger ?? null}
 />
 <PlaylistPicker target={picking} onclose={() => (picking = null)} />
+<TagDetailsSheet file={inspectingFile} onclose={() => (inspectingFile = null)} />

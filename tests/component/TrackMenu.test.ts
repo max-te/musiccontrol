@@ -295,5 +295,79 @@ describe('TrackMenu', () => {
       expect(screen.queryByRole('button', { name: 'Zum Ordner' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Zum Interpreten' })).toBeNull();
     });
+
+    it('shows tag inspection action for unscanned file over WebSocket and opens TagDetailsSheet', async () => {
+      const stub = stubServices();
+      stub.connection.mode = 'websocket';
+      const file: FolderFile = {
+        path: '/music/unscanned/01.mp3',
+        filename: '01.mp3',
+        duration: 120,
+        tagTitle: '',
+        tagArtist: 'Chip',
+        tagAlbum: 'Retro',
+        track: null,
+        songId: null,
+        albumId: null,
+        artists: [],
+      };
+      renderWithServices(stub.services, TrackMenu, {
+        target: { title: '01.mp3', file },
+        onclose: () => {},
+      });
+
+      expect(screen.getByRole('button', { name: 'Als Nächstes spielen' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Zur Warteschlange hinzufügen' })).toBeEnabled();
+      await fireEvent.click(screen.getByRole('button', { name: 'Tags prüfen…' }));
+      expect(screen.getByRole('dialog', { name: 'Audio-Tags' })).toBeVisible();
+      expect(stub.tagInspector.inspect).toHaveBeenCalledExactlyOnceWith([file.path]);
+    });
+
+    it('omits tag inspection action for scanned files, library tracks, and HTTP mode', () => {
+      const scannedFile: FolderFile = {
+        path: '/music/ABBA/01.flac',
+        filename: '01.flac',
+        duration: 180,
+        tagTitle: 'Waterloo',
+        tagArtist: 'ABBA',
+        tagAlbum: 'Waterloo',
+        track: null,
+        songId: 12,
+        albumId: kodiAlbumId(1),
+        artists: [{ id: kodiArtistId(1), name: 'ABBA' }],
+      };
+      const scannedStub = stubServices();
+      scannedStub.connection.mode = 'websocket';
+      const scannedView = renderWithServices(scannedStub.services, TrackMenu, {
+        target: { title: '01.flac', file: scannedFile },
+        onclose: () => {},
+      });
+      expect(screen.getByRole('button', { name: 'Zur Playlist hinzufügen…' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: 'Tags prüfen…' })).toBeNull();
+      scannedView.unmount();
+
+      const libraryStub = stubServices();
+      libraryStub.connection.mode = 'websocket';
+      const libraryView = renderWithServices(libraryStub.services, TrackMenu, {
+        target: { title: 'Waterloo', tracks },
+        onclose: () => {},
+      });
+      expect(screen.queryByRole('button', { name: 'Tags prüfen…' })).toBeNull();
+      libraryView.unmount();
+
+      const httpStub = stubServices();
+      httpStub.connection.mode = 'http';
+      const unscannedFile: FolderFile = {
+        ...scannedFile,
+        songId: null,
+        albumId: null,
+        artists: [],
+      };
+      renderWithServices(httpStub.services, TrackMenu, {
+        target: { title: '01.flac', file: unscannedFile },
+        onclose: () => {},
+      });
+      expect(screen.queryByRole('button', { name: 'Tags prüfen…' })).toBeNull();
+    });
   });
 });
