@@ -61,7 +61,7 @@ export function mapDirectory(
   for (const entry of entries) {
     if (isPlaylistFile(entry.file)) continue;
     if (entry.filetype === 'directory') {
-      dirs.push({ path: entry.file, name: entry.label || basename(entry.file) });
+      dirs.push({ path: entry.file, name: basename(entry.file) || entry.label });
     } else {
       files.push(mapFile(entry, tracksByFile));
     }

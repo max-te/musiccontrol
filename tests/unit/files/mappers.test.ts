@@ -42,6 +42,7 @@ describe('mapDirectory', () => {
         { file: '/music/mix.m3u', filetype: 'directory', label: 'mix' },
         { file: '/music/list.M3U8', filetype: 'file', label: 'list' },
         { file: '/music/Beta/', filetype: 'directory', label: 'Beta' },
+        { file: '/music/Ohne Album/', filetype: 'directory', label: 'Singles' },
         { file: '/music/alpha/', filetype: 'directory', label: 'alpha' },
         { file: '/music/a.mp3', filetype: 'file', label: 'a' },
       ],
@@ -51,6 +52,7 @@ describe('mapDirectory', () => {
     expect(result.dirs).toEqual([
       { path: '/music/alpha/', name: 'alpha' },
       { path: '/music/Beta/', name: 'Beta' },
+      { path: '/music/Ohne Album/', name: 'Ohne Album' },
     ]);
     expect(result.files.map((f) => f.filename)).toEqual(['a.mp3', 'z.flac']);
   });

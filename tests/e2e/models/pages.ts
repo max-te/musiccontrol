@@ -25,6 +25,7 @@ export const LibraryPage = PageMain({
       albums: Link({ name: 'Alben', exact: true }),
       artists: Link({ name: 'Interpreten', exact: true }),
       playlists: Link({ name: 'Playlisten', exact: true }),
+      folders: Link({ name: 'Ordner', exact: true }),
     }),
     recentlyAdded: AlbumShelf({
       title: 'Neu hinzugefügt',
@@ -191,6 +192,26 @@ export function PlaylistPage(name: string) {
       headerMenu: ActionSheetMenu({ sheetTitle: name, actions: PLAYLIST_HEADER_ACTIONS })(
         locator.locator('header'),
       ),
+    }),
+  });
+}
+
+export function FoldersPage(title: string) {
+  return PageMain({
+    title,
+    content: (locator: Locator) => ({
+      ...NamedChildren({
+        backButton: BackButton,
+        playButton: Button({ name: 'Abspielen' }),
+        shuffleButton: Button({ name: 'Zufällig' }),
+      })(locator),
+      entry: (name: string | RegExp) => Link({ name })(locator),
+      file: (name: string | RegExp) => Button({ name })(locator),
+      fileMenu: (filename: string) =>
+        ActionSheetMenu({
+          sheetTitle: filename,
+          actions: TRACK_MENU_ACTIONS,
+        })(locator.getByRole('listitem').filter({ hasText: filename })),
     }),
   });
 }

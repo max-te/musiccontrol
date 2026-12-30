@@ -43,6 +43,7 @@ export function Sidebar() {
       links: locator.getByRole('link'),
       ...NamedChildren({
         albums: Link({ name: 'Alben', exact: true }),
+        folders: Link({ name: 'Ordner', exact: true }),
         settings: Link({ name: 'Einstellungen', exact: true }),
       })(locator),
     };

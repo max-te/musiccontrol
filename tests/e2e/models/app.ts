@@ -4,6 +4,7 @@ import {
   AlbumsPage,
   ArtistPage,
   ArtistsPage,
+  FoldersPage,
   GenrePage,
   LibraryPage,
   PlaylistPage,
@@ -52,6 +53,7 @@ export function App() {
     artist: (name: string | RegExp) => ArtistPage(name)(parent),
     genre: (name: string) => GenrePage(name)(parent),
     shelf: (title: string) => ShelfPage(title)(parent),
+    folders: (title = 'Ordner') => FoldersPage(title)(parent),
     playlist: (name: string) => PlaylistPage(name)(parent),
   });
 }

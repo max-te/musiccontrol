@@ -6,6 +6,7 @@ export const TRACK_MENU_ACTIONS = [
   'Als Nächstes spielen',
   'Zur Warteschlange hinzufügen',
   'Zur Playlist hinzufügen…',
+  'Zum Ordner',
 ] as const;
 
 export function TrackRowItem({ title }: { title: string }) {
