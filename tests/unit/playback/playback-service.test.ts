@@ -96,6 +96,32 @@ describe('PlaybackService.playTracks', () => {
   });
 });
 
+describe('PlaybackService.playItems', () => {
+  it('clears the audio playlist, adds mixed items and opens at the start index', async () => {
+    const { rpc, service } = setup();
+    await service.playItems([{ songid: 1 }, { file: '/music/unscanned.flac' }], 1, {
+      shuffled: true,
+    });
+    expect(rpc.calls).toEqual([
+      { method: 'Playlist.Clear', params: { playlistid: 0 } },
+      {
+        method: 'Playlist.Add',
+        params: { playlistid: 0, item: [{ songid: 1 }, { file: '/music/unscanned.flac' }] },
+      },
+      {
+        method: 'Player.Open',
+        params: { item: { playlistid: 0, position: 1 }, options: { shuffled: true } },
+      },
+    ]);
+  });
+
+  it('does nothing for an empty list', async () => {
+    const { rpc, service } = setup();
+    await service.playItems([]);
+    expect(rpc.calls).toEqual([]);
+  });
+});
+
 describe('PlaybackService player commands', () => {
   it('uses the cached active player id', async () => {
     const { rpc, service } = setup(0);

@@ -1,7 +1,7 @@
 import type { KodiApi } from '../kodi/api/api';
 import type { Track } from '../library/types';
 import { CommandQueue } from './command-queue';
-import { startTracks } from './start-tracks';
+import { playableItemsOf, startItems, type PlayableItem } from './start-tracks';
 import { DEFAULT_VOLUME_MODE, type VolumeMode } from './volume-mode';
 
 export type RepeatMode = 'off' | 'all' | 'one';
@@ -32,6 +32,17 @@ export class PlaybackService {
     this.#commands = options.commands ?? new CommandQueue();
   }
 
+  /** Overlapping calls (a double tap) run one after another, so the last call's items win. */
+  playItems(
+    items: readonly PlayableItem[],
+    startIndex = 0,
+    options: { shuffled?: boolean } = {},
+  ): Promise<void> {
+    return this.#commands.run(() =>
+      startItems(this.#api, items, startIndex, options.shuffled ?? false),
+    );
+  }
+
   /** Overlapping calls (a double tap) run one after another, so the last call's tracks win. */
   playTracks(
     tracks: readonly Track[],
@@ -39,7 +50,7 @@ export class PlaybackService {
     options: { shuffled?: boolean } = {},
   ): Promise<void> {
     return this.#commands.run(() =>
-      startTracks(this.#api, tracks, startIndex, options.shuffled ?? false),
+      startItems(this.#api, playableItemsOf(tracks), startIndex, options.shuffled ?? false),
     );
   }
 

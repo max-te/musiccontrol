@@ -349,6 +349,56 @@ describe('Queue.playNext / append', () => {
   });
 });
 
+describe('Queue.playNextItems / appendItems', () => {
+  it('inserts mixed items after the current song', async () => {
+    const { rpc, queue } = setup({ position: 2 });
+    await queue.playNextItems([{ file: '/music/a.mp3' }, { songid: 7 }]);
+    expect(editCalls(rpc)).toEqual([
+      {
+        method: 'Playlist.Insert',
+        params: { playlistid: 0, position: 3, item: [{ file: '/music/a.mp3' }, { songid: 7 }] },
+      },
+    ]);
+  });
+
+  it('appends mixed items to the end', async () => {
+    const { rpc, queue } = setup();
+    await queue.appendItems([{ file: '/music/a.mp3' }, { songid: 7 }]);
+    expect(editCalls(rpc)).toEqual([
+      {
+        method: 'Playlist.Add',
+        params: { playlistid: 0, item: [{ file: '/music/a.mp3' }, { songid: 7 }] },
+      },
+    ]);
+  });
+
+  it.each(['playNextItems', 'appendItems'] as const)(
+    '%s starts playback when nothing plays',
+    async (name) => {
+      const { rpc, queue } = setup({ playing: false });
+      await queue[name]([{ file: '/music/a.mp3' }, { songid: 7 }]);
+      expect(editCalls(rpc)).toEqual([
+        { method: 'Playlist.Clear', params: { playlistid: 0 } },
+        {
+          method: 'Playlist.Add',
+          params: { playlistid: 0, item: [{ file: '/music/a.mp3' }, { songid: 7 }] },
+        },
+        {
+          method: 'Player.Open',
+          params: { item: { playlistid: 0, position: 0 }, options: { shuffled: false } },
+        },
+      ]);
+    },
+  );
+
+  it('does nothing for no items', async () => {
+    const { rpc, queue } = setup();
+    await queue.playNextItems([]);
+    await queue.appendItems([]);
+    expect(rpc.calls).toEqual([]);
+  });
+});
+
 describe('Queue.jumpTo / remove', () => {
   it('jumps to a playlist index', async () => {
     const { rpc, queue } = setup();

@@ -3,7 +3,7 @@ import { AUDIO_PLAYLIST_ID } from '../kodi/api/types';
 import { kodiNumericId, type TrackId } from '../library/ids';
 import type { ArtistRef, Track } from '../library/types';
 import type { CommandQueue } from '../playback/command-queue';
-import { songIdsOf, startTracks } from '../playback/start-tracks';
+import { playableItemsOf, startItems, type PlayableItem } from '../playback/start-tracks';
 import { mapQueueItems } from './mappers';
 import type { QueueItem } from './types';
 
@@ -103,19 +103,45 @@ export class Queue {
   }
 
   /** Inserts after the playing song; starts playback when nothing plays. */
-  playNext(tracks: readonly Track[]): Promise<void> {
-    if (tracks.length === 0) return Promise.resolve();
+  playNextItems(items: readonly PlayableItem[]): Promise<void> {
+    if (items.length === 0) return Promise.resolve();
     let started = false;
     return this.#run(
       async () => {
-        const songids = songIdsOf(tracks);
         const playerid = await this.#audioPlayer();
         if (playerid === null) {
           started = true;
-          return startTracks(this.#api, tracks);
+          return startItems(this.#api, items);
         }
         const { position } = await this.#api.getPlayerProperties(playerid);
-        await this.#api.playlistInsert(Math.max(position, -1) + 1, songids);
+        await this.#api.playlistInsertItems(Math.max(position, -1) + 1, items);
+      },
+      () => started,
+    );
+  }
+
+  /** Inserts after the playing song; starts playback when nothing plays. */
+  playNext(tracks: readonly Track[]): Promise<void> {
+    if (tracks.length === 0) return Promise.resolve();
+    try {
+      return this.playNextItems(playableItemsOf(tracks));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
+
+  /** Appends to the queue; starts playback when nothing plays. */
+  appendItems(items: readonly PlayableItem[]): Promise<void> {
+    if (items.length === 0) return Promise.resolve();
+    let started = false;
+    return this.#run(
+      async () => {
+        const playerid = await this.#audioPlayer();
+        if (playerid === null) {
+          started = true;
+          return startItems(this.#api, items);
+        }
+        await this.#api.playlistAddItems(items);
       },
       () => started,
     );
@@ -124,19 +150,11 @@ export class Queue {
   /** Appends to the queue; starts playback when nothing plays. */
   append(tracks: readonly Track[]): Promise<void> {
     if (tracks.length === 0) return Promise.resolve();
-    let started = false;
-    return this.#run(
-      async () => {
-        const songids = songIdsOf(tracks);
-        const playerid = await this.#audioPlayer();
-        if (playerid === null) {
-          started = true;
-          return startTracks(this.#api, tracks);
-        }
-        await this.#api.playlistAddSongs(songids);
-      },
-      () => started,
-    );
+    try {
+      return this.appendItems(playableItemsOf(tracks));
+    } catch (error) {
+      return Promise.reject(error);
+    }
   }
 
   jumpTo(index: number): Promise<void> {
