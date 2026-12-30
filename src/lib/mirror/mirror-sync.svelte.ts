@@ -1,5 +1,6 @@
 import {
   downloadLibrary,
+  latestLibraryChange,
   readFingerprint,
   sameFingerprint,
   type DownloadApi,
@@ -47,6 +48,7 @@ export class MirrorSync {
   status = $state<MirrorSyncStatus>('idle');
   progress = $state.raw<SyncProgress | null>(null);
   lastSyncedAt = $state<number | null>(null);
+  libraryChangedAt = $state<number | null>(null);
   songCount = $state<number | null>(null);
   error = $state<Error | null>(null);
   available = $state(true);
@@ -202,6 +204,7 @@ export class MirrorSync {
     this.#options.onData(data);
     this.#fingerprint = data.meta.fingerprint;
     this.lastSyncedAt = data.meta.syncedAt;
+    this.libraryChangedAt = latestLibraryChange(data.meta.fingerprint.stamps);
     this.songCount = data.meta.songCount;
   }
 }

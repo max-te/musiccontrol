@@ -18,6 +18,13 @@
   const { connection, maintenance, mirror, mediaSession, volumeControl } = services;
   const mirrorView = $derived(mirrorStatusView(mirror, getLocale()));
   const mirrorBusy = $derived(mirror.status === 'checking' || mirror.status === 'syncing');
+  const libraryChanged = $derived(
+    mirror.libraryChangedAt !== null
+      ? new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(
+          mirror.libraryChangedAt,
+        )
+      : null,
+  );
 
   let form = $state(formFromOverrides(services.overrides));
   let invalidField = $state<'httpPort' | 'wsPort' | null>(null);
@@ -74,6 +81,9 @@
 
 <section>
   <h2>{m.settings_library()}</h2>
+  {#if libraryChanged !== null}
+    <p class="hint">{m.settings_library_last_changed({ when: libraryChanged })}</p>
+  {/if}
   <div class="row">
     <button
       type="button"

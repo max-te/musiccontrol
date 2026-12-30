@@ -65,6 +65,7 @@
   "settings_clean_confirm": "Einträge für nicht mehr vorhandene Dateien werden aus der Bibliothek entfernt. Fortfahren?",
   "settings_scanning": "Wird aktualisiert …",
   "settings_cleaning": "Wird bereinigt …",
+  "settings_library_last_changed": "Zuletzt geändert: {when}",
   "settings_mirror": "Bibliothek auf diesem Gerät",
   "settings_mirror_ready": "{count} Titel · Stand {when}",
   "settings_mirror_syncing": "Wird geladen … {done} von {total} Titeln",

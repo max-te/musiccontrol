@@ -29,6 +29,29 @@ export function sameFingerprint(a: LibraryFingerprint, b: LibraryFingerprint): b
   return true;
 }
 
+const KODI_STAMP = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/;
+
+export function latestLibraryChange(stamps: Record<string, string>): number | null {
+  let latest: number | null = null;
+  for (const value of Object.values(stamps)) {
+    const match = KODI_STAMP.exec(value);
+    if (!match) continue;
+    const year = Number(match[1]);
+    // Skip zero-date sentinels because Date.UTC maps year 0 to 1900.
+    if (year === 0) continue;
+    const time = Date.UTC(
+      year,
+      Number(match[2]) - 1,
+      Number(match[3]),
+      Number(match[4]),
+      Number(match[5]),
+      Number(match[6]),
+    );
+    if (Number.isFinite(time) && (latest === null || time > latest)) latest = time;
+  }
+  return latest;
+}
+
 export async function downloadLibrary(
   api: DownloadApi,
   options: { pageSize?: number; onProgress?: (progress: SyncProgress) => void } = {},

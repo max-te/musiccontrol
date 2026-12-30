@@ -81,6 +81,7 @@ describe('MirrorSync.load', () => {
     expect(onData).toHaveBeenCalledOnce();
     expect(sync.songCount).toBe(9);
     expect(sync.lastSyncedAt).toBe(1000);
+    expect(sync.libraryChangedAt).toBe(Date.UTC(2026, 10, 29, 10, 0, 0));
   });
 
   it('marks the mirror unavailable when IndexedDB cannot be opened', async () => {
@@ -164,6 +165,7 @@ describe('MirrorSync.check', () => {
     expect(sync.status).toBe('idle');
     expect(sync.songCount).toBe(3);
     expect(sync.lastSyncedAt).toBe(5000);
+    expect(sync.libraryChangedAt).toBe(Date.UTC(2026, 10, 29, 10, 0, 0));
     expect(sync.progress).toBeNull();
   });
 
@@ -182,6 +184,7 @@ describe('MirrorSync.check', () => {
     state.stamps.songsmodified = '2026-11-29 11:00:00';
     await sync.check();
     expect(store.writes).toBe(2);
+    expect(sync.libraryChangedAt).toBe(Date.UTC(2026, 10, 29, 11, 0, 0));
   });
 
   it('downloads again when forced', async () => {
@@ -272,6 +275,7 @@ describe('MirrorSync.check', () => {
     expect(sync.available).toBe(false);
     expect(sync.songCount).toBe(3);
     expect(sync.lastSyncedAt).toBe(5000);
+    expect(sync.libraryChangedAt).toBe(Date.UTC(2026, 10, 29, 10, 0, 0));
     expect(onData).toHaveBeenCalledOnce();
   });
 

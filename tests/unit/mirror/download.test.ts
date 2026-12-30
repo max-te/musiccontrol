@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { KodiAlbum, KodiLinkedSong } from '../../../src/lib/kodi/api/types';
 import {
   downloadLibrary,
+  latestLibraryChange,
   MirrorDownloadError,
   readFingerprint,
   sameFingerprint,
@@ -63,6 +64,27 @@ describe('fingerprint', () => {
       albums: 9,
       artists: 11,
     });
+  });
+});
+
+describe('latestLibraryChange', () => {
+  it('returns the newest Kodi UTC timestamp', () => {
+    const stamps = {
+      librarylastupdated: '2026-11-29 15:24:34',
+      albumsmodified: '2026-11-29 16:54:18',
+      librarylastcleaned: '',
+    };
+    expect(latestLibraryChange(stamps)).toBe(Date.UTC(2026, 10, 29, 16, 54, 18));
+  });
+
+  it('returns null when no valid timestamp is present', () => {
+    expect(
+      latestLibraryChange({
+        empty: '',
+        zero: '0000-00-00 00:00:00',
+        invalid: 'changed',
+      }),
+    ).toBeNull();
   });
 });
 

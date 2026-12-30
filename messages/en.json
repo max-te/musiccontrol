@@ -65,6 +65,7 @@
   "settings_clean_confirm": "Entries for files that no longer exist will be removed from the library. Continue?",
   "settings_scanning": "Updating …",
   "settings_cleaning": "Cleaning …",
+  "settings_library_last_changed": "Last changed: {when}",
   "settings_mirror": "Library on this device",
   "settings_mirror_ready": "{count} songs · as of {when}",
   "settings_mirror_syncing": "Loading … {done} of {total} songs",
