@@ -1,4 +1,4 @@
-import { rpc } from '../../scripts/kodi-rpc.mjs';
+import { rpc } from '../../scripts/kodi-rpc.ts';
 
 /** Stops every active player. Stopping also ends party mode, which would keep adding songs. */
 export async function stopPlayback(): Promise<void> {

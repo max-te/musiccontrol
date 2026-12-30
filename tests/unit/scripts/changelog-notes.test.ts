@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractChangelogNotes } from '../../../scripts/changelog-notes.mjs';
+import { extractChangelogNotes } from '../../../scripts/changelog-notes.ts';
 
 const sample = `# Changelog
 

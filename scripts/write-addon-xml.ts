@@ -1,8 +1,8 @@
 // Post-build: put addon.xml, the addon icon and the Python helpers next to index.html in dist/.
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
-import { renderAddonXml } from './addon-xml.mjs';
+import { renderAddonXml } from './addon-xml.ts';
 
-const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
 const template = readFileSync('addon/addon.xml.template', 'utf8');
 writeFileSync('dist/addon.xml', renderAddonXml(template, version));
 copyFileSync('addon/icon.png', 'dist/icon.png');

@@ -1,9 +1,4 @@
-/**
- * @param {string} template
- * @param {string} version
- * @returns {string}
- */
-export function renderAddonXml(template, version) {
+export function renderAddonXml(template: string, version: string): string {
   if (!/^\d+\.\d+\.\d+$/.test(version)) {
     throw new Error(`Kodi addon version must be x.y.z, got "${version}"`);
   }

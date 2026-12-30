@@ -4,13 +4,9 @@ import { join, relative, sep } from 'node:path';
 import { zipSync } from 'fflate';
 
 const ADDON_ID = 'webinterface.musiccontrol';
-const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
 
-/**
- * @param {string} dir
- * @param {Record<string, Uint8Array>} files
- */
-function collect(dir, files) {
+function collect(dir: string, files: Record<string, Uint8Array>): Record<string, Uint8Array> {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) collect(path, files);

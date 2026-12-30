@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { rpc } from '../../scripts/kodi-rpc.mjs';
+import { rpc } from '../../scripts/kodi-rpc.ts';
 import { expect, test } from './fixtures';
 import type { AppModel } from './models/app';
 import { Button } from './models/atoms';

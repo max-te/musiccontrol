@@ -38,9 +38,8 @@ tasks:
       - messages/**
       - project.inlang/settings.json
       - addon/**
-      - scripts/write-addon-xml.mjs
-      - scripts/addon-xml.mjs
-      - scripts/addon-xml.d.mts
+      - scripts/write-addon-xml.ts
+      - scripts/addon-xml.ts
     outputs:
       - dist/**
 
@@ -64,8 +63,7 @@ tasks:
       - src/**
       - messages/**
       - project.inlang/settings.json
-      - scripts/**/*.mjs
-      - scripts/**/*.d.mts
+      - scripts/**/*.ts
       - tests/setup.ts
       - tests/helpers/**
       - tests/unit/**
@@ -87,8 +85,7 @@ tasks:
       - messages/**
       - project.inlang/settings.json
       - addon/addon.xml.template
-      - scripts/addon-xml.mjs
-      - scripts/addon-xml.d.mts
+      - scripts/addon-xml.ts
       - tests/setup.ts
       - tests/helpers/**
       - tests/fixtures/**
@@ -120,10 +117,9 @@ tasks:
       - messages/**
       - project.inlang/settings.json
       - addon/**
-      - scripts/write-addon-xml.mjs
-      - scripts/addon-xml.mjs
-      - scripts/addon-xml.d.mts
-      - scripts/package.mjs
+      - scripts/write-addon-xml.ts
+      - scripts/addon-xml.ts
+      - scripts/package.ts
     outputs:
       - webinterface.musiccontrol-*.zip
       - dist/**

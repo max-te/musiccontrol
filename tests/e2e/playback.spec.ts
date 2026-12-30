@@ -1,4 +1,4 @@
-import { rpc } from '../../scripts/kodi-rpc.mjs';
+import { rpc } from '../../scripts/kodi-rpc.ts';
 import { expect, test } from './fixtures';
 
 // Leave Kodi idle so the next test/project never inherits playback.

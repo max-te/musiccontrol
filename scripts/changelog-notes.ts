@@ -3,13 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-/**
- * Return the trimmed markdown body under `## <version>`, or null when absent or empty.
- * @param {string} markdown
- * @param {string} version
- * @returns {string | null}
- */
-export function extractChangelogNotes(markdown, version) {
+/** Return the trimmed markdown body under `## <version>`, or null when absent or empty. */
+export function extractChangelogNotes(markdown: string, version: string): string | null {
   const lines = markdown.replaceAll('\r\n', '\n').split('\n');
   const heading = `## ${version}`;
   const startIndex = lines.findIndex((line) => line.trim() === heading);
@@ -26,7 +21,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const version = process.argv[2];
   const filePath = process.argv[3] ?? 'CHANGELOG.md';
   if (!version) {
-    throw new Error('Usage: node scripts/changelog-notes.mjs <version> [changelog-path]');
+    throw new Error('Usage: node scripts/changelog-notes.ts <version> [changelog-path]');
   }
   if (!existsSync(filePath)) process.exit(1);
   const notes = extractChangelogNotes(readFileSync(filePath, 'utf8'), version);

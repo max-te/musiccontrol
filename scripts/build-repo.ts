@@ -5,24 +5,34 @@ import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
-/**
- * @typedef {{ id: string; version: string; xml: string; body: string; icon: string | null }} AddonMeta
- * @typedef {{ outDir: string; zipsDir?: string; repoDir?: string; iconPath?: string }} BuildOptions
- * @typedef {{ repoZipName: string; addons: Array<{ id: string; version: string; versions: string[] }> }} BuildResult
- */
+export interface AddonMeta {
+  id: string;
+  version: string;
+  xml: string;
+  body: string;
+  icon: string | null;
+}
 
-/**
- * Extract the id, version, XML body, and optional assets icon path from an addon.xml string.
- * @param {string} xml
- * @returns {AddonMeta}
- */
-export function parseAddonXml(xml) {
+export interface BuildOptions {
+  outDir: string;
+  zipsDir?: string;
+  repoDir?: string;
+  iconPath?: string;
+}
+
+export interface BuildResult {
+  repoZipName: string;
+  addons: Array<{ id: string; version: string; versions: string[] }>;
+}
+
+/** Extract the id, version, XML body, and optional assets icon path from an addon.xml string. */
+export function parseAddonXml(xml: string): AddonMeta {
   const body = xml.replace(/^\uFEFF?\s*<\?xml[^?]*\?>\s*/, '').trim();
   const openTag = body.match(/<addon\b([^>]*)>/);
   if (!openTag) {
     throw new Error('addon.xml is missing an <addon> root element');
   }
-  const attrs = openTag[1];
+  const attrs = openTag[1] ?? '';
   const idMatch = attrs.match(/\bid\s*=\s*(?:"([^"]+)"|'([^']+)')/);
   const versionMatch = attrs.match(/\bversion\s*=\s*(?:"([^"]+)"|'([^']+)')/);
   const id = idMatch ? (idMatch[1] ?? idMatch[2]) : null;
@@ -36,8 +46,8 @@ export function parseAddonXml(xml) {
   }
 
   const assetsMatch = body.match(/<assets\b[^>]*>([\s\S]*?)<\/assets>/);
-  const iconMatch = assetsMatch ? assetsMatch[1].match(/<icon\b[^>]*>([^<]+)<\/icon>/) : null;
-  const rawIcon = iconMatch ? iconMatch[1].trim() : null;
+  const iconMatch = assetsMatch?.[1]?.match(/<icon\b[^>]*>([^<]+)<\/icon>/) ?? null;
+  const rawIcon = iconMatch?.[1]?.trim() ?? null;
   if (rawIcon && (rawIcon.startsWith('/') || rawIcon.split('/').includes('..'))) {
     throw new Error(`Invalid icon path in ${id} addon.xml: "${rawIcon}"`);
   }
@@ -45,35 +55,23 @@ export function parseAddonXml(xml) {
   return { id, version, xml, body, icon: rawIcon || null };
 }
 
-/**
- * Compare two x.y.z version strings numerically.
- * @param {string} a
- * @param {string} b
- * @returns {number}
- */
-export function compareVersions(a, b) {
+/** Compare two x.y.z version strings numerically. */
+export function compareVersions(a: string, b: string): number {
   const partsA = a.split('.').map(Number);
   const partsB = b.split('.').map(Number);
   for (let i = 0; i < 3; i++) {
-    if (partsA[i] !== partsB[i]) return partsA[i] - partsB[i];
+    const diff = (partsA[i] ?? 0) - (partsB[i] ?? 0);
+    if (diff !== 0) return diff;
   }
   return 0;
 }
 
-/**
- * @param {Uint8Array} bytes
- * @returns {string}
- */
-export function sha256Hex(bytes) {
+export function sha256Hex(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-/**
- * Build the combined addons.xml document from one entry per add-on id, sorted by id.
- * @param {AddonMeta[]} entries
- * @returns {string}
- */
-export function buildAddonsXml(entries) {
+/** Build the combined addons.xml document from one entry per add-on id, sorted by id. */
+export function buildAddonsXml(entries: AddonMeta[]): string {
   const sorted = [...entries].sort((a, b) => a.id.localeCompare(b.id));
   const blocks = sorted.map((entry) =>
     entry.body
@@ -84,12 +82,10 @@ export function buildAddonsXml(entries) {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<addons>\n${blocks.join('\n')}\n</addons>\n`;
 }
 
-/**
- * @param {string} repoZipName
- * @param {Array<{ id: string; version: string; versions: string[] }>} addons
- * @returns {string}
- */
-function renderIndexHtml(repoZipName, addons) {
+function renderIndexHtml(
+  repoZipName: string,
+  addons: Array<{ id: string; version: string; versions: string[] }>,
+): string {
   const rows = addons
     .filter((a) => a.versions.length > 0)
     .map((a) => {
@@ -123,28 +119,19 @@ ${rows}
 `;
 }
 
-/**
- * @param {string} dir
- * @param {string} fileName
- * @param {Uint8Array} bytes
- */
-function writeZipWithHash(dir, fileName, bytes) {
+function writeZipWithHash(dir: string, fileName: string, bytes: Uint8Array): void {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, fileName), bytes);
   writeFileSync(join(dir, `${fileName}.sha256`), `${sha256Hex(bytes)}\n`);
 }
 
-/**
- * Package repository/addon.xml (and optional icon) and combine it with release zips into outDir.
- * @param {BuildOptions} options
- * @returns {BuildResult}
- */
+/** Package repository/addon.xml (and optional icon) and combine it with release zips into outDir. */
 export function buildRepoSite({
   outDir,
   zipsDir,
   repoDir = 'repository',
   iconPath = 'addon/icon.png',
-}) {
+}: BuildOptions): BuildResult {
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
 
@@ -152,8 +139,7 @@ export function buildRepoSite({
   const repoMeta = parseAddonXml(repoXmlText);
   const iconBytes = existsSync(iconPath) ? readFileSync(iconPath) : null;
 
-  /** @type {Record<string, Uint8Array>} */
-  const repoFiles = {
+  const repoFiles: Record<string, Uint8Array> = {
     [`${repoMeta.id}/addon.xml`]: strToU8(repoXmlText),
   };
   if (repoMeta.icon && iconBytes) {
@@ -169,8 +155,10 @@ export function buildRepoSite({
   // Keep a top-level copy so Kodi's HTTP File Manager lists the repo zip directly.
   writeFileSync(join(outDir, repoZipName), repoZipBytes);
 
-  /** @type {Map<string, { latest: AddonMeta; latestIcon: Uint8Array | null; versions: string[] }>} */
-  const catalog = new Map();
+  const catalog = new Map<
+    string,
+    { latest: AddonMeta; latestIcon: Uint8Array | null; versions: string[] }
+  >();
   catalog.set(repoMeta.id, {
     latest: repoMeta,
     latestIcon: iconBytes,
@@ -192,8 +180,12 @@ export function buildRepoSite({
       if (!xmlEntryName) {
         throw new Error(`${fileName} does not contain <addon-id>/addon.xml`);
       }
+      const xmlEntry = entries[xmlEntryName];
+      if (!xmlEntry) {
+        throw new Error(`${fileName} does not contain <addon-id>/addon.xml`);
+      }
       const folderId = xmlEntryName.split('/')[0];
-      const meta = parseAddonXml(strFromU8(entries[xmlEntryName]));
+      const meta = parseAddonXml(strFromU8(xmlEntry));
       if (meta.id !== folderId) {
         throw new Error(`${fileName}: folder "${folderId}" does not match addon id "${meta.id}"`);
       }
@@ -206,8 +198,7 @@ export function buildRepoSite({
 
       writeZipWithHash(join(outDir, meta.id), expectedName, zipBytes);
 
-      const extractedIcon =
-        meta.icon && entries[`${meta.id}/${meta.icon}`] ? entries[`${meta.id}/${meta.icon}`] : null;
+      const extractedIcon = meta.icon ? (entries[`${meta.id}/${meta.icon}`] ?? null) : null;
       const existing = catalog.get(meta.id);
       if (!existing) {
         catalog.set(meta.id, {
@@ -227,10 +218,8 @@ export function buildRepoSite({
     }
   }
 
-  /** @type {AddonMeta[]} */
-  const latestEntries = [];
-  /** @type {Array<{ id: string; version: string; versions: string[] }>} */
-  const summary = [];
+  const latestEntries: AddonMeta[] = [];
+  const summary: Array<{ id: string; version: string; versions: string[] }> = [];
 
   for (const [id, record] of [...catalog.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     latestEntries.push(record.latest);
@@ -251,20 +240,26 @@ export function buildRepoSite({
   return { repoZipName, addons: summary };
 }
 
-/**
- * @param {string[]} argv
- * @returns {BuildOptions}
- */
-function parseArgs(argv) {
-  /** @type {BuildOptions} */
-  const options = { outDir: 'repo-site' };
+function parseArgs(argv: string[]): BuildOptions {
+  const options: BuildOptions = { outDir: 'repo-site' };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--out' && argv[i + 1]) options.outDir = argv[++i];
-    else if (arg === '--zips' && argv[i + 1]) options.zipsDir = argv[++i];
-    else if (arg === '--repo' && argv[i + 1]) options.repoDir = argv[++i];
-    else if (arg === '--icon' && argv[i + 1]) options.iconPath = argv[++i];
-    else throw new Error(`Unknown or incomplete argument: ${arg}`);
+    const value = argv[i + 1];
+    if (arg === '--out' && value) {
+      options.outDir = value;
+      i++;
+    } else if (arg === '--zips' && value) {
+      options.zipsDir = value;
+      i++;
+    } else if (arg === '--repo' && value) {
+      options.repoDir = value;
+      i++;
+    } else if (arg === '--icon' && value) {
+      options.iconPath = value;
+      i++;
+    } else {
+      throw new Error(`Unknown or incomplete argument: ${arg}`);
+    }
   }
   return options;
 }

@@ -8,6 +8,8 @@
     "noUncheckedIndexedAccess": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "skipLibCheck": true,
     "allowJs": true,
     "checkJs": false,
@@ -22,7 +24,6 @@
     "tests/unit/**/*",
     "tests/component/**/*",
     "tests/integration/**/*",
-    "scripts/**/*.d.mts",
     "oxlint.config.ts"
   ],
   "exclude": ["src/paraglide"]

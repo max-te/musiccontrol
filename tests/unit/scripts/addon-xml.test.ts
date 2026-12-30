@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { renderAddonXml } from '../../../scripts/addon-xml.mjs';
+import { renderAddonXml } from '../../../scripts/addon-xml.ts';
 
 const template = readFileSync('addon/addon.xml.template', 'utf8');
 

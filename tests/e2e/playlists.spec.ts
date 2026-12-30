@@ -1,4 +1,4 @@
-import { callHelper, rpc } from '../../scripts/kodi-rpc.mjs';
+import { callHelper, rpc } from '../../scripts/kodi-rpc.ts';
 import { expect, test } from './fixtures';
 import { createApp, type AppModel } from './models/app';
 

@@ -1,4 +1,4 @@
-import { rpc, waitForKodi } from '../../scripts/kodi-rpc.mjs';
+import { rpc, waitForKodi } from '../../scripts/kodi-rpc.ts';
 import { stopPlayback } from './kodi-playback';
 
 export default async function globalSetup(): Promise<void> {

@@ -1,4 +1,4 @@
-import { callHelper, rpc } from '../../scripts/kodi-rpc.mjs';
+import { callHelper, rpc } from '../../scripts/kodi-rpc.ts';
 import { expect, test } from './fixtures';
 
 const UNSCANNED_MISSING_TITLE = '/music/Unsorted/Missing Title.mp3';

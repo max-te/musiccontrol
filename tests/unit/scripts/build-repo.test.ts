@@ -9,7 +9,7 @@ import {
   compareVersions,
   parseAddonXml,
   sha256Hex,
-} from '../../../scripts/build-repo.mjs';
+} from '../../../scripts/build-repo.ts';
 
 const tempDirs: string[] = [];
 

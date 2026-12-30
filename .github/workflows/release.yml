@@ -61,7 +61,7 @@ jobs:
       - name: Package add-on and repository zips
         run: |
           pnpm run package
-          node scripts/build-repo.mjs --out _repo_tmp
+          node scripts/build-repo.ts --out _repo_tmp
 
       - name: Create or update GitHub Release
         env:
@@ -74,7 +74,7 @@ jobs:
           trap 'rm -f "${notes_file}"' EXIT
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" --clobber "${addon_zip}" "${repo_zip[@]}"
-          elif node scripts/changelog-notes.mjs "${version}" > "${notes_file}" && [ -s "${notes_file}" ]; then
+          elif node scripts/changelog-notes.ts "${version}" > "${notes_file}" && [ -s "${notes_file}" ]; then
             gh release create "${GITHUB_REF_NAME}" --notes-file "${notes_file}" --title "${GITHUB_REF_NAME}" "${addon_zip}" "${repo_zip[@]}"
           else
             gh release create "${GITHUB_REF_NAME}" --generate-notes --title "${GITHUB_REF_NAME}" "${addon_zip}" "${repo_zip[@]}"
@@ -115,7 +115,7 @@ jobs:
               done
 
       - name: Build Kodi repository site
-        run: node scripts/build-repo.mjs --zips release-zips --out _site
+        run: node scripts/build-repo.ts --zips release-zips --out _site
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3.0.1
