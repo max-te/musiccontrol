@@ -256,28 +256,47 @@
   .crumbs {
     display: flex;
     align-items: center;
-    gap: var(--space-1);
-    margin-top: var(--space-2);
+    margin: calc(var(--space-1) * -1) calc(var(--space-2) * -1) 0;
     overflow-x: auto;
     color: var(--color-text-muted);
     font-size: var(--text-s);
     white-space: nowrap;
   }
+  .crumbs :global(svg) {
+    flex: none;
+  }
+  .crumb,
+  .crumb-current {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: var(--touch);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-s);
+  }
   .crumb {
+    justify-content: center;
+    min-width: var(--touch);
     color: var(--color-text-muted);
     text-decoration: none;
   }
+  .crumb:focus-visible {
+    outline-offset: -2px;
+  }
+  .crumb:active {
+    background: var(--color-surface-2);
+  }
   @media (hover: hover) {
     .crumb:hover {
+      background: var(--color-surface);
       color: var(--color-text);
-      text-decoration: underline;
     }
   }
   .crumb-current {
     color: var(--color-text);
   }
   .meta {
-    margin: var(--space-2) 0 0;
+    margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-s);
     font-variant-numeric: tabular-nums;
