@@ -7,6 +7,7 @@ import {
   type KodiActivePlayer,
   type KodiAlbum,
   type KodiApplicationProperties,
+  type KodiDirectoryEntry,
   type KodiFileEntry,
   type KodiArtist,
   type KodiGenre,
@@ -18,9 +19,11 @@ import {
   type KodiPlayerItem,
   type KodiPlayerProperties,
   type KodiPlaylistItem,
+  type KodiPlaylistItemRef,
   type KodiRepeat,
   type KodiSong,
   type KodiSongArtists,
+  type KodiSource,
 } from './types';
 
 const ALBUM_PROPERTIES = ['title', 'displayartist', 'year', 'thumbnail', 'compilation', 'artistid'];
@@ -68,6 +71,17 @@ function page<T>(items: T[] | undefined, result: ListResult): KodiPage<T> {
   return { items: list, total: result.limits?.total ?? list.length };
 }
 const PLAYER_ITEM_PROPERTIES = [
+  'title',
+  'displayartist',
+  'artist',
+  'artistid',
+  'album',
+  'albumid',
+  'duration',
+  'thumbnail',
+  'file',
+];
+export const FOLDER_FILE_PROPERTIES: readonly string[] = [
   'title',
   'displayartist',
   'artist',
@@ -177,6 +191,15 @@ export class KodiApi {
       { songid, properties: ['artist', 'artistid'] },
     );
     return result.songdetails ?? {};
+  }
+
+  /** File path for a library song, used to link track menus back to their containing folder. */
+  async getSongFile(songid: number): Promise<string | null> {
+    const result = await this.#rpc.call<{ songdetails?: { file?: string } }>(
+      'AudioLibrary.GetSongDetails',
+      { songid, properties: ['file'] },
+    );
+    return result.songdetails?.file || null;
   }
 
   async getArtists(): Promise<KodiArtist[]> {
@@ -399,9 +422,13 @@ export class KodiApi {
   }
 
   playlistAddSongs(songids: readonly number[]): Promise<unknown> {
+    return this.playlistAddItems(songids.map((songid) => ({ songid })));
+  }
+
+  playlistAddItems(items: readonly KodiPlaylistItemRef[]): Promise<unknown> {
     return this.#rpc.call('Playlist.Add', {
       playlistid: AUDIO_PLAYLIST_ID,
-      item: songids.map((songid) => ({ songid })),
+      item: [...items],
     });
   }
 
@@ -422,10 +449,17 @@ export class KodiApi {
   }
 
   playlistInsert(position: number, songids: readonly number[]): Promise<unknown> {
+    return this.playlistInsertItems(
+      position,
+      songids.map((songid) => ({ songid })),
+    );
+  }
+
+  playlistInsertItems(position: number, items: readonly KodiPlaylistItemRef[]): Promise<unknown> {
     return this.#rpc.call('Playlist.Insert', {
       playlistid: AUDIO_PLAYLIST_ID,
       position,
-      item: songids.map((songid) => ({ songid })),
+      item: [...items],
     });
   }
 
@@ -452,6 +486,22 @@ export class KodiApi {
   // --- addons and files ---
   executeAddon(addonid: string, params: readonly string[]): Promise<unknown> {
     return this.#rpc.call('Addons.ExecuteAddon', { addonid, params });
+  }
+
+  async getMusicSources(): Promise<KodiSource[]> {
+    const result = await this.#rpc.call<{ sources?: KodiSource[] }>('Files.GetSources', {
+      media: 'music',
+    });
+    return result.sources ?? [];
+  }
+
+  async getDirectory(directory: string): Promise<KodiDirectoryEntry[]> {
+    const result = await this.#rpc.call<{ files?: KodiDirectoryEntry[] }>('Files.GetDirectory', {
+      directory,
+      media: 'music',
+      properties: [...FOLDER_FILE_PROPERTIES],
+    });
+    return result.files ?? [];
   }
 
   /** The playlist files in Kodi's music playlist folder; an absent folder counts as empty. */

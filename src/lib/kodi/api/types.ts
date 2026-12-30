@@ -20,6 +20,23 @@ export const MUSIC_PLAYLIST_DIR = 'special://profile/playlists/music/';
 
 export type KodiFileEntry = { file: string; filetype: 'file' | 'directory'; label: string };
 
+export type KodiSource = { file: string; label: string };
+
+export type KodiDirectoryEntry = KodiFileEntry & {
+  id?: number;
+  type?: string;
+  title?: string;
+  displayartist?: string;
+  artist?: string[];
+  artistid?: number[];
+  album?: string;
+  albumid?: number;
+  duration?: number;
+  thumbnail?: string;
+};
+
+export type KodiPlaylistItemRef = { songid: number } | { file: string };
+
 export type HelperErrorCode =
   | 'not_found'
   | 'exists'
@@ -129,6 +146,7 @@ export type KodiPlayerItem = {
   albumid?: number;
   duration?: number;
   thumbnail?: string;
+  file?: string;
 };
 
 /** Playlist.GetItems returns the same item shape as Player.GetItem. */

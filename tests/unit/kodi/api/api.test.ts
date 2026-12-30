@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { KodiApi, LIBRARY_STAMPS } from '../../../../src/lib/kodi/api/api';
+import { KodiApi, FOLDER_FILE_PROPERTIES, LIBRARY_STAMPS } from '../../../../src/lib/kodi/api/api';
 import { fromKodiTime, toKodiTime } from '../../../../src/lib/kodi/api/types';
 import { KodiRpcError } from '../../../../src/lib/kodi/rpc/errors';
 import { FakeRpc } from '../../../helpers/fake-rpc';
@@ -37,6 +37,12 @@ describe('KodiApi requests', () => {
       { playlistid: 0, item: [{ songid: 3 }, { songid: 4 }] },
     ],
     [
+      'playlistAddItems',
+      (a) => a.playlistAddItems([{ songid: 1 }, { file: '/music/a.mp3' }]),
+      'Playlist.Add',
+      { playlistid: 0, item: [{ songid: 1 }, { file: '/music/a.mp3' }] },
+    ],
+    [
       'openPlaylist',
       (a) => a.openPlaylist(2, false),
       'Player.Open',
@@ -68,6 +74,12 @@ describe('KodiApi requests', () => {
       (a) => a.playlistInsert(3, [7, 8]),
       'Playlist.Insert',
       { playlistid: 0, position: 3, item: [{ songid: 7 }, { songid: 8 }] },
+    ],
+    [
+      'playlistInsertItems',
+      (a) => a.playlistInsertItems(2, [{ file: '/music/a.mp3' }]),
+      'Playlist.Insert',
+      { playlistid: 0, position: 2, item: [{ file: '/music/a.mp3' }] },
     ],
     [
       'playlistRemove',
@@ -166,6 +178,7 @@ describe('KodiApi responses', () => {
           'albumid',
           'duration',
           'thumbnail',
+          'file',
         ],
       },
     });
@@ -247,6 +260,19 @@ describe('KodiApi responses', () => {
       method: 'AudioLibrary.GetSongDetails',
       params: { songid: 7, properties: ['artist', 'artistid'] },
     });
+  });
+
+  it('getSongFile asks for the song file and returns null when empty', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetSongDetails', {
+      songdetails: { file: '/music/a.flac' },
+    });
+    await expect(new KodiApi(rpc).getSongFile(42)).resolves.toBe('/music/a.flac');
+    expect(rpc.calls[0]).toEqual({
+      method: 'AudioLibrary.GetSongDetails',
+      params: { songid: 42, properties: ['file'] },
+    });
+    const empty = new FakeRpc().respond('AudioLibrary.GetSongDetails', { songdetails: {} });
+    await expect(new KodiApi(empty).getSongFile(42)).resolves.toBeNull();
   });
 
   it('getPlayerItem unwraps item', async () => {
@@ -566,5 +592,45 @@ describe('KodiApi.getPlaylistFiles', () => {
       throw new KodiRpcError('Files.GetDirectory', -32603, 'Internal error.');
     });
     await expect(new KodiApi(rpc).getPlaylistFiles()).rejects.toThrow(KodiRpcError);
+  });
+});
+
+describe('KodiApi folder browsing', () => {
+  it('getMusicSources calls Files.GetSources with media music', async () => {
+    const rpc = new FakeRpc().respond('Files.GetSources', {
+      sources: [{ file: 'smb://nas/music/', label: 'Music' }],
+    });
+    await expect(new KodiApi(rpc).getMusicSources()).resolves.toEqual([
+      { file: 'smb://nas/music/', label: 'Music' },
+    ]);
+    expect(rpc.calls[0]).toEqual({ method: 'Files.GetSources', params: { media: 'music' } });
+    const empty = new FakeRpc().respond('Files.GetSources', {});
+    await expect(new KodiApi(empty).getMusicSources()).resolves.toEqual([]);
+  });
+
+  it('getDirectory calls Files.GetDirectory with folder properties', async () => {
+    const rpc = new FakeRpc().respond('Files.GetDirectory', {
+      files: [{ file: '/music/a.flac', filetype: 'file', label: 'a' }],
+    });
+    await expect(new KodiApi(rpc).getDirectory('/music/')).resolves.toEqual([
+      { file: '/music/a.flac', filetype: 'file', label: 'a' },
+    ]);
+    expect(rpc.calls[0]).toEqual({
+      method: 'Files.GetDirectory',
+      params: {
+        directory: '/music/',
+        media: 'music',
+        properties: [...FOLDER_FILE_PROPERTIES],
+      },
+    });
+  });
+
+  it('getDirectory rethrows -32602 unchanged', async () => {
+    const rpc = new FakeRpc().respond('Files.GetDirectory', () => {
+      throw new KodiRpcError('Files.GetDirectory', -32602, 'Invalid params.');
+    });
+    await expect(new KodiApi(rpc).getDirectory('/missing/')).rejects.toMatchObject({
+      code: -32602,
+    });
   });
 });
