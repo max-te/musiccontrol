@@ -9,7 +9,7 @@
   import { getServices } from '../app/context';
   import { placeholderFor } from '../lib/artwork/artwork';
   import { FolderNotFoundError } from '../lib/files/files-service';
-  import { basename, breadcrumbsFor, parentFolder } from '../lib/files/paths';
+  import { breadcrumbsFor, displayName, parentFolder } from '../lib/files/paths';
   import type { FolderFile, FolderListing } from '../lib/files/types';
   import { m } from '../lib/i18n';
   import { hrefFor } from '../lib/router/router.svelte';
@@ -34,7 +34,7 @@
   const sources = $derived(musicSources.value ?? []);
   const parent = $derived(path === null ? null : parentFolder(path, sources));
   const crumbs = $derived(path === null ? [] : breadcrumbsFor(path, sources, m.nav_folders()));
-  const title = $derived(path === null ? m.nav_folders() : basename(path));
+  const title = $derived(path === null ? m.nav_folders() : displayName(path));
   const canControl = $derived(connection.status === 'connected');
 
   let fileMenu = $state<TrackMenuTarget | null>(null);

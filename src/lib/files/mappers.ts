@@ -5,7 +5,7 @@ import { mapArtistRefs } from '../library/mappers';
 import { compareKeys } from '../library/sort';
 import type { Track } from '../library/types';
 import { itemAlbumId, itemArtist } from '../player/now-playing';
-import { basename, isPlaylistFile } from './paths';
+import { displayName, isPlaylistFile } from './paths';
 import type { FolderFile, FolderListing, FolderSubdir, MusicSource } from './types';
 
 export function mapSources(sources: readonly KodiSource[]): MusicSource[] {
@@ -18,7 +18,7 @@ function mapFile(
   entry: KodiDirectoryEntry,
   tracksByFile: ReadonlyMap<string, Track> | null,
 ): FolderFile {
-  const filename = basename(entry.file);
+  const filename = displayName(entry.file);
   const known = tracksByFile?.get(entry.file) ?? null;
   if (known) {
     return {
@@ -61,7 +61,7 @@ export function mapDirectory(
   for (const entry of entries) {
     if (isPlaylistFile(entry.file)) continue;
     if (entry.filetype === 'directory') {
-      dirs.push({ path: entry.file, name: basename(entry.file) || entry.label });
+      dirs.push({ path: entry.file, name: displayName(entry.file) || entry.label });
     } else if (entry.filetype === 'file') {
       files.push(mapFile(entry, tracksByFile));
     }

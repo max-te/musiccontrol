@@ -3,6 +3,7 @@ import {
   basename,
   breadcrumbsFor,
   directoryOf,
+  displayName,
   isPlaylistFile,
   parentFolder,
   sameFolderPath,
@@ -131,5 +132,38 @@ describe('breadcrumbsFor', () => {
     expect(breadcrumbsFor('/other/music/', sources, 'Ordner')).toEqual([
       { label: '/other/music/', path: '/other/music/' },
     ]);
+  });
+
+  it('decodes HTTP breadcrumb labels while keeping encoded paths for RPCs', () => {
+    const httpSources: MusicSource[] = [{ path: 'http://elec/music/', label: 'Music Library' }];
+    expect(
+      breadcrumbsFor(
+        'http://elec/music/Amanchu%21%20Original%20Soundtrack/',
+        httpSources,
+        'Ordner',
+      ),
+    ).toEqual([
+      { label: 'Ordner', path: null },
+      { label: 'Music Library', path: 'http://elec/music/' },
+      {
+        label: 'Amanchu! Original Soundtrack',
+        path: 'http://elec/music/Amanchu%21%20Original%20Soundtrack/',
+      },
+    ]);
+  });
+});
+
+describe('displayName', () => {
+  it.each([
+    ['http://elec/music/Ages%20Inspired%20by%20Myst/', 'Ages Inspired by Myst'],
+    ['https://elec/music/Amanchu%21%20Original%20Soundtrack/', 'Amanchu! Original Soundtrack'],
+    ['http://elec/music/%E7%83%8F%E4%B8%B8/', '烏丸'],
+    ['dav://nas/music/01%20Track.flac', '01 Track.flac'],
+    ['davs://nas/music/02%20Track.mp3', '02 Track.mp3'],
+    ['http://elec/music/100% Rock/', '100% Rock'],
+    ['/music/100%20Pure/', '100%20Pure'],
+    ['smb://nas/music/My%20Track.mp3', 'My%20Track.mp3'],
+  ])('%s -> %s', (input, expected) => {
+    expect(displayName(input)).toBe(expected);
   });
 });

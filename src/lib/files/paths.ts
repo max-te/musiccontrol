@@ -1,6 +1,15 @@
 import type { Breadcrumb, MusicSource } from './types';
 
 const PLAYLIST_EXTENSIONS = ['.m3u', '.m3u8', '.pls', '.xsp', '.cue'];
+const URL_ENCODED_SCHEME = /^(?:https?|davs?):\/\//i;
+
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
 
 function stripTrailingSeparators(path: string): string {
   let end = path.length;
@@ -27,6 +36,11 @@ export function basename(path: string): string {
   if (!trimmed) return path;
   const idx = lastSeparatorIndex(trimmed);
   return idx >= 0 ? trimmed.slice(idx + 1) : trimmed;
+}
+
+export function displayName(path: string): string {
+  const name = basename(path);
+  return URL_ENCODED_SCHEME.test(path) ? decodeSegment(name) : name;
 }
 
 export function directoryOf(filePath: string): string | null {
@@ -89,7 +103,8 @@ export function breadcrumbsFor(
   rootLabel: string,
 ): Breadcrumb[] {
   const source = matchingSource(path, sources);
-  if (!source) return [{ label: path, path }];
+  const encoded = URL_ENCODED_SCHEME.test(path);
+  if (!source) return [{ label: encoded ? decodeSegment(path) : path, path }];
 
   const base = normalizeForComparison(source.path);
   const target = normalizeForComparison(path);
@@ -106,7 +121,7 @@ export function breadcrumbsFor(
   let current = isRoot ? '' : base;
   for (const part of parts) {
     current = `${current}${sep}${part}`;
-    crumbs.push({ label: part, path: `${current}${sep}` });
+    crumbs.push({ label: encoded ? decodeSegment(part) : part, path: `${current}${sep}` });
   }
   return crumbs;
 }

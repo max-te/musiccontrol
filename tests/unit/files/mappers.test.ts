@@ -146,4 +146,40 @@ describe('mapDirectory', () => {
       artists: [],
     });
   });
+
+  it('decodes HTTP directory and file display names while preserving raw paths', () => {
+    const result = mapDirectory(
+      'http://elec/music/',
+      [
+        {
+          file: 'http://elec/music/%E7%83%8F%E4%B8%B8/',
+          filetype: 'directory',
+          label: 'Ignored Tag',
+        },
+        {
+          file: 'http://elec/music/Ages%20Inspired%20by%20Myst/',
+          filetype: 'directory',
+          label: 'Ages Inspired by Myst',
+        },
+        {
+          file: 'http://elec/music/01%20Space%20Cruise.flac',
+          filetype: 'file',
+          label: 'Space Cruise',
+        },
+      ],
+      null,
+    );
+    expect(result.dirs).toEqual([
+      {
+        path: 'http://elec/music/Ages%20Inspired%20by%20Myst/',
+        name: 'Ages Inspired by Myst',
+      },
+      {
+        path: 'http://elec/music/%E7%83%8F%E4%B8%B8/',
+        name: '烏丸',
+      },
+    ]);
+    expect(result.files[0]?.path).toBe('http://elec/music/01%20Space%20Cruise.flac');
+    expect(result.files[0]?.filename).toBe('01 Space Cruise.flac');
+  });
 });
