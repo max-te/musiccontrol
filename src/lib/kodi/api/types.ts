@@ -102,6 +102,13 @@ export type TagReport = {
   truncated: boolean;
   hasArtwork: boolean;
 };
+export type FolderExclusionReason = 'excluded_from_scan' | 'nomedia' | 'not_in_library_path';
+export type FolderCheckReply = {
+  request: string;
+  ok: true;
+  folder: string;
+  reason: FolderExclusionReason | null;
+};
 export type TagErrorCode = 'invalid_request' | 'failed';
 export type TagReply =
   | { request: string; ok: true; results: TagReport[] }
@@ -233,7 +240,7 @@ export type KodiNotifications = {
   'AudioLibrary.OnCleanStarted': null;
   'AudioLibrary.OnCleanFinished': null;
   'Other.playlists': HelperReply | HelperProgress;
-  'Other.tags': TagReply | TagProgress;
+  'Other.tags': TagReply | TagProgress | FolderCheckReply;
 };
 
 export type KodiNotificationName = keyof KodiNotifications;

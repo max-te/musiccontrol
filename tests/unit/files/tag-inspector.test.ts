@@ -345,6 +345,37 @@ describe('TagInspector', () => {
     await expect(done).resolves.toBeUndefined();
   });
 
+  it('checkFolder caches folder reason in one call and encodes once', async () => {
+    const { rpc, inspector } = setup();
+    const folder = 'dav://100.75.177.31/Audio/weeding/0%20A.D/';
+    const calls: string[][] = [];
+    rpc.respond('Addons.ExecuteAddon', (params: unknown) => {
+      const args = (params as { params: string[] }).params;
+      calls.push(args);
+      const [, request = ''] = args;
+      queueMicrotask(() => {
+        rpc.emit(
+          'Other.tags',
+          { request, ok: true, folder, reason: 'not_in_library_path' },
+          MUSICCONTROL_ADDON_ID,
+        );
+      });
+      return 'OK';
+    });
+
+    await inspector.checkFolder(folder);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.[0]).toBe('check_folder');
+    expect(calls[0]?.[2]).toBe('dav://100.75.177.31/Audio/weeding/0%2520A.D/');
+    expect(inspector.folderReasonFor(folder)).toBe('not_in_library_path');
+
+    await inspector.checkFolder(folder);
+    expect(calls).toHaveLength(1);
+
+    inspector.clear();
+    expect(inspector.folderReasonFor(folder)).toBeUndefined();
+  });
+
   it('clears pending state cleanly on timeout without throwing', async () => {
     vi.useFakeTimers();
     const { rpc, inspector } = setup({ timeoutMs: 100 });

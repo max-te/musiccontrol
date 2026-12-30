@@ -1046,6 +1046,57 @@ def inspect_tags(
     return results
 
 
+def check_folder(
+    folder: str,
+    *,
+    exclude_patterns: Sequence[re.Pattern[str]] = (),
+    exists: Callable[[str], bool] | None = None,
+    scanned_paths: frozenset[str] | None = None,
+) -> str | None:
+    """Checks folder-level exclusion or scan-table status without reading audio files."""
+    if not folder:
+        return None
+    normalized = folder if folder.endswith(("/", "\\")) else f"{folder}/"
+    probe = f"{normalized}_"
+    for pattern in exclude_patterns:
+        if pattern.search(normalized):
+            return "excluded_from_scan"
+    if exists is not None and nomedia_in_ancestors(probe, exists, {}):
+        return "nomedia"
+    if scanned_paths is not None and not is_in_scanned_paths(probe, scanned_paths):
+        return "not_in_library_path"
+    return None
+
+
+def handle_check_folder(
+    argv: list[str],
+    notify: Callable[[dict], None],
+    log: Callable[[str], None] = lambda _message: None,
+    *,
+    exclude_patterns: Sequence[re.Pattern[str]] = (),
+    exists: Callable[[str], bool] | None = None,
+    scanned_paths: frozenset[str] | None = None,
+) -> None:
+    """Handle check_folder arguments ([request_id, encoded_folder]) and notify reply."""
+    request = argv[0] if argv else ""
+    try:
+        if len(argv) != 2 or not request or not argv[1]:
+            notify({"request": request, "ok": False, "error": "invalid_request"})
+            return
+        folder = unquote(argv[1])
+        reason = check_folder(
+            folder,
+            exclude_patterns=exclude_patterns,
+            exists=exists,
+            scanned_paths=scanned_paths,
+        )
+        reply = {"request": request, "ok": True, "folder": folder, "reason": reason}
+    except Exception:
+        log(traceback.format_exc())
+        reply = {"request": request, "ok": False, "error": "failed"}
+    notify(reply)
+
+
 def handle_inspect(
     argv: list[str],
     open_file: Callable[[str], FileReader],

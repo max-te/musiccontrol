@@ -63,6 +63,18 @@
   const uncheckedPaths = $derived(
     unscannedPaths.filter((p) => tagInspector.reportFor(p) === undefined),
   );
+  const folderReason = $derived(
+    path === null ? null : (tagInspector.folderReasonFor(path) ?? null),
+  );
+  const folderReasonLabel = $derived(
+    folderReason === 'excluded_from_scan'
+      ? m.folders_tag_excluded()
+      : folderReason === 'nomedia'
+        ? m.folders_tag_nomedia()
+        : folderReason === 'not_in_library_path'
+          ? m.folders_tag_not_in_library_path()
+          : null,
+  );
   const checkedCount = $derived(unscannedPaths.length - uncheckedPaths.length);
   const isCheckingFolder = $derived(unscannedPaths.some((p) => tagInspector.isInspecting(p)));
   const actionableIssueCount = $derived.by(() => {
@@ -101,11 +113,9 @@
   $effect(() => musicSources.watch());
   $effect(() => currentFolder?.watch());
   $effect(() => {
-    if (
-      tagInspector.available &&
-      unscannedPaths.length > 0 &&
-      unscannedPaths.length <= AUTO_INSPECT_LIMIT
-    ) {
+    if (!path || !tagInspector.available || unscannedPaths.length === 0) return;
+    void tagInspector.checkFolder(path);
+    if (unscannedPaths.length <= AUTO_INSPECT_LIMIT) {
       void tagInspector.inspect(unscannedPaths);
     }
   });
@@ -134,8 +144,9 @@
     return {
       subtitle: fileSubtitle(file, m.folders_not_in_library(), report, diagnosticLabels, {
         outsideSource,
+        folderReason,
       }),
-      tone: fileSubtitleTone(file, report, { outsideSource }),
+      tone: fileSubtitleTone(file, report, { outsideSource, folderReason }),
     };
   }
 
@@ -218,7 +229,7 @@
       {:else if bannerState === 'done'}
         <Check size={16} aria-hidden="true" />
         <span class="tag-check-text">
-          {actionableIssueCount === 0
+          {folderReasonLabel ? `${folderReasonLabel} · ` : ''}{actionableIssueCount === 0
             ? m.folders_check_tags_done_clean({ total: unscannedPaths.length })
             : m.folders_check_tags_done_issues({
                 total: unscannedPaths.length,
@@ -228,7 +239,9 @@
       {:else}
         <Info size={16} aria-hidden="true" />
         <span class="tag-check-text">
-          {m.folders_check_tags_notice({ count: uncheckedPaths.length })}
+          {folderReasonLabel ? `${folderReasonLabel} · ` : ''}{m.folders_check_tags_notice({
+            count: uncheckedPaths.length,
+          })}
         </span>
       {/if}
       <button

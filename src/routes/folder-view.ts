@@ -1,4 +1,4 @@
-import type { TagReport } from '../lib/files/tag-inspector.svelte';
+import type { FolderExclusionReason, TagReport } from '../lib/files/tag-inspector.svelte';
 import type { FolderFile } from '../lib/files/types';
 import type { PlayableItem } from '../lib/playback/start-tracks';
 
@@ -26,12 +26,17 @@ function tagSummary(file: FolderFile): string {
   return [file.tagArtist, titleOrAlbum].filter(Boolean).join(' — ');
 }
 
+export type SubtitleOptions = {
+  outsideSource?: boolean;
+  folderReason?: FolderExclusionReason | null;
+};
+
 export function fileSubtitle(
   file: FolderFile,
   notInLibraryLabel: string,
   report?: TagReport,
   diagnostics?: DiagnosticLabels,
-  options?: { outsideSource?: boolean },
+  options?: SubtitleOptions,
 ): string {
   const tags = tagSummary(file);
   if (file.songId !== null) return tags;
@@ -75,19 +80,21 @@ export function fileSubtitle(
       return `${notInLibraryLabel} · ${diagnostics.hasTags}`;
     }
   }
+  if (options?.folderReason && diagnostics) {
+    if (options.folderReason === 'excluded_from_scan') {
+      return `${notInLibraryLabel} · ${diagnostics.excludedFromScan}`;
+    }
+    if (options.folderReason === 'nomedia') {
+      return `${notInLibraryLabel} · ${diagnostics.nomedia}`;
+    }
+    return `${notInLibraryLabel} · ${diagnostics.notInLibraryPath}`;
+  }
   return tags ? `${notInLibraryLabel} · ${tags}` : notInLibraryLabel;
 }
 
 export type SubtitleTone = 'normal' | 'muted' | 'warning' | 'error';
 
 export function isActionableTagIssue(report: TagReport): boolean {
-  if (
-    report.issues.includes('excluded_from_scan') ||
-    report.issues.includes('nomedia') ||
-    report.issues.includes('not_in_library_path')
-  ) {
-    return false;
-  }
   if (report.status !== 'ok') return true;
   return (
     report.issues.includes('no_tags') ||
@@ -99,10 +106,11 @@ export function isActionableTagIssue(report: TagReport): boolean {
 export function fileSubtitleTone(
   file: FolderFile,
   report?: TagReport,
-  options?: { outsideSource?: boolean },
+  options?: SubtitleOptions,
 ): SubtitleTone {
   if (file.songId !== null) return 'normal';
-  if (options?.outsideSource || !report) return 'muted';
+  if (options?.outsideSource) return 'muted';
+  if (!report) return 'muted';
   if (
     report.issues.includes('excluded_from_scan') ||
     report.issues.includes('nomedia') ||

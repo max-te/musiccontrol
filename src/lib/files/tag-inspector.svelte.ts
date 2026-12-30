@@ -1,9 +1,19 @@
 import { untrack } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import type { KodiApi } from '../kodi/api/api';
-import { MUSICCONTROL_ADDON_ID, type TagReport } from '../kodi/api/types';
+import {
+  MUSICCONTROL_ADDON_ID,
+  type FolderExclusionReason,
+  type TagReport,
+} from '../kodi/api/types';
 
-export type { TagContainer, TagFields, TagIssue, TagReport } from '../kodi/api/types';
+export type {
+  FolderExclusionReason,
+  TagContainer,
+  TagFields,
+  TagIssue,
+  TagReport,
+} from '../kodi/api/types';
 
 export const TAG_REQUEST_TIMEOUT_MS = 10_000;
 /** Kodi closes the WebSocket on requests above roughly 64 KB. */
@@ -30,6 +40,8 @@ export class TagInspector {
   readonly #requestId: () => string;
   readonly #reports = new SvelteMap<string, TagReport>();
   readonly #pending = new SvelteSet<string>();
+  readonly #folderReasons = new SvelteMap<string, FolderExclusionReason | null>();
+  readonly #folderPending = new SvelteSet<string>();
   // Plain Set on purpose: active cancellers are not rendered state.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly #active = new Set<() => void>();
@@ -56,6 +68,59 @@ export class TagInspector {
 
   isInspecting(file: string): boolean {
     return this.#pending.has(file);
+  }
+
+  folderReasonFor(folder: string): FolderExclusionReason | null | undefined {
+    return this.#folderReasons.get(folder);
+  }
+
+  /** Checks folder-level exclusion / scan-table status in one call with zero audio I/O. */
+  checkFolder(folder: string, options?: { force?: boolean }): Promise<void> {
+    if (!this.available || !folder) return Promise.resolve();
+    const force = options?.force ?? false;
+    const shouldCheck = untrack(() => {
+      if (!force && this.#folderReasons.has(folder)) return false;
+      if (this.#folderPending.has(folder)) return false;
+      this.#folderPending.add(folder);
+      return true;
+    });
+    if (!shouldCheck) return Promise.resolve();
+
+    const epoch = this.#epoch;
+    const request = this.#requestId();
+    const params = ['check_folder', request, encodeArgument(folder)];
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      const timer = setTimeout(() => finish(true), this.#timeoutMs);
+      let unsubscribe: () => void = () => {};
+      const cancel = () => finish(false);
+      const finish = (clearPending: boolean) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        unsubscribe();
+        this.#active.delete(cancel);
+        if (clearPending && epoch === this.#epoch) {
+          this.#folderPending.delete(folder);
+        }
+        resolve();
+      };
+      unsubscribe = this.#api.on('Other.tags', (reply, sender) => {
+        if (settled || sender !== MUSICCONTROL_ADDON_ID || reply.request !== request) return;
+        if (epoch !== this.#epoch) {
+          finish(false);
+          return;
+        }
+        if ('partial' in reply) return;
+        if (reply.ok && 'reason' in reply) {
+          this.#folderReasons.set(folder, reply.reason);
+        }
+        finish(true);
+      });
+      if (settled) return;
+      this.#active.add(cancel);
+      this.#api.executeAddon(MUSICCONTROL_ADDON_ID, params).catch(() => finish(true));
+    });
   }
 
   /** Inspects uncached, non-pending files in chunked addon requests; never rejects. */
@@ -91,6 +156,8 @@ export class TagInspector {
     this.#epoch += 1;
     this.#reports.clear();
     this.#pending.clear();
+    this.#folderReasons.clear();
+    this.#folderPending.clear();
     const cancels = [...this.#active];
     this.#active.clear();
     for (const cancel of cancels) cancel();
@@ -134,7 +201,7 @@ export class TagInspector {
           }
           return;
         }
-        if (reply.ok) {
+        if (reply.ok && 'results' in reply) {
           for (const report of reply.results) {
             this.#reports.set(report.file, report);
           }

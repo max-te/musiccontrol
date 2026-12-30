@@ -449,4 +449,39 @@ describe('Folders directory view', () => {
 
     expect(await screen.findByText('Nicht in der Bibliothek · Ordner nie gescannt')).toBeVisible();
   });
+
+  it('checks folder reason automatically even when a folder exceeds AUTO_INSPECT_LIMIT', async () => {
+    const manyFiles: FolderFile[] = Array.from({ length: 26 }, (_, i) => ({
+      path: `dav://nas/Audio/0%20A.D/track_${i}.mp3`,
+      filename: `track_${i}.mp3`,
+      duration: 120,
+      tagTitle: '',
+      tagArtist: '',
+      tagAlbum: '',
+      track: null,
+      songId: null,
+      albumId: null,
+      artists: [],
+    }));
+    const stub = stubServices();
+    stub.connection.mode = 'websocket';
+    stub.files.getSources.mockResolvedValue([
+      ...sources,
+      { path: 'dav://nas/', label: 'media davs' },
+    ]);
+    stub.files.getDirectory.mockResolvedValue({
+      path: 'dav://nas/Audio/0%20A.D/',
+      dirs: [],
+      files: manyFiles,
+    });
+    stub.folderReasons.set('dav://nas/Audio/0%20A.D/', 'not_in_library_path');
+    renderWithServices(stub.services, Folders, { path: 'dav://nas/Audio/0%20A.D/' });
+
+    expect(
+      await screen.findByText('Ordner nie gescannt · 26 Dateien wurden nicht automatisch geprüft.'),
+    ).toBeVisible();
+    expect(stub.tagInspector.checkFolder).toHaveBeenCalledWith('dav://nas/Audio/0%20A.D/');
+    expect(stub.tagInspector.inspect).not.toHaveBeenCalled();
+    expect(screen.getAllByText('Nicht in der Bibliothek · Ordner nie gescannt')).toHaveLength(26);
+  });
 });

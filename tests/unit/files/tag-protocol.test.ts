@@ -94,7 +94,7 @@ describe('Other.tags protocol fixture parity', () => {
           for (const report of progress.results) {
             assertTagReportShape(report);
           }
-        } else {
+        } else if ('results' in msg) {
           const reply: TagReply = msg;
           expect(Array.isArray(reply.results)).toBe(true);
           for (const report of reply.results) {

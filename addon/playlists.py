@@ -213,13 +213,23 @@ def handle(
     exists: Callable[[str], bool] | None = None,
     database_dir: str | None = None,
 ) -> None:
-    if argv and argv[0] == "inspect_tags":
+    if argv and argv[0] in ("inspect_tags", "check_folder"):
         import tags
 
         exclude_patterns = (
             tags.load_excludefromscan_patterns(advancedsettings_path) if advancedsettings_path else ()
         )
         scanned_paths = tags.load_scanned_paths(database_dir) if database_dir else None
+        if argv[0] == "check_folder":
+            tags.handle_check_folder(
+                argv[1:],
+                notify_tags or notify,
+                log,
+                exclude_patterns=exclude_patterns,
+                exists=exists,
+                scanned_paths=scanned_paths,
+            )
+            return
         tags.handle_inspect(
             argv[1:],
             open_file or tags.open_xbmcvfs_file,
@@ -271,11 +281,11 @@ def main() -> None:
     def log(message: str) -> None:
         xbmc.log(f"[{SENDER}] {message}", xbmc.LOGERROR)
 
-    is_inspect = sys.argv[1:2] == ["inspect_tags"]
+    is_tags = sys.argv[1:2] in (["inspect_tags"], ["check_folder"])
     advancedsettings_path = (
-        xbmcvfs.translatePath("special://userdata/advancedsettings.xml") if is_inspect else None
+        xbmcvfs.translatePath("special://userdata/advancedsettings.xml") if is_tags else None
     )
-    database_dir = xbmcvfs.translatePath("special://database/") if is_inspect else None
+    database_dir = xbmcvfs.translatePath("special://database/") if is_tags else None
 
     handle(
         sys.argv[1:],

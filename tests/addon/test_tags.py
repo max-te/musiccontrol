@@ -985,3 +985,36 @@ def test_inspect_file_marks_not_in_library_path_and_keeps_tags():
     )
     assert nomedia_report["issues"] == ["nomedia"]
 
+
+def test_check_folder_reports_exclusion_nomedia_or_not_in_library_path():
+    scanned = frozenset({"http://192.168.100.113/music"})
+    patterns = [tags.re.compile(r"/weeding/", tags.re.IGNORECASE)]
+    dav_dir = "dav://100.75.177.31/Audio/weeding/0%20A.D/"
+
+    assert tags.check_folder(dav_dir, exclude_patterns=patterns, scanned_paths=scanned) == "excluded_from_scan"
+    assert (
+        tags.check_folder(
+            "/music/Excluded",
+            exists=lambda p: p == "/music/Excluded/.nomedia",
+            scanned_paths=frozenset({"/music"}),
+        )
+        == "nomedia"
+    )
+    assert tags.check_folder(dav_dir, scanned_paths=scanned) == "not_in_library_path"
+    assert tags.check_folder("http://192.168.100.113/music/New%20Album/", scanned_paths=scanned) is None
+
+    replies = []
+    tags.handle_check_folder(
+        ["c1", "dav://100.75.177.31/Audio/weeding/0%2520A.D/"],
+        replies.append,
+        scanned_paths=scanned,
+    )
+    assert replies == [
+        {
+            "request": "c1",
+            "ok": True,
+            "folder": dav_dir,
+            "reason": "not_in_library_path",
+        }
+    ]
+

@@ -302,9 +302,31 @@ describe('fileSubtitleTone and isActionableTagIssue', () => {
     ).toBe('warning');
   });
 
-  it('counts only tag and read problems as actionable issues', () => {
-    expect(isActionableTagIssue(makeReport({ issues: ['not_in_library_path'] }))).toBe(false);
-    expect(isActionableTagIssue(makeReport({ issues: ['nomedia'] }))).toBe(false);
+  it('counts tag and read problems even when a folder-level exclusion is also present', () => {
+    expect(
+      isActionableTagIssue(
+        makeReport({
+          tags: { ...makeReport().tags, title: 'OK' },
+          issues: ['not_in_library_path'],
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isActionableTagIssue(
+        makeReport({
+          tags: { ...makeReport().tags, title: null },
+          issues: ['not_in_library_path', 'missing_title'],
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isActionableTagIssue(
+        makeReport({
+          status: 'unreadable',
+          issues: ['nomedia', 'unreadable'],
+        }),
+      ),
+    ).toBe(true);
     expect(
       isActionableTagIssue(
         makeReport({
@@ -314,8 +336,22 @@ describe('fileSubtitleTone and isActionableTagIssue', () => {
       ),
     ).toBe(false);
     expect(isActionableTagIssue(makeReport({ issues: ['missing_title'] }))).toBe(true);
-    expect(isActionableTagIssue(makeReport({ status: 'unreadable', issues: ['unreadable'] }))).toBe(
-      true,
+  });
+
+  it('uses folderReason on rows before per-file tag reports arrive', () => {
+    const file = makeFile();
+    expect(
+      fileSubtitle(file, 'Not in library', undefined, labels, {
+        folderReason: 'not_in_library_path',
+      }),
+    ).toBe('Not in library · Folder never scanned');
+    expect(
+      fileSubtitle(file, 'Not in library', undefined, labels, {
+        folderReason: 'nomedia',
+      }),
+    ).toBe('Not in library · Skipped (.nomedia)');
+    expect(fileSubtitleTone(file, undefined, { folderReason: 'not_in_library_path' })).toBe(
+      'muted',
     );
   });
 });
