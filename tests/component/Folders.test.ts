@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/svelte';
+import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { toasts } from '../../src/ui/toasts.svelte';
 import { FolderNotFoundError } from '../../src/lib/files/files-service';
@@ -225,10 +225,37 @@ describe('Folders directory view', () => {
     renderWithServices(stub.services, Folders, { path: '/music/Big/' });
 
     const button = await screen.findByRole('button', { name: 'Tags prüfen' });
+    expect(screen.getByText('26 Dateien wurden nicht automatisch geprüft.')).toBeVisible();
     expect(stub.tagInspector.inspect).not.toHaveBeenCalled();
 
     await fireEvent.click(button);
     expect(stub.tagInspector.inspect).toHaveBeenCalledWith(manyFiles.map((f) => f.path));
+
+    for (const file of manyFiles) {
+      stub.tagReports.set(file.path, {
+        file: file.path,
+        status: 'ok',
+        container: 'mp3',
+        tagFormats: [],
+        tags: {
+          title: null,
+          artist: null,
+          albumArtist: null,
+          album: null,
+          track: null,
+          disc: null,
+          year: null,
+          genre: null,
+        },
+        presentKeys: [],
+        issues: ['no_tags'],
+        truncated: false,
+        hasArtwork: false,
+      });
+    }
+    await waitFor(() => {
+      expect(screen.queryByText('26 Dateien wurden nicht automatisch geprüft.')).toBeNull();
+    });
   });
 
   it('does not inspect or show Check tags button when connected over HTTP', async () => {

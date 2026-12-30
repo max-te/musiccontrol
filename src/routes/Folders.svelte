@@ -4,6 +4,7 @@
   import Folder from '@lucide/svelte/icons/folder';
   import FolderArchive from '@lucide/svelte/icons/folder-archive';
   import HardDrive from '@lucide/svelte/icons/hard-drive';
+  import Info from '@lucide/svelte/icons/info';
   import Music from '@lucide/svelte/icons/music';
   import Play from '@lucide/svelte/icons/play';
   import Shuffle from '@lucide/svelte/icons/shuffle';
@@ -54,6 +55,9 @@
     currentFolder?.value
       ? currentFolder.value.files.filter((f) => f.songId === null).map((f) => f.path)
       : [],
+  );
+  const uncheckedPaths = $derived(
+    unscannedPaths.filter((p) => tagInspector.reportFor(p) === undefined),
   );
   const diagnosticLabels = $derived<DiagnosticLabels>({
     outsideSource: m.folders_tag_outside_source(),
@@ -145,16 +149,6 @@
         <Shuffle size={20} aria-hidden="true" />
         {m.album_shuffle()}
       </button>
-      {#if tagInspector.available && unscannedPaths.length > AUTO_INSPECT_LIMIT}
-        <button
-          type="button"
-          class="button"
-          disabled={tagInspector.inspectingCount > 0}
-          onclick={() => void tagInspector.inspect(unscannedPaths)}
-        >
-          {tagInspector.inspectingCount > 0 ? m.folders_checking_tags() : m.folders_check_tags()}
-        </button>
-      {/if}
       <IconButton
         label={m.more_actions()}
         disabled={!canControl || data.files.length === 0}
@@ -164,6 +158,23 @@
       </IconButton>
     </div>
   </header>
+
+  {#if tagInspector.available && unscannedPaths.length > AUTO_INSPECT_LIMIT && uncheckedPaths.length > 0}
+    <div class="tag-check-banner" role="status">
+      <Info size={18} aria-hidden="true" />
+      <span class="tag-check-text">
+        {m.folders_check_tags_notice({ count: uncheckedPaths.length })}
+      </span>
+      <button
+        type="button"
+        class="button tag-check-button"
+        disabled={tagInspector.inspectingCount > 0}
+        onclick={() => void tagInspector.inspect(unscannedPaths)}
+      >
+        {tagInspector.inspectingCount > 0 ? m.folders_checking_tags() : m.folders_check_tags()}
+      </button>
+    </div>
+  {/if}
 
   {#if data.dirs.length === 0 && data.files.length === 0}
     <p class="message">{m.folders_empty()}</p>
@@ -368,6 +379,30 @@
     align-items: center;
     gap: var(--space-2);
     margin-top: var(--space-3);
+  }
+  .tag-check-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-left: 3px solid var(--color-accent);
+    border-radius: var(--radius-s);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: var(--text-s);
+  }
+  .tag-check-banner :global(svg) {
+    flex: none;
+    color: var(--color-accent);
+  }
+  .tag-check-text {
+    flex: 1;
+    min-width: 12rem;
+  }
+  .tag-check-button {
+    flex: none;
   }
   .list {
     margin: 0;

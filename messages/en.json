@@ -199,6 +199,7 @@
   "folders_tag_unsupported": "Unsupported format",
   "folders_tag_has_tags": "Has tags (rescan library?)",
   "folders_check_tags": "Check tags",
+  "folders_check_tags_notice": "{count} files were not checked automatically.",
   "folders_checking_tags": "Checking tags…",
   "tag_details_action": "Inspect tags…",
   "tag_details_title": "Audio tags",
