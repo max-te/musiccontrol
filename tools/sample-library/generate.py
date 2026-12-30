@@ -120,9 +120,10 @@ def write_unscanned_fixtures(out_dir: Path, tmp_dir: Path) -> int:
     tags = ID3()
     tags.add(APIC(encoding=3, mime="image/png", type=3, desc="Cover", data=cover_png()))
     tags.add(TPE1(encoding=3, text="Chip Artist"))
-    tags.add(TALB(encoding=3, text="Retro Album"))
     tags.add(TDRC(encoding=3, text="2020"))
     tags.add(TCON(encoding=3, text="Chiptune"))
+    # Convert TDRC to TYER so the ID3v2.3 file uses v2.3 frame IDs on disk.
+    tags.update_to_v23()
     tags.save(missing_title, v2_version=3)
 
     no_tags = unsorted / "No Tags.mp3"

@@ -39,7 +39,7 @@ test('inspects unscanned MP3 tags via xbmcvfs and Other.tags alongside playlist 
       'Nicht in der Bibliothek · Keine Tags',
     );
     await expect(unsorted.file(/Missing Title\.mp3/).locator).toContainText(
-      'Nicht in der Bibliothek · Titel fehlt · Chip Artist — Retro Album',
+      'Nicht in der Bibliothek · Titel fehlt · Chip Artist',
     );
 
     const missingTitleMenu = unsorted.fileMenu('Missing Title.mp3');
@@ -50,8 +50,10 @@ test('inspects unscanned MP3 tags via xbmcvfs and Other.tags alongside playlist 
     await expect(sheet).toBeVisible();
     await expect(sheet).toContainText('id3v2.3');
     await expect(sheet).toContainText('Chip Artist');
-    await expect(sheet).toContainText('Retro Album');
+    await expect(sheet).toContainText('2020');
+    await expect(sheet).toContainText('Chiptune');
     await expect(sheet).toContainText('APIC');
+    await expect(sheet).toContainText('TYER');
     await expect(sheet).toContainText('Fehlt');
     await expect(sheet).toContainText('Von Kodi benötigt');
   } finally {
