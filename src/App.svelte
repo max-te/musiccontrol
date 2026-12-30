@@ -17,6 +17,7 @@
   import Albums from './routes/Albums.svelte';
   import Artist from './routes/Artist.svelte';
   import Artists from './routes/Artists.svelte';
+  import Folders from './routes/Folders.svelte';
   import Genre from './routes/Genre.svelte';
   import Library from './routes/Library.svelte';
   import NowPlaying from './routes/NowPlaying.svelte';
@@ -64,6 +65,7 @@
     'album',
     'artists',
     'artist',
+    'folders',
     'playlists',
     'playlist',
   ]);
@@ -131,6 +133,10 @@
     {:else if route.name === 'artist'}
       {#key route.id}
         <Artist id={route.id} />
+      {/key}
+    {:else if route.name === 'folders'}
+      {#key route.path}
+        <Folders path={route.path} />
       {/key}
     {:else if route.name === 'playlists'}
       <Playlists />

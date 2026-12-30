@@ -1,6 +1,7 @@
 <script lang="ts">
   import Dices from '@lucide/svelte/icons/dices';
   import Disc3 from '@lucide/svelte/icons/disc-3';
+  import Folder from '@lucide/svelte/icons/folder';
   import ListMusic from '@lucide/svelte/icons/list-music';
   import MicVocal from '@lucide/svelte/icons/mic-vocal';
   import { getServices } from '../app/context';
@@ -16,6 +17,7 @@
     { href: hrefFor({ name: 'albums' }), label: m.nav_albums(), icon: Disc3 },
     { href: hrefFor({ name: 'artists' }), label: m.nav_artists(), icon: MicVocal },
     { href: hrefFor({ name: 'playlists' }), label: m.nav_playlists(), icon: ListMusic },
+    { href: hrefFor({ name: 'folders', path: null }), label: m.nav_folders(), icon: Folder },
   ];
 
   const historyTitles: Record<HistoryShelf, string> = {
@@ -83,7 +85,7 @@
   }
   .sections {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
     margin: 0;
     padding: 0;

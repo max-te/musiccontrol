@@ -1,4 +1,6 @@
 import type { AlbumId, ArtistId, GenreId } from '../lib/library/ids';
+import { FilesService } from '../lib/files/files-service';
+import type { FolderListing, MusicSource } from '../lib/files/types';
 import { artworkUrl, type ArtworkRef } from '../lib/artwork/artwork';
 import { Connection } from '../lib/connection/connection.svelte';
 import {
@@ -68,6 +70,8 @@ export interface Services {
   album: (id: AlbumId) => LiveResource<AlbumDetail>;
   artist: (id: ArtistId) => LiveResource<ArtistDetail>;
   genre: (id: GenreId) => LiveResource<GenreAlbums>;
+  musicSources: LiveResource<MusicSource[]>;
+  folder: (path: string) => LiveResource<FolderListing>;
   /** The Library page shelves. */
   shelves: Record<Shelf, LiveResource<AlbumSummary[]>>;
   /** The longer lists on the see-all pages. */
@@ -145,6 +149,8 @@ export function createServices(win: Window = window): Services {
   const albums = live(() => library.getAlbums(), { on: [libraryChanged, reconnected] });
   const artists = live(() => library.getArtists(), { on: [libraryChanged, reconnected] });
   const genres = live(() => library.getGenres(), { on: [libraryChanged, reconnected] });
+  const filesService = new FilesService(api, () => library.tracksByFile());
+  const musicSources = live(() => filesService.getSources(), { on: [reconnected] });
   const detailOptions = {
     on: [libraryChanged, reconnected],
     staleWhenUnwatched: true,
@@ -247,6 +253,8 @@ export function createServices(win: Window = window): Services {
     album: (id) => live(() => library.getAlbum(id), detailOptions),
     artist: (id) => live(() => library.getArtist(id), detailOptions),
     genre: (id) => live(() => library.getGenreAlbums(id), detailOptions),
+    musicSources,
+    folder: (path) => live(() => filesService.getDirectory(path), detailOptions),
     shelves,
     shelfPages,
     search,

@@ -56,6 +56,10 @@ describe('Library', () => {
       'href',
       '#/playlists',
     );
+    expect(within(sections).getByRole('link', { name: 'Ordner' })).toHaveAttribute(
+      'href',
+      '#/folders',
+    );
   });
 
   it('shows the four shelves in order, with see-all links for the history shelves', async () => {

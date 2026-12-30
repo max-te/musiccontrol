@@ -31,6 +31,7 @@ describe('Sidebar', () => {
       'Suche',
       'Alben',
       'Interpreten',
+      'Ordner',
       'Playlisten',
       'Morgen',
       'Sonntag',

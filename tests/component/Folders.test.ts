@@ -1,0 +1,186 @@
+import { fireEvent, screen, within } from '@testing-library/svelte';
+import { describe, expect, it } from 'vitest';
+import { FolderNotFoundError } from '../../src/lib/files/files-service';
+import type { FolderFile, FolderListing, MusicSource } from '../../src/lib/files/types';
+import { kodiAlbumId, kodiArtistId } from '../../src/lib/library/ids';
+import Folders from '../../src/routes/Folders.svelte';
+import { renderWithServices, stubServices } from '../helpers/stub-services';
+
+const sources: MusicSource[] = [
+  { path: '/music/', label: 'Musik' },
+  { path: 'smb://nas/vinyl/', label: 'Vinyl' },
+];
+
+const scannedFile: FolderFile = {
+  path: '/music/Rock/01_track.flac',
+  filename: '01_track.flac',
+  duration: 210,
+  tagTitle: 'Waterloo',
+  tagArtist: 'ABBA',
+  tagAlbum: 'Waterloo',
+  track: null,
+  songId: 12,
+  albumId: kodiAlbumId(1),
+  artists: [{ id: kodiArtistId(1), name: 'ABBA' }],
+};
+
+const unscannedFile: FolderFile = {
+  path: '/music/Rock/02_demo.mp3',
+  filename: '02_demo.mp3',
+  duration: 95,
+  tagTitle: 'Rough Mix',
+  tagArtist: 'Demo',
+  tagAlbum: '',
+  track: null,
+  songId: null,
+  albumId: null,
+  artists: [],
+};
+
+const listing: FolderListing = {
+  path: '/music/Rock/',
+  dirs: [{ path: '/music/Rock/Live/', name: 'Live' }],
+  files: [scannedFile, unscannedFile],
+};
+
+describe('Folders sources root', () => {
+  it('lists configured music sources with links and path subtitle when distinct', async () => {
+    const stub = stubServices();
+    stub.files.getSources.mockResolvedValue(sources);
+    renderWithServices(stub.services, Folders, { path: null });
+    expect(screen.getByRole('heading', { level: 1, name: 'Ordner' })).toBeVisible();
+    const musikLink = await screen.findByRole('link', { name: /Musik/ });
+    expect(musikLink).toHaveAttribute('href', '#/folders?path=%2Fmusic%2F');
+    expect(within(musikLink).getByText('/music/')).toBeVisible();
+    const vinylLink = screen.getByRole('link', { name: /Vinyl/ });
+    expect(vinylLink).toHaveAttribute('href', '#/folders?path=smb%3A%2F%2Fnas%2Fvinyl%2F');
+  });
+
+  it('shows an empty message when no sources are configured', async () => {
+    const stub = stubServices();
+    stub.files.getSources.mockResolvedValue([]);
+    renderWithServices(stub.services, Folders, { path: null });
+    expect(await screen.findByText('In Kodi sind keine Musikquellen eingerichtet.')).toBeVisible();
+  });
+});
+
+describe('Folders directory view', () => {
+  it('renders breadcrumbs, subfolders first, raw filenames, library status and counts', async () => {
+    const stub = stubServices();
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue(listing);
+    renderWithServices(stub.services, Folders, { path: '/music/Rock/' });
+
+    await screen.findByText('01_track.flac');
+    expect(screen.getByRole('heading', { level: 1, name: 'Rock' })).toBeVisible();
+    const crumbs = screen.getByRole('navigation', { name: 'Ordner' });
+    expect(within(crumbs).getByRole('link', { name: 'Ordner' })).toHaveAttribute(
+      'href',
+      '#/folders',
+    );
+    expect(within(crumbs).getByRole('link', { name: 'Musik' })).toHaveAttribute(
+      'href',
+      '#/folders?path=%2Fmusic%2F',
+    );
+
+    expect(screen.getByText('2 Dateien · 1 nicht in der Bibliothek')).toBeVisible();
+    const list = screen.getByRole('list');
+    const items = within(list).getAllByRole('listitem');
+    expect(items).toHaveLength(3);
+    expect(within(items[0]!).getByRole('link', { name: 'Live' })).toHaveAttribute(
+      'href',
+      '#/folders?path=%2Fmusic%2FRock%2FLive%2F',
+    );
+    expect(within(items[1]!).getByText('01_track.flac')).toBeVisible();
+    expect(within(items[1]!).getByText('ABBA — Waterloo')).toBeVisible();
+    expect(within(items[2]!).getByText('02_demo.mp3')).toBeVisible();
+    expect(within(items[2]!).getByText('Nicht in der Bibliothek · Demo — Rough Mix')).toBeVisible();
+  });
+
+  it('plays all audio files starting at the tapped file, and handles Play and Shuffle', async () => {
+    const stub = stubServices();
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue(listing);
+    renderWithServices(stub.services, Folders, { path: '/music/Rock/' });
+
+    await fireEvent.click(await screen.findByRole('button', { name: /02_demo\.mp3/ }));
+    expect(stub.playback.playItems).toHaveBeenLastCalledWith(
+      [{ songid: 12 }, { file: '/music/Rock/02_demo.mp3' }],
+      1,
+    );
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Abspielen' }));
+    expect(stub.playback.playItems).toHaveBeenLastCalledWith(
+      [{ songid: 12 }, { file: '/music/Rock/02_demo.mp3' }],
+      0,
+    );
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Zufällig' }));
+    expect(stub.playback.playItems).toHaveBeenLastCalledWith(
+      [{ songid: 12 }, { file: '/music/Rock/02_demo.mp3' }],
+      0,
+      { shuffled: true },
+    );
+  });
+
+  it('queues all audio files from the folder header menu', async () => {
+    const stub = stubServices();
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue(listing);
+    renderWithServices(stub.services, Folders, { path: '/music/Rock/' });
+
+    await screen.findByText('01_track.flac');
+    const header = screen.getByRole('banner');
+    await fireEvent.click(within(header).getByRole('button', { name: 'Weitere Aktionen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Rock' });
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Als Nächstes spielen' }));
+    expect(stub.queue.playNextItems).toHaveBeenCalledWith([
+      { songid: 12 },
+      { file: '/music/Rock/02_demo.mp3' },
+    ]);
+  });
+
+  it('disables playback controls when a folder has only subfolders', async () => {
+    const stub = stubServices();
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue({
+      path: '/music/Rock/',
+      dirs: [{ path: '/music/Rock/Live/', name: 'Live' }],
+      files: [],
+    });
+    renderWithServices(stub.services, Folders, { path: '/music/Rock/' });
+
+    await screen.findByRole('link', { name: 'Live' });
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('button', { name: 'Abspielen' })).toBeDisabled();
+    expect(within(header).getByRole('button', { name: 'Zufällig' })).toBeDisabled();
+    expect(within(header).getByRole('button', { name: 'Weitere Aktionen' })).toBeDisabled();
+  });
+
+  it('shows a clear not-found message with link back to folders', async () => {
+    const stub = stubServices();
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockRejectedValue(new FolderNotFoundError('/music/Missing/'));
+    renderWithServices(stub.services, Folders, { path: '/music/Missing/' });
+
+    expect(await screen.findByText('Dieser Ordner wurde nicht gefunden.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Zurück zu Ordner' })).toHaveAttribute(
+      'href',
+      '#/folders',
+    );
+  });
+
+  it('handles paths outside known sources gracefully', async () => {
+    const stub = stubServices();
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue({
+      path: '/other/dir/',
+      dirs: [],
+      files: [unscannedFile],
+    });
+    renderWithServices(stub.services, Folders, { path: '/other/dir/' });
+
+    await screen.findByText('02_demo.mp3');
+    expect(screen.getByText('/other/dir/')).toBeVisible();
+  });
+});

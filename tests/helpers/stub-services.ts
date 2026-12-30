@@ -2,6 +2,7 @@ import { render } from '@testing-library/svelte';
 import type { Component } from 'svelte';
 import { vi } from 'vitest';
 import type { Services } from '../../src/app/services';
+import type { FolderListing, MusicSource } from '../../src/lib/files/types';
 import type { AlbumId, ArtistId, GenreId } from '../../src/lib/library/ids';
 import { liveShelves, type ShelfSize } from '../../src/lib/library/live-shelves';
 import { SearchStore } from '../../src/lib/library/search-store.svelte';
@@ -93,6 +94,16 @@ export function stubServices() {
   const album = vi.fn((id: AlbumId) => live(() => library.getAlbum(id), detailOptions));
   const artist = vi.fn((id: ArtistId) => live(() => library.getArtist(id), detailOptions));
   const genre = vi.fn((id: GenreId) => live(() => library.getGenreAlbums(id), detailOptions));
+  const files = {
+    getSources: vi.fn(async (): Promise<MusicSource[]> => []),
+    getDirectory: vi.fn(async (path: string): Promise<FolderListing> => ({
+      path,
+      dirs: [],
+      files: [],
+    })),
+  };
+  const musicSources = live(() => files.getSources(), { on: [reconnected] });
+  const folder = vi.fn((path: string) => live(() => files.getDirectory(path), detailOptions));
   const searchDelay = { ms: 0 };
   const search = new SearchStore(library, {
     isConnected: () => connection.status === 'connected',
@@ -124,6 +135,9 @@ export function stubServices() {
     album,
     artist,
     genre,
+    files,
+    musicSources,
+    folder,
     search,
     playlistService,
     /** Screens that open a playlist need a test to say how; see Playlist.test.ts. */
@@ -133,6 +147,7 @@ export function stubServices() {
     playlists,
     recentPlaylists: new RecentPlaylists(),
     playback: {
+      playItems: vi.fn(async () => {}),
       playTracks: vi.fn(async () => {}),
       togglePause: vi.fn(async () => {}),
       next: vi.fn(async () => {}),

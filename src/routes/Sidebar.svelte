@@ -1,5 +1,6 @@
 <script lang="ts">
   import Disc3 from '@lucide/svelte/icons/disc-3';
+  import Folder from '@lucide/svelte/icons/folder';
   import LibraryIcon from '@lucide/svelte/icons/library';
   import ListMusic from '@lucide/svelte/icons/list-music';
   import MicVocal from '@lucide/svelte/icons/mic-vocal';
@@ -42,6 +43,7 @@
     {@render link({ name: 'search', query: search.query }, m.nav_search(), SearchIcon)}
     {@render link({ name: 'albums' }, m.nav_albums(), Disc3)}
     {@render link({ name: 'artists' }, m.nav_artists(), MicVocal)}
+    {@render link({ name: 'folders', path: null }, m.nav_folders(), Folder)}
     <div class="playlists">
       {@render link({ name: 'playlists' }, m.nav_playlists(), ListMusic)}
       {#if live}
