@@ -70,17 +70,6 @@ function page<T>(items: T[] | undefined, result: ListResult): KodiPage<T> {
   const list = items ?? [];
   return { items: list, total: result.limits?.total ?? list.length };
 }
-const PLAYER_ITEM_PROPERTIES = [
-  'title',
-  'displayartist',
-  'artist',
-  'artistid',
-  'album',
-  'albumid',
-  'duration',
-  'thumbnail',
-  'file',
-];
 export const FOLDER_FILE_PROPERTIES: readonly string[] = [
   'title',
   'displayartist',
@@ -91,6 +80,7 @@ export const FOLDER_FILE_PROPERTIES: readonly string[] = [
   'duration',
   'thumbnail',
 ];
+const PLAYER_ITEM_PROPERTIES = [...FOLDER_FILE_PROPERTIES, 'file'];
 const PLAYER_PROPERTIES = [
   'speed',
   'time',

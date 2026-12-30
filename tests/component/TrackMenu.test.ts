@@ -1,11 +1,16 @@
 import { fireEvent, screen, within } from '@testing-library/svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { toasts } from '../../src/ui/toasts.svelte';
 import type { FolderFile } from '../../src/lib/files/types';
 import { kodiAlbumId, kodiArtistId, kodiTrackId } from '../../src/lib/library/ids';
 import type { Track } from '../../src/lib/library/types';
 import type { Route } from '../../src/lib/router/router.svelte';
 import TrackMenu from '../../src/routes/TrackMenu.svelte';
 import { renderWithServices, stubServices } from '../helpers/stub-services';
+
+afterEach(() => {
+  toasts.items = [];
+});
 
 const tracks: Track[] = [
   {
@@ -266,6 +271,29 @@ describe('TrackMenu', () => {
       expect(screen.getByRole('button', { name: 'Zum Interpreten' })).toBeEnabled();
       await fireEvent.click(screen.getByRole('button', { name: 'Zur Warteschlange hinzufügen' }));
       expect(stub.queue.appendItems).toHaveBeenCalledWith([{ songid: 12 }]);
+    });
+
+    it('clears previous track lookup actions immediately when target changes directly', async () => {
+      const stub = stubServices();
+      stub.library.getTrackArtists.mockResolvedValue([{ id: kodiArtistId(1), name: 'ABBA' }]);
+      stub.library.getTrackFile.mockResolvedValue('/music/ABBA/01.flac');
+      const view = renderWithServices(stub.services, TrackMenu, {
+        target: { title: 'Waterloo', tracks },
+        onclose: () => {},
+      });
+      await screen.findByRole('button', { name: 'Zum Ordner' });
+      expect(screen.getByRole('button', { name: 'Zum Interpreten' })).toBeVisible();
+
+      stub.library.getTrackArtists.mockImplementation(() => new Promise(() => {}));
+      stub.library.getTrackFile.mockImplementation(() => new Promise(() => {}));
+      await view.rerender({
+        target: {
+          title: 'Other',
+          tracks: [{ ...tracks[0]!, id: kodiTrackId(99), title: 'Other' }],
+        },
+      });
+      expect(screen.queryByRole('button', { name: 'Zum Ordner' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Zum Interpreten' })).toBeNull();
     });
   });
 });

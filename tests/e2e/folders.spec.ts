@@ -1,3 +1,4 @@
+import { rpc } from '../../scripts/kodi-rpc.mjs';
 import { expect, test } from './fixtures';
 import { stopPlayback } from './kodi-playback';
 
@@ -37,4 +38,27 @@ test('browses music sources by raw folder and file name, plays a file, and jumps
   await expect(arrival.heading).toBeVisible();
   await expect(page).toHaveURL(/#\/folders\?path=%2Fmusic%2FArrival%2F/);
   await expect(arrival.file(/01 Dancing Queen\.mp3/).locator).toBeVisible();
+});
+
+test('Kodi accepts mixed file/songid Playlist.Add and file Playlist.Insert', async () => {
+  await rpc('Playlist.Clear', { playlistid: 0 });
+  await rpc('Playlist.Add', {
+    playlistid: 0,
+    item: [{ songid: 7 }, { file: '/music/Arrival/01 Dancing Queen.mp3' }],
+  });
+  await rpc('Playlist.Insert', {
+    playlistid: 0,
+    position: 1,
+    item: [{ file: '/music/Arrival/03 Knowing Me, Knowing You.mp3' }],
+  });
+  const result = (await rpc('Playlist.GetItems', {
+    playlistid: 0,
+    properties: ['file'],
+  })) as { items?: { file?: string }[] };
+  expect((result.items ?? []).map((item) => item.file)).toEqual([
+    '/music/Arrival/02 Money, Money, Money.mp3',
+    '/music/Arrival/03 Knowing Me, Knowing You.mp3',
+    '/music/Arrival/01 Dancing Queen.mp3',
+  ]);
+  await rpc('Playlist.Clear', { playlistid: 0 });
 });

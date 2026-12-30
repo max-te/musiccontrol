@@ -89,17 +89,17 @@
   );
 
   // Library tracks carry no artist ids or file path, so a single track's details are looked up on open.
-  let lookedUpArtists = $state<readonly ArtistRef[]>([]);
-  let lookedUpFile = $state<string | null>(null);
+  // Key each result by track id so switching `target` directly never shows the previous track's actions.
+  let lookedUpArtists = $state<{ id: TrackId; artists: readonly ArtistRef[] } | null>(null);
+  let lookedUpFile = $state<{ id: TrackId; path: string | null } | null>(null);
 
   $effect(() => {
     const id = artistLookupId;
-    lookedUpArtists = [];
     if (id === null) return;
     let current = true;
     library.getTrackArtists(id).then(
       (found) => {
-        if (current) lookedUpArtists = found;
+        if (current) lookedUpArtists = { id, artists: found };
       },
       () => {},
     );
@@ -110,12 +110,11 @@
 
   $effect(() => {
     const id = fileLookupId;
-    lookedUpFile = null;
     if (id === null) return;
     let current = true;
     library.getTrackFile(id).then(
       (found) => {
-        if (current) lookedUpFile = found;
+        if (current) lookedUpFile = { id, path: found };
       },
       () => {},
     );
@@ -129,9 +128,15 @@
       ? queued.artists
       : folderFile && folderFile.artists.length > 0
         ? folderFile.artists
-        : lookedUpArtists,
+        : lookedUpArtists?.id === artistLookupId
+          ? lookedUpArtists.artists
+          : [],
   );
-  const filePath = $derived(folderFile?.path ?? queued?.file ?? lookedUpFile);
+  const filePath = $derived(
+    folderFile?.path ??
+      queued?.file ??
+      (lookedUpFile?.id === fileLookupId ? lookedUpFile.path : null),
+  );
   const folderPath = $derived(filePath ? directoryOf(filePath) : null);
 
   const actions = $derived.by(() => {

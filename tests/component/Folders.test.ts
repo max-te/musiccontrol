@@ -1,10 +1,15 @@
 import { fireEvent, screen, within } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { toasts } from '../../src/ui/toasts.svelte';
 import { FolderNotFoundError } from '../../src/lib/files/files-service';
 import type { FolderFile, FolderListing, MusicSource } from '../../src/lib/files/types';
 import { kodiAlbumId, kodiArtistId } from '../../src/lib/library/ids';
 import Folders from '../../src/routes/Folders.svelte';
 import { renderWithServices, stubServices } from '../helpers/stub-services';
+
+afterEach(() => {
+  toasts.items = [];
+});
 
 const sources: MusicSource[] = [
   { path: '/music/', label: 'Musik' },

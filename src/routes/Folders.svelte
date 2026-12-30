@@ -28,6 +28,7 @@
   let { path }: { path: string | null } = $props();
 
   const { musicSources, folder, playback, queue, connection, artwork } = getServices();
+  const uid = $props.id();
 
   const currentFolder = $derived(path === null ? null : folder(path));
   const sources = $derived(musicSources.value ?? []);
@@ -150,7 +151,7 @@
               {/if}
             </span>
             <span class="text">
-              <span class="name" id="folder-file-{index}">{file.filename}</span>
+              <span class="name" id="{uid}-file-{index}">{file.filename}</span>
               <span class={['sub', { unscanned: file.songId === null }]}>
                 {fileSubtitle(file, m.folders_not_in_library())}
               </span>
@@ -161,7 +162,7 @@
           </button>
           <IconButton
             label={m.more_actions()}
-            describedby="folder-file-{index}"
+            describedby="{uid}-file-{index}"
             disabled={!canControl}
             onclick={(event) =>
               (fileMenu = { title: file.filename, file, trigger: event.currentTarget })}
@@ -205,7 +206,7 @@
 {:else if currentFolder}
   {#if currentFolder.value === null && currentFolder.error instanceof FolderNotFoundError}
     <div class="title-row">
-      <BackButton fallback={{ name: 'folders', path: null }} />
+      <BackButton fallback={{ name: 'folders', path: parent }} />
       <h1>{title}</h1>
     </div>
     <div class="not-found">

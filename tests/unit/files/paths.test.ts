@@ -37,6 +37,7 @@ describe('directoryOf', () => {
     ['C:\\Music\\02.mp3', 'C:\\Music\\'],
     ['smb://nas/music/loose.mp3', 'smb://nas/music/'],
     ['/loose.mp3', '/'],
+    ['smb://server/', null],
     ['bare.mp3', null],
     ['', null],
   ])('%s -> %s', (input, expected) => {
@@ -49,6 +50,9 @@ describe('sameFolderPath', () => {
     expect(sameFolderPath('smb://nas/music', 'smb://nas/music/')).toBe(true);
     expect(sameFolderPath('/music/Rock/', '/music/Rock')).toBe(true);
     expect(sameFolderPath('C:\\Music\\', 'C:\\Music')).toBe(true);
+    expect(sameFolderPath('/', '/')).toBe(true);
+    expect(sameFolderPath('/', '')).toBe(false);
+    expect(sameFolderPath('/', '\\')).toBe(false);
     expect(sameFolderPath('/music/Rock/', '/music/Jazz/')).toBe(false);
   });
 });
@@ -84,6 +88,18 @@ describe('parentFolder', () => {
 
   it('returns null for a path outside all known sources', () => {
     expect(parentFolder('/other/folder/sub/', sources)).toBeNull();
+  });
+
+  it('handles a POSIX root / music source', () => {
+    const rootSources: MusicSource[] = [{ path: '/', label: 'Root' }];
+    expect(parentFolder('/music/', rootSources)).toBe('/');
+    expect(parentFolder('/', rootSources)).toBeNull();
+    expect(breadcrumbsFor('/music/Rock/', rootSources, 'Folders')).toEqual([
+      { label: 'Folders', path: null },
+      { label: 'Root', path: '/' },
+      { label: 'music', path: '/music/' },
+      { label: 'Rock', path: '/music/Rock/' },
+    ]);
   });
 });
 

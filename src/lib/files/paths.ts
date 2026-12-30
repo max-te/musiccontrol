@@ -8,6 +8,12 @@ function stripTrailingSeparators(path: string): string {
   return path.slice(0, end);
 }
 
+function normalizeForComparison(path: string): string {
+  if (!path) return '';
+  const trimmed = stripTrailingSeparators(path);
+  return trimmed || path[0]!;
+}
+
 function separatorOf(path: string): '/' | '\\' {
   return path.includes('\\') && !path.includes('/') ? '\\' : '/';
 }
@@ -28,11 +34,14 @@ export function directoryOf(filePath: string): string | null {
   const trimmed = stripTrailingSeparators(filePath);
   const idx = lastSeparatorIndex(trimmed);
   if (idx < 0) return null;
-  return trimmed.slice(0, idx + 1);
+  const dir = trimmed.slice(0, idx + 1);
+  // Do not step above a URI host to a bare scheme like "smb://".
+  if (dir.endsWith('://')) return null;
+  return dir;
 }
 
 export function sameFolderPath(a: string, b: string): boolean {
-  return stripTrailingSeparators(a) === stripTrailingSeparators(b);
+  return normalizeForComparison(a) === normalizeForComparison(b);
 }
 
 export function isPlaylistFile(path: string): boolean {
@@ -42,11 +51,11 @@ export function isPlaylistFile(path: string): boolean {
 }
 
 function matchingSource(path: string, sources: readonly MusicSource[]): MusicSource | null {
-  const target = stripTrailingSeparators(path);
+  const target = normalizeForComparison(path);
   let best: MusicSource | null = null;
   let bestLen = -1;
   for (const source of sources) {
-    const base = stripTrailingSeparators(source.path);
+    const base = normalizeForComparison(source.path);
     if (!base) continue;
     if (target === base) {
       if (base.length > bestLen) {
@@ -55,8 +64,11 @@ function matchingSource(path: string, sources: readonly MusicSource[]): MusicSou
       }
       continue;
     }
-    const next = target[base.length];
-    if (target.startsWith(base) && (next === '/' || next === '\\') && base.length > bestLen) {
+    const isRoot = base === '/' || base === '\\';
+    const matches = isRoot
+      ? target.startsWith(base)
+      : target.startsWith(base) && (target[base.length] === '/' || target[base.length] === '\\');
+    if (matches && base.length > bestLen) {
       best = source;
       bestLen = base.length;
     }
@@ -79,18 +91,19 @@ export function breadcrumbsFor(
   const source = matchingSource(path, sources);
   if (!source) return [{ label: path, path }];
 
-  const base = stripTrailingSeparators(source.path);
-  const target = stripTrailingSeparators(path);
+  const base = normalizeForComparison(source.path);
+  const target = normalizeForComparison(path);
   const sep = separatorOf(source.path);
+  const isRoot = base === '/' || base === '\\';
   const crumbs: Breadcrumb[] = [
     { label: rootLabel, path: null },
     { label: source.label, path: source.path },
   ];
   if (target === base) return crumbs;
 
-  const relative = target.slice(base.length + 1);
+  const relative = target.slice(isRoot ? 1 : base.length + 1);
   const parts = relative.split(/[/\\]/).filter(Boolean);
-  let current = base;
+  let current = isRoot ? '' : base;
   for (const part of parts) {
     current = `${current}${sep}${part}`;
     crumbs.push({ label: part, path: `${current}${sep}` });
