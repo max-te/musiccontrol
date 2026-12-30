@@ -4,6 +4,7 @@ import {
   breadcrumbsFor,
   directoryOf,
   displayName,
+  isArchiveRoot,
   isPlaylistFile,
   parentFolder,
   sameFolderPath,
@@ -71,6 +72,17 @@ describe('isPlaylistFile', () => {
     ['/music/m3u/', false],
   ])('%s -> %s', (input, expected) => {
     expect(isPlaylistFile(input)).toBe(expected);
+  });
+});
+
+describe('isArchiveRoot', () => {
+  it.each([
+    ['zip://http%3a%2f%2felec%2fmusic%2fost.zip/', true],
+    ['rar://%2fmusic%2fost.rar/', true],
+    ['zip://http%3a%2f%2felec%2fmusic%2fost.zip/Disc 1/', false],
+    ['/music/Arrival/', false],
+  ])('%s -> %s', (input, expected) => {
+    expect(isArchiveRoot(input)).toBe(expected);
   });
 });
 

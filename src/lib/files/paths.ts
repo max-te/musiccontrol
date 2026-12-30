@@ -93,6 +93,11 @@ export function isPlaylistFile(path: string): boolean {
   return PLAYLIST_EXTENSIONS.some((ext) => lower.endsWith(ext));
 }
 
+export function isArchiveRoot(path: string): boolean {
+  const archive = parseArchivePath(path);
+  return archive !== null && archive.entry === '';
+}
+
 function matchingSource(path: string, sources: readonly MusicSource[]): MusicSource | null {
   const target = normalizeForComparison(path);
   let best: MusicSource | null = null;

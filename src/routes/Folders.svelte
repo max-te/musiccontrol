@@ -2,6 +2,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Folder from '@lucide/svelte/icons/folder';
+  import FolderArchive from '@lucide/svelte/icons/folder-archive';
   import HardDrive from '@lucide/svelte/icons/hard-drive';
   import Music from '@lucide/svelte/icons/music';
   import Play from '@lucide/svelte/icons/play';
@@ -9,7 +10,7 @@
   import { getServices } from '../app/context';
   import { placeholderFor } from '../lib/artwork/artwork';
   import { FolderNotFoundError } from '../lib/files/files-service';
-  import { breadcrumbsFor, displayName, parentFolder } from '../lib/files/paths';
+  import { breadcrumbsFor, displayName, isArchiveRoot, parentFolder } from '../lib/files/paths';
   import type { FolderFile, FolderListing } from '../lib/files/types';
   import { m } from '../lib/i18n';
   import { hrefFor } from '../lib/router/router.svelte';
@@ -122,7 +123,13 @@
       {#each data.dirs as dir (dir.path)}
         <li>
           <a class="row link-row" href={hrefFor({ name: 'folders', path: dir.path })}>
-            <span class="lead"><Folder aria-hidden="true" /></span>
+            <span class="lead">
+              {#if isArchiveRoot(dir.path)}
+                <FolderArchive aria-hidden="true" />
+              {:else}
+                <Folder aria-hidden="true" />
+              {/if}
+            </span>
             <span class="text">
               <span class="name">{dir.name}</span>
             </span>
