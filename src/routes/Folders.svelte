@@ -384,11 +384,11 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) var(--space-3);
-    margin-bottom: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border-left: 3px solid var(--color-accent);
-    border-radius: var(--radius-s);
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-m);
     background: var(--color-surface);
     color: var(--color-text);
     font-size: var(--text-s);
