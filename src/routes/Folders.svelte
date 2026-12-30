@@ -161,7 +161,7 @@
 
   {#if tagInspector.available && unscannedPaths.length > AUTO_INSPECT_LIMIT && uncheckedPaths.length > 0}
     <div class="tag-check-banner" role="status">
-      <Info size={18} aria-hidden="true" />
+      <Info size={16} aria-hidden="true" />
       <span class="tag-check-text">
         {m.folders_check_tags_notice({ count: uncheckedPaths.length })}
       </span>
@@ -398,11 +398,12 @@
     color: var(--color-accent);
   }
   .tag-check-text {
-    flex: 1;
-    min-width: 12rem;
+    flex: 1 1 12rem;
+    font-variant-numeric: tabular-nums;
   }
   .tag-check-button {
     flex: none;
+    margin-inline-start: auto;
   }
   .list {
     margin: 0;

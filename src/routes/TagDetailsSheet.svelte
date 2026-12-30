@@ -263,7 +263,8 @@
     font-size: var(--text-s);
   }
   .banner.error {
-    border-color: var(--color-danger);
+    border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
+    background: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface));
     color: var(--color-danger);
   }
   .summary,
@@ -287,7 +288,7 @@
     border-top: 0;
   }
   .row.missing-title {
-    background: rgb(255 107 90 / 0.1);
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
   }
   dt {
     color: var(--color-text-muted);
