@@ -215,8 +215,7 @@ describe('TagDetailsSheet', () => {
   it('shows the outside-source banner even over HTTP without a tag report', async () => {
     const stub = stubServices();
     stub.connection.mode = 'http';
-    stub.files.getSources.mockResolvedValue([{ path: '/music/', label: 'Music' }]);
-    stub.files.getLibrarySources.mockResolvedValue([{ path: '/other/', label: 'Other' }]);
+    stub.files.getSources.mockResolvedValue([{ path: '/other/', label: 'Other' }]);
 
     renderWithServices(stub.services, TagDetailsSheet, {
       file: sampleFile,
@@ -225,7 +224,7 @@ describe('TagDetailsSheet', () => {
 
     expect(
       await screen.findByText(
-        'Diese Datei liegt außerhalb der Bibliotheksordner in Kodi und wird daher nicht in die Bibliothek aufgenommen.',
+        'Diese Datei liegt außerhalb der eingerichteten Musikquellen in Kodi und wird daher nicht in die Bibliothek aufgenommen.',
       ),
     ).toBeVisible();
     expect(stub.tagInspector.inspect).not.toHaveBeenCalled();
@@ -263,5 +262,34 @@ describe('TagDetailsSheet', () => {
     expect(screen.getByText('Hidden Track')).toBeVisible();
     expect(screen.getByText('Quiet Band')).toBeVisible();
     expect(screen.getByText('Secret Album')).toBeVisible();
+  });
+
+  it('shows the not_in_library_path banner while preserving parsed tags', () => {
+    const stub = stubServices();
+    stub.tagReports.set(sampleFile.path, {
+      ...partialReport,
+      tags: {
+        ...partialReport.tags,
+        title: 'Descent',
+        artist: 'Tim Larkin',
+        album: 'Myst 5',
+      },
+      issues: ['not_in_library_path'],
+      truncated: false,
+    });
+
+    renderWithServices(stub.services, TagDetailsSheet, {
+      file: sampleFile,
+      onclose: () => {},
+    });
+
+    expect(
+      screen.getByText(
+        'Dieser Ordner (und seine übergeordneten Ordner) wurde noch nie in Kodis Musikbibliothek eingelesen und wird beim Aktualisieren übersprungen.',
+      ),
+    ).toBeVisible();
+    expect(screen.getByText('Descent')).toBeVisible();
+    expect(screen.getByText('Tim Larkin')).toBeVisible();
+    expect(screen.getByText('Myst 5')).toBeVisible();
   });
 });

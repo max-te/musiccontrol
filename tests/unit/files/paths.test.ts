@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   basename,
   breadcrumbsFor,
-  deriveLibraryRoots,
   directoryOf,
   displayName,
   isArchiveRoot,
@@ -230,56 +229,5 @@ describe('displayName', () => {
     ],
   ])('%s -> %s', (input, expected) => {
     expect(displayName(input)).toBe(expected);
-  });
-
-  it('expands multipath:// library roots in isInsideMusicSource', () => {
-    const multipath: MusicSource[] = [
-      {
-        path: 'multipath://%2fmusic%2fa%2f/%2fmusic%2fb%2f/',
-        label: 'Combined',
-      },
-    ];
-    expect(isInsideMusicSource('/music/a/01.mp3', multipath)).toBe(true);
-    expect(isInsideMusicSource('/music/b/sub/02.mp3', multipath)).toBe(true);
-    expect(isInsideMusicSource('/music/c/03.mp3', multipath)).toBe(false);
-  });
-
-  it('derives library roots from indexed songs, dropping empty sources and narrowing subfolders', () => {
-    const configured: MusicSource[] = [
-      { path: 'http://192.168.100.113/music/', label: 'Music Library' },
-      { path: 'http://192.168.100.113/media/', label: 'media' },
-      { path: 'dav://100.75.177.31/', label: 'media davs' },
-    ];
-    const songFiles = [
-      'http://192.168.100.113/music/Rock/01.mp3',
-      'zip://http%3a%2f%2f192.168.100.113%2fmusic%2fAlbum%2520A.zip/01.mp3',
-      'http://192.168.100.113/media/Soundtracks/Game1/01.mp3',
-      'http://192.168.100.113/media/Soundtracks/Game2/02.mp3',
-    ];
-    const roots = deriveLibraryRoots(configured, songFiles);
-    expect(roots).toEqual([
-      { path: 'http://192.168.100.113/music/', label: 'Music Library' },
-      { path: 'http://192.168.100.113/media/Soundtracks/', label: 'media' },
-    ]);
-    expect(
-      isInsideMusicSource(
-        'dav://100.75.177.31/Audio/weeding/Myst%205%20End%20of%20Ages/01%20Descent.mp3',
-        roots,
-      ),
-    ).toBe(false);
-    expect(isInsideMusicSource('http://192.168.100.113/media/Other/01.mp3', roots)).toBe(false);
-    expect(isInsideMusicSource('http://192.168.100.113/media/Soundtracks/New/01.mp3', roots)).toBe(
-      true,
-    );
-    expect(isInsideMusicSource('http://192.168.100.113/music/New/01.mp3', roots)).toBe(true);
-  });
-
-  it('derives library roots safely on POSIX and Windows root paths', () => {
-    expect(deriveLibraryRoots([{ path: '/', label: 'Root' }], ['/a/1.mp3', '/b/2.mp3'])).toEqual([
-      { path: '/', label: 'Root' },
-    ]);
-    expect(
-      deriveLibraryRoots([{ path: 'C:\\', label: 'C' }], ['C:\\a\\1.mp3', 'C:\\b\\2.mp3']),
-    ).toEqual([{ path: 'C:\\', label: 'C' }]);
   });
 });

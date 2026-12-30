@@ -73,7 +73,6 @@ describe('Folders directory view', () => {
   it('renders breadcrumbs, subfolders first, raw filenames, library status and counts', async () => {
     const stub = stubServices();
     stub.files.getSources.mockResolvedValue(sources);
-    stub.files.getLibrarySources.mockResolvedValue(sources);
     stub.files.getDirectory.mockResolvedValue(listing);
     renderWithServices(stub.services, Folders, { path: '/music/Rock/' });
 
@@ -252,7 +251,6 @@ describe('Folders directory view', () => {
     const stub = stubServices();
     stub.connection.mode = 'websocket';
     stub.files.getSources.mockResolvedValue(sources);
-    stub.files.getLibrarySources.mockResolvedValue(sources);
     stub.files.getDirectory.mockResolvedValue(listing);
     stub.tagReports.set('/music/Rock/02_demo.mp3', {
       file: '/music/Rock/02_demo.mp3',
@@ -290,7 +288,6 @@ describe('Folders directory view', () => {
     const stub = stubServices();
     stub.connection.mode = 'http';
     stub.files.getSources.mockResolvedValue(sources);
-    stub.files.getLibrarySources.mockResolvedValue(sources);
     stub.files.getDirectory.mockResolvedValue({
       path: '/outside/dir/',
       dirs: [],
@@ -299,54 +296,9 @@ describe('Folders directory view', () => {
     renderWithServices(stub.services, Folders, { path: '/outside/dir/' });
 
     expect(
-      await screen.findByText('Nicht in der Bibliothek · Nicht in den Bibliotheksordnern'),
+      await screen.findByText('Nicht in der Bibliothek · Nicht in einer Musikquelle'),
     ).toBeVisible();
     expect(stub.tagInspector.inspect).not.toHaveBeenCalled();
-  });
-
-  it('flags tagged files on browsable-only music sources as outside library roots', async () => {
-    const davFile: FolderFile = {
-      ...unscannedFile,
-      path: 'dav://nas/Audio/Myst/01.mp3',
-      filename: '01.mp3',
-    };
-    const stub = stubServices();
-    stub.connection.mode = 'websocket';
-    stub.files.getSources.mockResolvedValue([
-      ...sources,
-      { path: 'dav://nas/', label: 'media davs' },
-    ]);
-    stub.files.getLibrarySources.mockResolvedValue(sources);
-    stub.files.getDirectory.mockResolvedValue({
-      path: 'dav://nas/Audio/Myst/',
-      dirs: [],
-      files: [davFile],
-    });
-    stub.tagReports.set(davFile.path, {
-      file: davFile.path,
-      status: 'ok',
-      container: 'mp3',
-      tagFormats: ['id3v2.3'],
-      tags: {
-        title: 'Descent',
-        artist: 'Tim Larkin',
-        albumArtist: null,
-        album: 'Myst 5',
-        track: null,
-        disc: null,
-        year: null,
-        genre: null,
-      },
-      presentKeys: ['TIT2', 'TPE1', 'TALB'],
-      issues: [],
-      truncated: false,
-      hasArtwork: false,
-    });
-    renderWithServices(stub.services, Folders, { path: 'dav://nas/Audio/Myst/' });
-
-    expect(
-      await screen.findByText('Nicht in der Bibliothek · Nicht in den Bibliotheksordnern'),
-    ).toBeVisible();
   });
 
   it('renders excluded_from_scan and nomedia diagnostics from tagInspector reports', async () => {
@@ -363,7 +315,6 @@ describe('Folders directory view', () => {
     const stub = stubServices();
     stub.connection.mode = 'websocket';
     stub.files.getSources.mockResolvedValue(sources);
-    stub.files.getLibrarySources.mockResolvedValue(sources);
     stub.files.getDirectory.mockResolvedValue({
       path: '/music/Excluded/',
       dirs: [],
@@ -419,5 +370,49 @@ describe('Folders directory view', () => {
     expect(
       await screen.findByText('Nicht in der Bibliothek · Übersprungen (.nomedia)'),
     ).toBeVisible();
+  });
+
+  it('renders not_in_library_path diagnostic for unscanned folders', async () => {
+    const davFile: FolderFile = {
+      ...unscannedFile,
+      path: 'dav://100.75.177.31/Audio/weeding/Myst%205%20End%20of%20Ages/01%20Descent.mp3',
+      filename: '01 Descent.mp3',
+    };
+    const stub = stubServices();
+    stub.connection.mode = 'websocket';
+    stub.files.getSources.mockResolvedValue([
+      ...sources,
+      { path: 'dav://100.75.177.31/', label: 'media davs' },
+    ]);
+    stub.files.getDirectory.mockResolvedValue({
+      path: 'dav://100.75.177.31/Audio/weeding/Myst%205%20End%20of%20Ages/',
+      dirs: [],
+      files: [davFile],
+    });
+    stub.tagReports.set(davFile.path, {
+      file: davFile.path,
+      status: 'ok',
+      container: 'mp3',
+      tagFormats: ['id3v2.3'],
+      tags: {
+        title: 'Descent',
+        artist: 'Tim Larkin',
+        albumArtist: null,
+        album: 'Myst 5',
+        track: null,
+        disc: null,
+        year: null,
+        genre: null,
+      },
+      presentKeys: ['TIT2', 'TPE1', 'TALB'],
+      issues: ['not_in_library_path'],
+      truncated: false,
+      hasArtwork: false,
+    });
+    renderWithServices(stub.services, Folders, {
+      path: 'dav://100.75.177.31/Audio/weeding/Myst%205%20End%20of%20Ages/',
+    });
+
+    expect(await screen.findByText('Nicht in der Bibliothek · Ordner nie gescannt')).toBeVisible();
   });
 });

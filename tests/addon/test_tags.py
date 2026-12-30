@@ -912,3 +912,76 @@ def test_close_error_does_not_abort_batch():
     assert all(r["status"] == "ok" for r in results)
     assert len(batches) == 1
 
+
+def _write_music_db(path, paths: list[str]) -> None:
+    import sqlite3
+
+    conn = sqlite3.connect(str(path))
+    try:
+        conn.execute("CREATE TABLE path (idPath INTEGER PRIMARY KEY, strPath TEXT)")
+        conn.executemany("INSERT INTO path (strPath) VALUES (?)", [(p,) for p in paths])
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def test_load_scanned_paths_picks_highest_numeric_db_and_degrades_gracefully(tmp_path):
+    assert tags.load_scanned_paths(str(tmp_path)) is None
+
+    _write_music_db(tmp_path / "MyMusic83.db", ["http://old/music/"])
+    _write_music_db(tmp_path / "MyMusic100.db", ["http://192.168.100.113/music/", "/"])
+    loaded = tags.load_scanned_paths(str(tmp_path))
+    assert loaded == frozenset({"http://192.168.100.113/music", "/"})
+
+    empty_dir = tmp_path / "empty"
+    empty_dir.mkdir()
+    _write_music_db(empty_dir / "MyMusic83.db", [])
+    assert tags.load_scanned_paths(str(empty_dir)) == frozenset()
+
+    corrupt_dir = tmp_path / "corrupt"
+    corrupt_dir.mkdir()
+    (corrupt_dir / "MyMusic83.db").write_bytes(b"not sqlite")
+    assert tags.load_scanned_paths(str(corrupt_dir)) is None
+
+
+def test_is_in_scanned_paths_matches_dir_ancestor_and_archive_container():
+    scanned = frozenset({"http://192.168.100.113/music", "http://192.168.100.113/media/Soundtracks"})
+    assert tags.is_in_scanned_paths("/any/file.mp3", None) is None
+    assert tags.is_in_scanned_paths("http://192.168.100.113/music/New%20Album/01.mp3", scanned) is True
+    assert (
+        tags.is_in_scanned_paths(
+            "zip://http%3a%2f%2f192.168.100.113%2fmusic%2fAlbum%2520A.zip/01.mp3",
+            scanned,
+        )
+        is True
+    )
+    assert (
+        tags.is_in_scanned_paths(
+            "dav://100.75.177.31/Audio/weeding/Myst%205%20End%20of%20Ages/01%20Descent.mp3",
+            scanned,
+        )
+        is False
+    )
+    assert tags.is_in_scanned_paths("http://192.168.100.113/media/Other/01.mp3", scanned) is False
+
+
+def test_inspect_file_marks_not_in_library_path_and_keeps_tags():
+    data = mp3_sync() + build_id3v1(title="Descent", artist="Tim Larkin", album="Myst 5")
+    path = "dav://100.75.177.31/Audio/weeding/Myst%205%20End%20of%20Ages/01%20Descent.mp3"
+    scanned = frozenset({"http://192.168.100.113/music"})
+
+    report = tags.inspect_file(path, open_map({path: data}), scanned_paths=scanned)
+    assert report["status"] == "ok"
+    assert report["tags"]["title"] == "Descent"
+    assert report["tags"]["artist"] == "Tim Larkin"
+    assert report["issues"] == ["not_in_library_path"]
+
+    # Explicit .nomedia exclusion takes precedence over not_in_library_path.
+    nomedia_report = tags.inspect_file(
+        path,
+        open_map({path: data}),
+        exists=lambda p: p.endswith("Myst%205%20End%20of%20Ages/.nomedia"),
+        scanned_paths=scanned,
+    )
+    assert nomedia_report["issues"] == ["nomedia"]
+

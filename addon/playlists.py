@@ -211,6 +211,7 @@ def handle(
     open_file: Callable[[str], Any] | None = None,
     advancedsettings_path: str | None = None,
     exists: Callable[[str], bool] | None = None,
+    database_dir: str | None = None,
 ) -> None:
     if argv and argv[0] == "inspect_tags":
         import tags
@@ -218,6 +219,7 @@ def handle(
         exclude_patterns = (
             tags.load_excludefromscan_patterns(advancedsettings_path) if advancedsettings_path else ()
         )
+        scanned_paths = tags.load_scanned_paths(database_dir) if database_dir else None
         tags.handle_inspect(
             argv[1:],
             open_file or tags.open_xbmcvfs_file,
@@ -225,6 +227,7 @@ def handle(
             log,
             exclude_patterns=exclude_patterns,
             exists=exists,
+            scanned_paths=scanned_paths,
         )
         return
     request = argv[1] if len(argv) > 1 else ""
@@ -268,11 +271,11 @@ def main() -> None:
     def log(message: str) -> None:
         xbmc.log(f"[{SENDER}] {message}", xbmc.LOGERROR)
 
+    is_inspect = sys.argv[1:2] == ["inspect_tags"]
     advancedsettings_path = (
-        xbmcvfs.translatePath("special://userdata/advancedsettings.xml")
-        if sys.argv[1:2] == ["inspect_tags"]
-        else None
+        xbmcvfs.translatePath("special://userdata/advancedsettings.xml") if is_inspect else None
     )
+    database_dir = xbmcvfs.translatePath("special://database/") if is_inspect else None
 
     handle(
         sys.argv[1:],
@@ -283,6 +286,7 @@ def main() -> None:
         notify_tags=notify_tags,
         advancedsettings_path=advancedsettings_path,
         exists=xbmcvfs.exists,
+        database_dir=database_dir,
     )
 
 

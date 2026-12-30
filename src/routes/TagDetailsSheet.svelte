@@ -9,14 +9,14 @@
 
   let { file, onclose }: { file: FolderFile | null; onclose: () => void } = $props();
 
-  const { librarySources, tagInspector } = getServices();
+  const { musicSources, tagInspector } = getServices();
 
   const report = $derived(file ? tagInspector.reportFor(file.path) : undefined);
   const outsideSource = $derived(
     file !== null &&
       file.songId === null &&
-      librarySources.value !== null &&
-      !isInsideMusicSource(file.path, librarySources.value),
+      (musicSources.value?.length ?? 0) > 0 &&
+      !isInsideMusicSource(file.path, musicSources.value ?? []),
   );
   const isInspecting = $derived(file ? tagInspector.isInspecting(file.path) : false);
   const showLoading = $derived(file !== null && report === undefined && isInspecting);
@@ -25,7 +25,7 @@
   );
   const banner = $derived(report ? statusBanner(report) : null);
 
-  $effect(() => (file ? librarySources.watch() : undefined));
+  $effect(() => (file ? musicSources.watch() : undefined));
   $effect(() => {
     if (!file || !tagInspector.available) return;
     const path = file.path;
@@ -144,6 +144,9 @@
       {/if}
       {#if report.issues.includes('nomedia')}
         <p class="banner" role="status">{m.tag_details_nomedia()}</p>
+      {/if}
+      {#if report.issues.includes('not_in_library_path')}
+        <p class="banner" role="status">{m.tag_details_not_in_library_path()}</p>
       {/if}
       {#if banner}
         <p class={['banner', { error: report.status !== 'ok' }]} role="status">{banner}</p>

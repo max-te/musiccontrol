@@ -2,14 +2,17 @@
 
 import os
 import re
+import sqlite3
 import struct
 import traceback
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import Protocol
 from urllib.parse import unquote
 
 _ARCHIVE_SCHEME_RE = re.compile(r"^(?:zip|rar|tar|gz|bz2|7z)://", re.IGNORECASE)
+_MUSIC_DB_RE = re.compile(r"^MyMusic(\d+)\.db$")
 
 MAX_HEADER_BYTES = 262_144
 MAX_TAG_SKIP_BYTES = 4 * 1024 * 1024
@@ -755,6 +758,64 @@ def nomedia_in_ancestors(
     return False
 
 
+def _normalize_dir(path: str) -> str:
+    trimmed = path.rstrip("/\\")
+    return trimmed if trimmed else path
+
+
+def load_scanned_paths(database_dir: str) -> frozenset[str] | None:
+    """Reads scanned directory paths from Kodi's newest MyMusic*.db, or None if unavailable."""
+    try:
+        candidates: list[tuple[int, str]] = []
+        for entry in os.listdir(database_dir):
+            match = _MUSIC_DB_RE.match(entry)
+            if match:
+                candidates.append((int(match.group(1)), os.path.join(database_dir, entry)))
+    except OSError:
+        return None
+    if not candidates:
+        return None
+    _, db_path = max(candidates, key=lambda item: item[0])
+    conn: sqlite3.Connection | None = None
+    try:
+        uri = f"{Path(db_path).resolve().as_uri()}?mode=ro"
+        conn = sqlite3.connect(uri, uri=True, timeout=2.0)
+        rows = conn.execute("SELECT strPath FROM path").fetchall()
+        return frozenset(_normalize_dir(row[0]) for row in rows if isinstance(row[0], str) and row[0])
+    except (OSError, sqlite3.Error):
+        return None
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except sqlite3.Error:
+                pass
+
+
+def _archive_container_path(path: str) -> str:
+    match = _ARCHIVE_SCHEME_RE.match(path)
+    if not match:
+        return path
+    # Decode only the archive container URI for path-table matching; never pass it to open_file.
+    rest = path[match.end() :]
+    slash = min((i for i in (rest.find("/"), rest.find("\\")) if i >= 0), default=-1)
+    encoded_inner = rest[:slash] if slash >= 0 else rest
+    return unquote(encoded_inner)
+
+
+def is_in_scanned_paths(path: str, scanned_paths: frozenset[str] | None) -> bool | None:
+    """Checks whether path's directory or any ancestor is in Kodi's scanned path table."""
+    if scanned_paths is None:
+        return None
+    target = _archive_container_path(path)
+    current = _parent_dir(target)
+    while current is not None:
+        if _normalize_dir(current) in scanned_paths:
+            return True
+        current = _parent_dir(current)
+    return False
+
+
 def exclusion_reason(
     path: str,
     patterns: Sequence[re.Pattern[str]],
@@ -840,9 +901,12 @@ def inspect_file(
     exclude_patterns: Sequence[re.Pattern[str]] = (),
     exists: Callable[[str], bool] | None = None,
     nomedia_cache: dict[str, bool] | None = None,
+    scanned_paths: frozenset[str] | None = None,
 ) -> dict:
     """Inspect audio container and tags for one file path within bounded I/O."""
     exclusion = exclusion_reason(path, exclude_patterns, exists, nomedia_cache)
+    if exclusion is None and scanned_paths is not None and not is_in_scanned_paths(path, scanned_paths):
+        exclusion = "not_in_library_path"
     try:
         reader = open_file(path)
     except OSError:
@@ -960,6 +1024,7 @@ def inspect_tags(
     *,
     exclude_patterns: Sequence[re.Pattern[str]] = (),
     exists: Callable[[str], bool] | None = None,
+    scanned_paths: frozenset[str] | None = None,
 ) -> list[dict]:
     """Inspect every file path, emitting batched progress replies."""
     results: list[dict] = []
@@ -972,6 +1037,7 @@ def inspect_tags(
                 exclude_patterns=exclude_patterns,
                 exists=exists,
                 nomedia_cache=nomedia_cache,
+                scanned_paths=scanned_paths,
             )
             for file in files[start : start + PROGRESS_BATCH]
         ]
@@ -988,6 +1054,7 @@ def handle_inspect(
     *,
     exclude_patterns: Sequence[re.Pattern[str]] = (),
     exists: Callable[[str], bool] | None = None,
+    scanned_paths: frozenset[str] | None = None,
 ) -> None:
     """Handle inspect_tags arguments ([request_id, *encoded_files]) and notify replies."""
     request = argv[0] if argv else ""
@@ -1001,7 +1068,14 @@ def handle_inspect(
         def progress(body: dict) -> None:
             notify({"request": request, "ok": True, "partial": True, **body})
 
-        results = inspect_tags(files, open_file, progress, exclude_patterns=exclude_patterns, exists=exists)
+        results = inspect_tags(
+            files,
+            open_file,
+            progress,
+            exclude_patterns=exclude_patterns,
+            exists=exists,
+            scanned_paths=scanned_paths,
+        )
         reply = {"request": request, "ok": True, "results": results}
     except Exception:
         log(traceback.format_exc())

@@ -13,6 +13,7 @@ const labels: DiagnosticLabels = {
   outsideSource: 'Outside music source',
   excludedFromScan: 'Excluded from scan (advancedsettings.xml)',
   nomedia: 'Skipped (.nomedia)',
+  notInLibraryPath: 'Folder never scanned',
   noTags: 'No tags',
   missingTitle: 'Missing title',
   truncatedNoTitle: 'Title not found (header truncated)',
@@ -236,6 +237,24 @@ describe('fileSubtitle', () => {
         { outsideSource: true },
       ),
     ).toBe('Artist — Song');
+  });
+
+  it('prioritizes nomedia ahead of not_in_library_path and not_in_library_path ahead of has_tags', () => {
+    const file = makeFile();
+    const taggedReport = makeReport({
+      tags: { ...makeReport().tags, title: 'Descent', artist: 'Tim Larkin' },
+      issues: ['not_in_library_path'],
+    });
+    expect(fileSubtitle(file, 'Not in library', taggedReport, labels)).toBe(
+      'Not in library · Folder never scanned',
+    );
+    const nomediaReport = makeReport({
+      tags: { ...makeReport().tags, title: 'Hidden' },
+      issues: ['nomedia', 'not_in_library_path'],
+    });
+    expect(fileSubtitle(file, 'Not in library', nomediaReport, labels)).toBe(
+      'Not in library · Skipped (.nomedia)',
+    );
   });
 });
 

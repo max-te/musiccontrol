@@ -42,6 +42,7 @@ const TAG_ISSUES = [
   'read_error',
   'excluded_from_scan',
   'nomedia',
+  'not_in_library_path',
 ] as const;
 
 function assertTagReportShape(report: unknown): asserts report is TagReport {

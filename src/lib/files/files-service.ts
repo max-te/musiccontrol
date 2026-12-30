@@ -2,7 +2,6 @@ import type { KodiApi } from '../kodi/api/api';
 import { KodiRpcError } from '../kodi/rpc/errors';
 import type { Track } from '../library/types';
 import { mapDirectory, mapSources } from './mappers';
-import { deriveLibraryRoots } from './paths';
 import type { FolderListing, MusicSource } from './types';
 
 /** JSON-RPC "Invalid params": what Kodi answers for a missing or invalid folder path. */
@@ -15,7 +14,7 @@ export class FolderNotFoundError extends Error {
   }
 }
 
-type FilesApi = Pick<KodiApi, 'getMusicSources' | 'getSongFiles' | 'getDirectory'>;
+type FilesApi = Pick<KodiApi, 'getMusicSources' | 'getDirectory'>;
 
 export class FilesService {
   readonly #api: FilesApi;
@@ -31,17 +30,6 @@ export class FilesService {
 
   async getSources(): Promise<MusicSource[]> {
     return mapSources(await this.#api.getMusicSources());
-  }
-
-  async getLibrarySources(): Promise<MusicSource[]> {
-    const [rawSources, tracks] = await Promise.all([
-      this.#api.getMusicSources(),
-      this.#tracksByFile(),
-    ]);
-    const sources = mapSources(rawSources);
-    if (sources.length === 0) return [];
-    const songFiles = tracks ? [...tracks.keys()] : await this.#api.getSongFiles();
-    return deriveLibraryRoots(sources, songFiles);
   }
 
   async getDirectory(path: string): Promise<FolderListing> {

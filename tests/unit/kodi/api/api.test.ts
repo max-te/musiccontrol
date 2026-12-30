@@ -608,22 +608,6 @@ describe('KodiApi folder browsing', () => {
     await expect(new KodiApi(empty).getMusicSources()).resolves.toEqual([]);
   });
 
-  it('getSongFiles calls AudioLibrary.GetSongs with file property', async () => {
-    const rpc = new FakeRpc().respond('AudioLibrary.GetSongs', {
-      songs: [{ file: '/music/a.mp3' }, { file: '/music/b.flac' }],
-    });
-    await expect(new KodiApi(rpc).getSongFiles()).resolves.toEqual([
-      '/music/a.mp3',
-      '/music/b.flac',
-    ]);
-    expect(rpc.calls[0]).toEqual({
-      method: 'AudioLibrary.GetSongs',
-      params: { properties: ['file'] },
-    });
-    const empty = new FakeRpc().respond('AudioLibrary.GetSongs', {});
-    await expect(new KodiApi(empty).getSongFiles()).resolves.toEqual([]);
-  });
-
   it('getDirectory calls Files.GetDirectory with folder properties', async () => {
     const rpc = new FakeRpc().respond('Files.GetDirectory', {
       files: [{ file: '/music/a.flac', filetype: 'file', label: 'a' }],

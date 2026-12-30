@@ -3,7 +3,6 @@ import type { Breadcrumb, MusicSource } from './types';
 const PLAYLIST_EXTENSIONS = ['.m3u', '.m3u8', '.pls', '.xsp', '.cue'];
 const URL_ENCODED_SCHEME = /^(?:https?|davs?):\/\//i;
 const ARCHIVE_SCHEME = /^(?:zip|rar|tar|gz|bz2|7z):\/\//i;
-const MULTIPATH_SCHEME = /^multipath:\/\//i;
 
 type ArchivePath = {
   /** Archive root URI including trailing slash, e.g. `zip://http%3a%2f%2f...zip/`. */
@@ -125,64 +124,9 @@ function matchingSource(path: string, sources: readonly MusicSource[]): MusicSou
   return best;
 }
 
-function expandSourcePaths(sources: readonly MusicSource[]): MusicSource[] {
-  const expanded: MusicSource[] = [];
-  for (const source of sources) {
-    if (!MULTIPATH_SCHEME.test(source.path)) {
-      expanded.push(source);
-      continue;
-    }
-    const rest = stripTrailingSeparators(source.path.slice('multipath://'.length));
-    for (const part of rest.split('/')) {
-      if (!part) continue;
-      expanded.push({ path: decodeSegment(part), label: source.label });
-    }
-  }
-  return expanded;
-}
-
 export function isInsideMusicSource(path: string, sources: readonly MusicSource[]): boolean {
   const archive = parseArchivePath(path);
-  return matchingSource(archive ? archive.inner : path, expandSourcePaths(sources)) !== null;
-}
-
-function commonDirectory(a: string, b: string, sep: '/' | '\\'): string {
-  const partsA = normalizeForComparison(a).split(/[/\\]/);
-  const partsB = normalizeForComparison(b).split(/[/\\]/);
-  const limit = Math.min(partsA.length, partsB.length);
-  let shared = 0;
-  while (shared < limit && partsA[shared] === partsB[shared]) shared++;
-  const joined = partsA.slice(0, shared).join(sep);
-  if (!joined) return sep;
-  return joined.endsWith(':') ? `${joined}${sep}` : `${joined}${sep}`;
-}
-
-/**
- * Derives actual library roots from configured music sources and indexed song files.
- * Kodi's `AudioLibrary.GetSources` includes unscanned `sources.xml` entries, so we drop
- * sources with zero indexed songs and narrow each remaining source to the deepest common
- * directory of its indexed songs (unwrapping archive URIs first).
- */
-export function deriveLibraryRoots(
-  sources: readonly MusicSource[],
-  songFiles: readonly string[],
-): MusicSource[] {
-  const expanded = expandSourcePaths(sources);
-  const lcaByPath = new Map<string, MusicSource>();
-  for (const file of songFiles) {
-    const archive = parseArchivePath(file);
-    const target = archive ? archive.inner : file;
-    const source = matchingSource(target, expanded);
-    if (!source) continue;
-    const dir = directoryOf(target);
-    if (!dir) continue;
-    const current = lcaByPath.get(source.path);
-    const nextPath = current ? commonDirectory(current.path, dir, separatorOf(source.path)) : dir;
-    // Never narrow below the source's own base or expand above it.
-    const clamped = matchingSource(nextPath, [source]) ? nextPath : source.path;
-    lcaByPath.set(source.path, { path: clamped, label: source.label });
-  }
-  return [...lcaByPath.values()];
+  return matchingSource(archive ? archive.inner : path, sources) !== null;
 }
 
 export function parentFolder(path: string, sources: readonly MusicSource[]): string | null {

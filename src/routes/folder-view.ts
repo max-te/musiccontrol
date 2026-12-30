@@ -8,6 +8,7 @@ export type DiagnosticLabels = {
   outsideSource: string;
   excludedFromScan: string;
   nomedia: string;
+  notInLibraryPath: string;
   noTags: string;
   missingTitle: string;
   truncatedNoTitle: string;
@@ -43,6 +44,9 @@ export function fileSubtitle(
     }
     if (report.issues.includes('nomedia')) {
       return `${notInLibraryLabel} · ${diagnostics.nomedia}`;
+    }
+    if (report.issues.includes('not_in_library_path')) {
+      return `${notInLibraryLabel} · ${diagnostics.notInLibraryPath}`;
     }
     if (
       report.issues.includes('unreadable') ||
