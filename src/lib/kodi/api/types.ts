@@ -69,6 +69,48 @@ export type HelperProgress = {
   entries?: HelperEntry[];
 };
 
+export type TagContainer = 'mp3' | 'flac' | 'm4a' | 'ogg' | 'opus' | 'wav' | 'unknown';
+export type TagIssue =
+  | 'missing_title'
+  | 'missing_artist'
+  | 'missing_album'
+  | 'no_tags'
+  | 'unsupported_format'
+  | 'unreadable'
+  | 'read_error';
+export type TagFields = {
+  title: string | null;
+  artist: string | null;
+  albumArtist: string | null;
+  album: string | null;
+  track: string | null;
+  disc: string | null;
+  year: string | null;
+  genre: string | null;
+};
+export type TagReport = {
+  file: string;
+  status: 'ok' | 'unreadable' | 'unsupported' | 'error';
+  container: TagContainer;
+  tagFormats: string[];
+  tags: TagFields;
+  presentKeys: string[];
+  issues: TagIssue[];
+  truncated: boolean;
+  hasArtwork: boolean;
+};
+export type TagErrorCode = 'invalid_request' | 'failed';
+export type TagReply =
+  | { request: string; ok: true; results: TagReport[] }
+  | { request: string; ok: false; error: TagErrorCode };
+export type TagProgress = {
+  request: string;
+  ok: true;
+  partial: true;
+  offset: number;
+  results: TagReport[];
+};
+
 export type KodiRepeat = 'off' | 'one' | 'all';
 
 export type KodiAlbum = {
@@ -188,6 +230,7 @@ export type KodiNotifications = {
   'AudioLibrary.OnCleanStarted': null;
   'AudioLibrary.OnCleanFinished': null;
   'Other.playlists': HelperReply | HelperProgress;
+  'Other.tags': TagReply | TagProgress;
 };
 
 export type KodiNotificationName = keyof KodiNotifications;
