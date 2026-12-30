@@ -192,6 +192,7 @@
   "folders_tag_excluded": "Excluded from scan (advancedsettings.xml)",
   "folders_tag_nomedia": "Skipped (.nomedia)",
   "folders_tag_not_in_library_path": "Folder never scanned",
+  "folders_banner_not_in_library_path": "This folder is not in Kodi's music library.",
   "folders_tag_no_tags": "No tags",
   "folders_tag_missing_title": "Missing title",
   "folders_tag_truncated_no_title": "Title not found (header truncated)",

@@ -66,14 +66,14 @@
   const folderReason = $derived(
     path === null ? null : (tagInspector.folderReasonFor(path) ?? null),
   );
-  const folderReasonLabel = $derived(
+  const folderReasonPrefix = $derived(
     folderReason === 'excluded_from_scan'
-      ? m.folders_tag_excluded()
+      ? `${m.folders_tag_excluded()} · `
       : folderReason === 'nomedia'
-        ? m.folders_tag_nomedia()
+        ? `${m.folders_tag_nomedia()} · `
         : folderReason === 'not_in_library_path'
-          ? m.folders_tag_not_in_library_path()
-          : null,
+          ? `${m.folders_banner_not_in_library_path()} `
+          : '',
   );
   const checkedCount = $derived(unscannedPaths.length - uncheckedPaths.length);
   const isCheckingFolder = $derived(unscannedPaths.some((p) => tagInspector.isInspecting(p)));
@@ -229,7 +229,7 @@
       {:else if bannerState === 'done'}
         <Check size={16} aria-hidden="true" />
         <span class="tag-check-text">
-          {folderReasonLabel ? `${folderReasonLabel} · ` : ''}{actionableIssueCount === 0
+          {folderReasonPrefix}{actionableIssueCount === 0
             ? m.folders_check_tags_done_clean({ total: unscannedPaths.length })
             : m.folders_check_tags_done_issues({
                 total: unscannedPaths.length,
@@ -239,7 +239,7 @@
       {:else}
         <Info size={16} aria-hidden="true" />
         <span class="tag-check-text">
-          {folderReasonLabel ? `${folderReasonLabel} · ` : ''}{m.folders_check_tags_notice({
+          {folderReasonPrefix}{m.folders_check_tags_notice({
             count: uncheckedPaths.length,
           })}
         </span>

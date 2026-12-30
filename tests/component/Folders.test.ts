@@ -478,7 +478,9 @@ describe('Folders directory view', () => {
     renderWithServices(stub.services, Folders, { path: 'dav://nas/Audio/0%20A.D/' });
 
     expect(
-      await screen.findByText('Ordner nie gescannt · 26 Dateien wurden nicht automatisch geprüft.'),
+      await screen.findByText(
+        'Dieser Ordner ist nicht in Kodis Musikbibliothek. 26 Dateien wurden nicht automatisch geprüft.',
+      ),
     ).toBeVisible();
     expect(stub.tagInspector.checkFolder).toHaveBeenCalledWith('dav://nas/Audio/0%20A.D/');
     expect(stub.tagInspector.inspect).not.toHaveBeenCalled();
