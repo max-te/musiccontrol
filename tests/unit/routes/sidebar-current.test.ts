@@ -10,6 +10,8 @@ const cases: [Route, string][] = [
   [{ name: 'album', id: kodiAlbumId(3) }, '#/albums'],
   [{ name: 'artists' }, '#/artists'],
   [{ name: 'artist', id: kodiArtistId(1) }, '#/artists'],
+  [{ name: 'folders', path: null }, '#/folders'],
+  [{ name: 'folders', path: '/music/' }, '#/folders'],
   [{ name: 'search', query: 'abba' }, '#/search'],
   [{ name: 'genre', id: kodiGenreId(2) }, '#/search'],
   [{ name: 'playlists' }, '#/playlists'],

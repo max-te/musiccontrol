@@ -36,9 +36,30 @@ describe('parseHash', () => {
     ['#/library/random', { name: 'library' }],
     ['#/library/foo', { name: 'library' }],
     ['#/library/', { name: 'library' }],
+    ['#/folders', { name: 'folders', path: null }],
+    ['#/folders?path=', { name: 'folders', path: null }],
+    [
+      '#/folders?path=%2Fmusic%2FJazz%20%26%20Blues%2F',
+      { name: 'folders', path: '/music/Jazz & Blues/' },
+    ],
   ])('%s', (hash, route) => {
     expect(parseHash(hash)).toEqual(route);
   });
+});
+
+describe('folders routes', () => {
+  it('encodes the root route without a query string', () => {
+    expect(hrefFor({ name: 'folders', path: null })).toBe('#/folders');
+    expect(parseHash('#/folders')).toEqual({ name: 'folders', path: null });
+  });
+
+  it.each(['/music/Jazz & Blues/01', 'smb://nas/share/A #1 % ?/', 'C:\\Music\\Rock\\'])(
+    'round-trips folder path: %s',
+    (path) => {
+      const route = { name: 'folders', path } as const;
+      expect(parseHash(hrefFor(route))).toEqual(route);
+    },
+  );
 });
 
 describe('hrefFor', () => {

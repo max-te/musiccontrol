@@ -12,6 +12,8 @@ export function currentHref(route: Route): string {
     case 'artists':
     case 'artist':
       return hrefFor({ name: 'artists' });
+    case 'folders':
+      return hrefFor({ name: 'folders', path: null });
     case 'search':
     case 'genre':
       return hrefFor({ name: 'search', query: '' });

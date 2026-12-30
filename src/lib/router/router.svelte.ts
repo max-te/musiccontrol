@@ -15,6 +15,7 @@ export type Route =
   | { name: 'album'; id: AlbumId }
   | { name: 'artists' }
   | { name: 'artist'; id: ArtistId }
+  | { name: 'folders'; path: string | null }
   | { name: 'search'; query: string }
   | { name: 'genre'; id: GenreId }
   | { name: 'playlists' }
@@ -42,6 +43,7 @@ export function parseHash(hash: string): Route {
     if (name === 'albums') return { name: 'albums' };
     if (name === 'settings') return { name: 'settings' };
     if (name === 'artists') return { name: 'artists' };
+    if (name === 'folders') return { name: 'folders', path: params.get('path') || null };
     if (name === 'playlists' || name === 'playlist') return { name: 'playlists' };
     if (name === 'search') return { name: 'search', query: params.get('q') ?? '' };
   } else if (rest.length === 0) {
@@ -80,6 +82,8 @@ export function hrefFor(route: Route): string {
       return '#/artists';
     case 'artist':
       return `#/artist/${encodeURIComponent(route.id)}`;
+    case 'folders':
+      return route.path ? `#/folders?path=${encodeURIComponent(route.path)}` : '#/folders';
     case 'search':
       return route.query ? `#/search?q=${encodeURIComponent(route.query)}` : '#/search';
     case 'genre':
