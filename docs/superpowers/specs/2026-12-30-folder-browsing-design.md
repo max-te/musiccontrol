@@ -23,6 +23,9 @@ in order to spot where better tagging is needed.
   files or whole folders (play next, add to queue) regardless of library membership.
 - Offer library-only actions (add to playlist, go to album, go to artist) when a file resolves to a
   library song, and hide them otherwise.
+- Offer **Go to folder** in a track's action menu across albums, artists, search results,
+  playlists, and the queue (including unscanned files in the queue), linking directly back to the
+  file's containing folder.
 - Integrate with the existing navigation (Library page on phones, Sidebar on wide windows),
   bookmarkable URLs, browser back/swipe-back, and per-entry scroll memory.
 
@@ -139,7 +142,8 @@ Because the primary goal is spotting files that are unscanned or poorly tagged, 
 
 - New module `src/lib/files/`:
   - `types.ts` — `MusicSource`, `FolderEntry`, `FolderSubdir`, `FolderFile`, `FolderListing`.
-  - `paths.ts` — pure helpers for filename extraction, parent path, breadcrumb segments (handling
+  - `paths.ts` — pure helpers for filename extraction, containing directory (`directoryOf`),
+    normalized folder-path comparison (`sameFolderPath`), parent path, breadcrumb segments (handling
     both `/` and `\` separators, trailing slashes, and `smb://` / `nfs://` / POSIX roots), and
     playlist-extension filtering.
   - `mappers.ts` — maps Kodi source and directory entries into typed `MusicSource` / `FolderListing`,
@@ -147,10 +151,32 @@ Because the primary goal is spotting files that are unscanned or poorly tagged, 
     fields.
   - `files-service.ts` — wraps `KodiApi` (`getMusicSources`, `getDirectory`) and optional
     `tracksByFile` lookup.
+- Existing `LibraryRepository` adds `getTrackFile(id: TrackId): Promise<string | null>` (implemented
+  by `MirrorRepository` from stored `MirrorSong.file` and `KodiLiveRepository` via
+  `AudioLibrary.GetSongDetails`), and `KodiApi` adds `'file'` to `PLAYER_ITEM_PROPERTIES` plus
+  `getSongFile(songid)`.
 - New route components:
   - `src/routes/Folders.svelte` — sources root and folder browser page.
   - `src/routes/folder-view.ts` — small pure helpers for folder row subtitles, counts, and menu
     mapping (if helpful to keep logic testable without mounting Svelte).
+
+### Bidirectional link: Go to folder
+
+- A single track's action menu (`TrackMenu`) offers **Go to folder**, opening
+  `#/folders?path=<encoded directory>` for the track's containing folder.
+- Because `Album`, `Artist`, `Search`, `Playlist`, and `QueueContent` all use `TrackMenu`, adding
+  the action there covers every track list without changing those pages individually (except passing
+  `file` through `QueueItem` / `QueueRow`).
+- File path resolution:
+  - **Library mirror:** `MirrorRepository.getTrackFile(id)` returns the already-stored
+    `MirrorSong.file` with no RPC call.
+  - **Live Kodi (no mirror):** `KodiLiveRepository.getTrackFile(id)` calls
+    `AudioLibrary.GetSongDetails` with `properties: ['file']`, returning `null` on `-32602`.
+  - **Queue items (including unscanned files):** `PLAYER_ITEM_PROPERTIES` adds `'file'`, and
+    `QueueItem` / `QueueRow` carry optional `file?: string`, so **Go to folder** works even for
+    unscanned files queued from a folder.
+- Matches the existing `navigationActions` rule: **Go to folder** is omitted when the containing
+  folder is already open (`route.name === 'folders'` with the same normalized path).
 
 ### Offline and live states
 
