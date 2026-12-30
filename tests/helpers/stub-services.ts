@@ -1,7 +1,9 @@
 import { render } from '@testing-library/svelte';
 import type { Component } from 'svelte';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { vi } from 'vitest';
 import type { Services } from '../../src/app/services';
+import type { TagReport } from '../../src/lib/files/tag-inspector.svelte';
 import type { FolderListing, MusicSource } from '../../src/lib/files/types';
 import type { AlbumId, ArtistId, GenreId } from '../../src/lib/library/ids';
 import { liveShelves, type ShelfSize } from '../../src/lib/library/live-shelves';
@@ -104,6 +106,23 @@ export function stubServices() {
   };
   const musicSources = live(() => files.getSources(), { on: [reconnected] });
   const folder = vi.fn((path: string) => live(() => files.getDirectory(path), detailOptions));
+  const tagReports = new SvelteMap<string, TagReport>();
+  const tagPending = new SvelteSet<string>();
+  const tagInspector = {
+    get available() {
+      return connection.status === 'connected' && connection.mode === 'websocket';
+    },
+    get inspectingCount() {
+      return tagPending.size;
+    },
+    reportFor: (file: string) => tagReports.get(file),
+    isInspecting: (file: string) => tagPending.has(file),
+    inspect: vi.fn(async () => {}),
+    clear: vi.fn(() => {
+      tagReports.clear();
+      tagPending.clear();
+    }),
+  };
   const searchDelay = { ms: 0 };
   const search = new SearchStore(library, {
     isConnected: () => connection.status === 'connected',
@@ -138,6 +157,7 @@ export function stubServices() {
     files,
     musicSources,
     folder,
+    tagInspector,
     search,
     playlistService,
     /** Screens that open a playlist need a test to say how; see Playlist.test.ts. */
@@ -170,6 +190,8 @@ export function stubServices() {
   };
   return {
     ...stub,
+    tagReports,
+    tagPending,
     searchDelay,
     services: stub as unknown as Services,
     /** Reports a helper broadcast to the screens' onChange listeners. */
