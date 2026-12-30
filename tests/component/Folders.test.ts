@@ -229,7 +229,13 @@ describe('Folders directory view', () => {
     expect(stub.tagInspector.inspect).not.toHaveBeenCalled();
 
     await fireEvent.click(button);
-    expect(stub.tagInspector.inspect).toHaveBeenCalledWith(manyFiles.map((f) => f.path));
+    expect(stub.tagInspector.inspect).toHaveBeenCalledWith(
+      manyFiles.map((f) => f.path),
+      undefined,
+    );
+    expect(
+      await screen.findByText('26 Dateien konnten nicht geprüft werden. Bitte erneut versuchen.'),
+    ).toBeVisible();
 
     for (const file of manyFiles) {
       stub.tagReports.set(file.path, {
@@ -254,8 +260,9 @@ describe('Folders directory view', () => {
       });
     }
     await waitFor(() => {
-      expect(screen.queryByText('26 Dateien wurden nicht automatisch geprüft.')).toBeNull();
+      expect(screen.getByText('26 Dateien geprüft · 26 mit Tag-Problemen')).toBeVisible();
     });
+    expect(screen.getByRole('button', { name: 'Erneut prüfen' })).toBeVisible();
   });
 
   it('does not inspect or show Check tags button when connected over HTTP', async () => {

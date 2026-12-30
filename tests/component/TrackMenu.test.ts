@@ -318,7 +318,7 @@ describe('TrackMenu', () => {
 
       expect(screen.getByRole('button', { name: 'Als Nächstes spielen' })).toBeEnabled();
       expect(screen.getByRole('button', { name: 'Zur Warteschlange hinzufügen' })).toBeEnabled();
-      await fireEvent.click(screen.getByRole('button', { name: 'Tags prüfen…' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Tag-Details' }));
       expect(screen.getByRole('dialog', { name: 'Audio-Tags' })).toBeVisible();
       expect(stub.tagInspector.inspect).toHaveBeenCalledExactlyOnceWith([file.path]);
     });
@@ -343,7 +343,7 @@ describe('TrackMenu', () => {
         onclose: () => {},
       });
       expect(screen.getByRole('button', { name: 'Zur Playlist hinzufügen…' })).toBeEnabled();
-      expect(screen.queryByRole('button', { name: 'Tags prüfen…' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Tag-Details' })).toBeNull();
       scannedView.unmount();
 
       const libraryStub = stubServices();
@@ -352,7 +352,7 @@ describe('TrackMenu', () => {
         target: { title: 'Waterloo', tracks },
         onclose: () => {},
       });
-      expect(screen.queryByRole('button', { name: 'Tags prüfen…' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Tag-Details' })).toBeNull();
       libraryView.unmount();
 
       const httpStub = stubServices();
@@ -367,7 +367,7 @@ describe('TrackMenu', () => {
         target: { title: '01.flac', file: unscannedFile },
         onclose: () => {},
       });
-      expect(screen.queryByRole('button', { name: 'Tags prüfen…' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Tag-Details' })).toBeNull();
     });
   });
 });

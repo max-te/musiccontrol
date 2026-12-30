@@ -45,7 +45,7 @@ test('inspects unscanned MP3 tags via xbmcvfs and Other.tags alongside playlist 
 
     const missingTitleMenu = unsorted.fileMenu('Missing Title.mp3');
     await missingTitleMenu.open();
-    await missingTitleMenu.sheet.choose('Tags prüfen…');
+    await missingTitleMenu.sheet.choose('Tag-Details');
 
     const sheet = page.getByRole('dialog', { name: 'Audio-Tags' });
     await expect(sheet).toBeVisible();
@@ -94,7 +94,7 @@ test('reports .nomedia exclusion for a fully tagged file skipped by Kodi', async
 
   const menu = excluded.fileMenu('Hidden Track.mp3');
   await menu.open();
-  await menu.sheet.choose('Tags prüfen…');
+  await menu.sheet.choose('Tag-Details');
 
   const sheet = page.getByRole('dialog', { name: 'Audio-Tags' });
   await expect(sheet).toBeVisible();

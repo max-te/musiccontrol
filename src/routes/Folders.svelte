@@ -1,4 +1,6 @@
 <script lang="ts">
+  import AlertCircle from '@lucide/svelte/icons/alert-circle';
+  import Check from '@lucide/svelte/icons/check';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Folder from '@lucide/svelte/icons/folder';
@@ -32,6 +34,8 @@
   import {
     AUTO_INSPECT_LIMIT,
     fileSubtitle,
+    fileSubtitleTone,
+    isActionableTagIssue,
     playableItemOfFile,
     unscannedCount,
     type DiagnosticLabels,
@@ -59,6 +63,23 @@
   const uncheckedPaths = $derived(
     unscannedPaths.filter((p) => tagInspector.reportFor(p) === undefined),
   );
+  const checkedCount = $derived(unscannedPaths.length - uncheckedPaths.length);
+  const isCheckingFolder = $derived(unscannedPaths.some((p) => tagInspector.isInspecting(p)));
+  const actionableIssueCount = $derived.by(() => {
+    let count = 0;
+    for (const filePath of unscannedPaths) {
+      const report = tagInspector.reportFor(filePath);
+      if (report && isActionableTagIssue(report)) count++;
+    }
+    return count;
+  });
+  let attemptedPath = $state<string | null>(null);
+  const bannerState = $derived.by((): 'idle' | 'checking' | 'failed' | 'done' => {
+    if (isCheckingFolder || tagInspector.inspectingCount > 0) return 'checking';
+    if (uncheckedPaths.length === 0) return 'done';
+    if (attemptedPath === path) return 'failed';
+    return 'idle';
+  });
   const diagnosticLabels = $derived<DiagnosticLabels>({
     outsideSource: m.folders_tag_outside_source(),
     excludedFromScan: m.folders_tag_excluded(),
@@ -96,6 +117,26 @@
         : m.folders_file_count_other({ count: files.length });
     const unscanned = unscannedCount(files);
     return unscanned > 0 ? `${total} · ${m.folders_unscanned_count({ count: unscanned })}` : total;
+  }
+
+  async function checkFolderTags(force = false) {
+    if (!path || unscannedPaths.length === 0) return;
+    attemptedPath = path;
+    await tagInspector.inspect(unscannedPaths, force ? { force: true } : undefined);
+  }
+
+  function fileMeta(file: FolderFile): {
+    subtitle: string;
+    tone: ReturnType<typeof fileSubtitleTone>;
+  } {
+    const report = tagInspector.reportFor(file.path);
+    const outsideSource = sources.length > 0 && !isInsideMusicSource(file.path, sources);
+    return {
+      subtitle: fileSubtitle(file, m.folders_not_in_library(), report, diagnosticLabels, {
+        outsideSource,
+      }),
+      tone: fileSubtitleTone(file, report, { outsideSource }),
+    };
   }
 
   function playFiles(files: readonly FolderFile[], startIndex: number, shuffled = false) {
@@ -159,19 +200,50 @@
     </div>
   </header>
 
-  {#if tagInspector.available && unscannedPaths.length > AUTO_INSPECT_LIMIT && uncheckedPaths.length > 0}
-    <div class="tag-check-banner" role="status">
-      <Info size={16} aria-hidden="true" />
-      <span class="tag-check-text">
-        {m.folders_check_tags_notice({ count: uncheckedPaths.length })}
-      </span>
+  {#if tagInspector.available && unscannedPaths.length > AUTO_INSPECT_LIMIT}
+    <div class={['tag-check-banner', { error: bannerState === 'failed' }]} role="status">
+      {#if bannerState === 'failed'}
+        <AlertCircle size={16} aria-hidden="true" />
+        <span class="tag-check-text">
+          {m.folders_check_tags_failed({ count: uncheckedPaths.length })}
+        </span>
+      {:else if bannerState === 'checking'}
+        <Info size={16} aria-hidden="true" />
+        <span class="tag-check-text">
+          {m.folders_check_tags_progress({
+            checked: checkedCount,
+            total: unscannedPaths.length,
+          })}
+        </span>
+      {:else if bannerState === 'done'}
+        <Check size={16} aria-hidden="true" />
+        <span class="tag-check-text">
+          {actionableIssueCount === 0
+            ? m.folders_check_tags_done_clean({ total: unscannedPaths.length })
+            : m.folders_check_tags_done_issues({
+                total: unscannedPaths.length,
+                issues: actionableIssueCount,
+              })}
+        </span>
+      {:else}
+        <Info size={16} aria-hidden="true" />
+        <span class="tag-check-text">
+          {m.folders_check_tags_notice({ count: uncheckedPaths.length })}
+        </span>
+      {/if}
       <button
         type="button"
         class="button tag-check-button"
-        disabled={tagInspector.inspectingCount > 0}
-        onclick={() => void tagInspector.inspect(unscannedPaths)}
+        disabled={bannerState === 'checking'}
+        onclick={() => void checkFolderTags(bannerState === 'done')}
       >
-        {tagInspector.inspectingCount > 0 ? m.folders_checking_tags() : m.folders_check_tags()}
+        {#if bannerState === 'checking'}
+          {m.folders_checking_tags()}
+        {:else if bannerState === 'done' || bannerState === 'failed'}
+          {m.tag_details_reinspect()}
+        {:else}
+          {m.folders_check_tags()}
+        {/if}
       </button>
     </div>
   {/if}
@@ -219,14 +291,8 @@
             </span>
             <span class="text">
               <span class="name" id="{uid}-file-{index}">{file.filename}</span>
-              <span class={['sub', { unscanned: file.songId === null }]}>
-                {fileSubtitle(
-                  file,
-                  m.folders_not_in_library(),
-                  tagInspector.reportFor(file.path),
-                  diagnosticLabels,
-                  { outsideSource: sources.length > 0 && !isInsideMusicSource(file.path, sources) },
-                )}
+              <span class={['sub', fileMeta(file).tone]}>
+                {fileMeta(file).subtitle}
               </span>
             </span>
             {#if file.duration > 0}
@@ -393,9 +459,17 @@
     color: var(--color-text);
     font-size: var(--text-s);
   }
+  .tag-check-banner.error {
+    border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
+    background: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface));
+    color: var(--color-danger);
+  }
   .tag-check-banner :global(svg) {
     flex: none;
     color: var(--color-accent);
+  }
+  .tag-check-banner.error :global(svg) {
+    color: var(--color-danger);
   }
   .tag-check-text {
     flex: 1 1 12rem;
@@ -468,8 +542,11 @@
     color: var(--color-text-muted);
     font-size: var(--text-s);
   }
-  .sub.unscanned {
+  .sub.warning {
     color: var(--color-accent);
+  }
+  .sub.error {
+    color: var(--color-danger);
   }
   .duration {
     flex: none;

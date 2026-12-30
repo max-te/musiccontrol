@@ -78,6 +78,58 @@ export function fileSubtitle(
   return tags ? `${notInLibraryLabel} · ${tags}` : notInLibraryLabel;
 }
 
+export type SubtitleTone = 'normal' | 'muted' | 'warning' | 'error';
+
+export function isActionableTagIssue(report: TagReport): boolean {
+  if (
+    report.issues.includes('excluded_from_scan') ||
+    report.issues.includes('nomedia') ||
+    report.issues.includes('not_in_library_path')
+  ) {
+    return false;
+  }
+  if (report.status !== 'ok') return true;
+  return (
+    report.issues.includes('no_tags') ||
+    report.issues.includes('missing_title') ||
+    !report.tags.title
+  );
+}
+
+export function fileSubtitleTone(
+  file: FolderFile,
+  report?: TagReport,
+  options?: { outsideSource?: boolean },
+): SubtitleTone {
+  if (file.songId !== null) return 'normal';
+  if (options?.outsideSource || !report) return 'muted';
+  if (
+    report.issues.includes('excluded_from_scan') ||
+    report.issues.includes('nomedia') ||
+    report.issues.includes('not_in_library_path')
+  ) {
+    return 'muted';
+  }
+  if (
+    report.issues.includes('unreadable') ||
+    report.issues.includes('read_error') ||
+    report.status === 'unreadable' ||
+    report.status === 'error'
+  ) {
+    return 'error';
+  }
+  if (
+    report.issues.includes('unsupported_format') ||
+    report.status === 'unsupported' ||
+    report.issues.includes('no_tags') ||
+    !report.tags.title ||
+    report.status === 'ok'
+  ) {
+    return 'warning';
+  }
+  return 'muted';
+}
+
 export function unscannedCount(files: readonly FolderFile[]): number {
   let count = 0;
   for (const file of files) {

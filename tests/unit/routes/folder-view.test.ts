@@ -4,6 +4,8 @@ import type { FolderFile } from '../../../src/lib/files/types';
 import {
   AUTO_INSPECT_LIMIT,
   fileSubtitle,
+  fileSubtitleTone,
+  isActionableTagIssue,
   playableItemOfFile,
   unscannedCount,
   type DiagnosticLabels,
@@ -267,5 +269,53 @@ describe('unscannedCount', () => {
         makeFile({ songId: null, path: '/music/02.flac' }),
       ]),
     ).toBe(2);
+  });
+});
+
+describe('fileSubtitleTone and isActionableTagIssue', () => {
+  it('assigns muted tone to folder-level states, warning to tag issues, error to read failures', () => {
+    const scanned = makeFile({ songId: 1 });
+    const unscanned = makeFile();
+    expect(fileSubtitleTone(scanned)).toBe('normal');
+    expect(fileSubtitleTone(unscanned)).toBe('muted');
+    expect(fileSubtitleTone(unscanned, undefined, { outsideSource: true })).toBe('muted');
+    expect(fileSubtitleTone(unscanned, makeReport({ issues: ['not_in_library_path'] }))).toBe(
+      'muted',
+    );
+    expect(fileSubtitleTone(unscanned, makeReport({ issues: ['nomedia'] }))).toBe('muted');
+    expect(fileSubtitleTone(unscanned, makeReport({ issues: ['excluded_from_scan'] }))).toBe(
+      'muted',
+    );
+    expect(
+      fileSubtitleTone(unscanned, makeReport({ status: 'unreadable', issues: ['unreadable'] })),
+    ).toBe('error');
+    expect(
+      fileSubtitleTone(unscanned, makeReport({ status: 'error', issues: ['read_error'] })),
+    ).toBe('error');
+    expect(fileSubtitleTone(unscanned, makeReport({ issues: ['missing_title'] }))).toBe('warning');
+    expect(fileSubtitleTone(unscanned, makeReport({ issues: ['no_tags'] }))).toBe('warning');
+    expect(
+      fileSubtitleTone(
+        unscanned,
+        makeReport({ status: 'unsupported', issues: ['unsupported_format'] }),
+      ),
+    ).toBe('warning');
+  });
+
+  it('counts only tag and read problems as actionable issues', () => {
+    expect(isActionableTagIssue(makeReport({ issues: ['not_in_library_path'] }))).toBe(false);
+    expect(isActionableTagIssue(makeReport({ issues: ['nomedia'] }))).toBe(false);
+    expect(
+      isActionableTagIssue(
+        makeReport({
+          tags: { ...makeReport().tags, title: 'OK' },
+          issues: [],
+        }),
+      ),
+    ).toBe(false);
+    expect(isActionableTagIssue(makeReport({ issues: ['missing_title'] }))).toBe(true);
+    expect(isActionableTagIssue(makeReport({ status: 'unreadable', issues: ['unreadable'] }))).toBe(
+      true,
+    );
   });
 });
