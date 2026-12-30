@@ -98,6 +98,7 @@ export function stubServices() {
   const genre = vi.fn((id: GenreId) => live(() => library.getGenreAlbums(id), detailOptions));
   const files = {
     getSources: vi.fn(async (): Promise<MusicSource[]> => []),
+    getLibrarySources: vi.fn(async (): Promise<MusicSource[]> => []),
     getDirectory: vi.fn(async (path: string): Promise<FolderListing> => ({
       path,
       dirs: [],
@@ -105,6 +106,7 @@ export function stubServices() {
     })),
   };
   const musicSources = live(() => files.getSources(), { on: [reconnected] });
+  const librarySources = live(() => files.getLibrarySources(), { on: [reconnected] });
   const folder = vi.fn((path: string) => live(() => files.getDirectory(path), detailOptions));
   const tagReports = new SvelteMap<string, TagReport>();
   const tagPending = new SvelteSet<string>();
@@ -156,6 +158,7 @@ export function stubServices() {
     genre,
     files,
     musicSources,
+    librarySources,
     folder,
     tagInspector,
     search,

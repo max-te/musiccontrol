@@ -608,6 +608,18 @@ describe('KodiApi folder browsing', () => {
     await expect(new KodiApi(empty).getMusicSources()).resolves.toEqual([]);
   });
 
+  it('getLibrarySources calls AudioLibrary.GetSources without media param', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetSources', {
+      sources: [{ file: '/music/', label: 'Music', sourceid: 1 }],
+    });
+    await expect(new KodiApi(rpc).getLibrarySources()).resolves.toEqual([
+      { file: '/music/', label: 'Music', sourceid: 1 },
+    ]);
+    expect(rpc.calls[0]).toEqual({ method: 'AudioLibrary.GetSources', params: {} });
+    const empty = new FakeRpc().respond('AudioLibrary.GetSources', {});
+    await expect(new KodiApi(empty).getLibrarySources()).resolves.toEqual([]);
+  });
+
   it('getDirectory calls Files.GetDirectory with folder properties', async () => {
     const rpc = new FakeRpc().respond('Files.GetDirectory', {
       files: [{ file: '/music/a.flac', filetype: 'file', label: 'a' }],

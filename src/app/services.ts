@@ -72,6 +72,7 @@ export interface Services {
   artist: (id: ArtistId) => LiveResource<ArtistDetail>;
   genre: (id: GenreId) => LiveResource<GenreAlbums>;
   musicSources: LiveResource<MusicSource[]>;
+  librarySources: LiveResource<MusicSource[]>;
   folder: (path: string) => LiveResource<FolderListing>;
   tagInspector: TagInspector;
   /** The Library page shelves. */
@@ -154,6 +155,9 @@ export function createServices(win: Window = window): Services {
   const filesService = new FilesService(api, () => library.tracksByFile());
   const tagInspector = new TagInspector(api, { connection });
   const musicSources = live(() => filesService.getSources(), { on: [reconnected] });
+  const librarySources = live(() => filesService.getLibrarySources(), {
+    on: [reconnected, scanFinished],
+  });
   const detailOptions = {
     on: [libraryChanged, reconnected],
     staleWhenUnwatched: true,
@@ -258,6 +262,7 @@ export function createServices(win: Window = window): Services {
     artist: (id) => live(() => library.getArtist(id), detailOptions),
     genre: (id) => live(() => library.getGenreAlbums(id), detailOptions),
     musicSources,
+    librarySources,
     folder: (path) => live(() => filesService.getDirectory(path), detailOptions),
     tagInspector,
     shelves,

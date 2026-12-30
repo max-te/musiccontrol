@@ -9,14 +9,14 @@
 
   let { file, onclose }: { file: FolderFile | null; onclose: () => void } = $props();
 
-  const { musicSources, tagInspector } = getServices();
+  const { librarySources, tagInspector } = getServices();
 
   const report = $derived(file ? tagInspector.reportFor(file.path) : undefined);
   const outsideSource = $derived(
     file !== null &&
       file.songId === null &&
-      (musicSources.value?.length ?? 0) > 0 &&
-      !isInsideMusicSource(file.path, musicSources.value ?? []),
+      librarySources.value !== null &&
+      !isInsideMusicSource(file.path, librarySources.value),
   );
   const isInspecting = $derived(file ? tagInspector.isInspecting(file.path) : false);
   const showLoading = $derived(file !== null && report === undefined && isInspecting);
@@ -25,7 +25,7 @@
   );
   const banner = $derived(report ? statusBanner(report) : null);
 
-  $effect(() => (file ? musicSources.watch() : undefined));
+  $effect(() => (file ? librarySources.watch() : undefined));
   $effect(() => {
     if (!file || !tagInspector.available) return;
     const path = file.path;

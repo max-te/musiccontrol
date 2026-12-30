@@ -40,12 +40,21 @@
 
   let { path }: { path: string | null } = $props();
 
-  const { musicSources, folder, playback, queue, connection, artwork, tagInspector } =
-    getServices();
+  const {
+    musicSources,
+    librarySources,
+    folder,
+    playback,
+    queue,
+    connection,
+    artwork,
+    tagInspector,
+  } = getServices();
   const uid = $props.id();
 
   const currentFolder = $derived(path === null ? null : folder(path));
   const sources = $derived(musicSources.value ?? []);
+  const libraryRoots = $derived(librarySources.value);
   const parent = $derived(path === null ? null : parentFolder(path, sources));
   const crumbs = $derived(path === null ? [] : breadcrumbsFor(path, sources, m.nav_folders()));
   const title = $derived(path === null ? m.nav_folders() : displayName(path));
@@ -73,6 +82,7 @@
   );
 
   $effect(() => musicSources.watch());
+  $effect(() => librarySources.watch());
   $effect(() => currentFolder?.watch());
   $effect(() => {
     if (
@@ -213,7 +223,10 @@
                   m.folders_not_in_library(),
                   tagInspector.reportFor(file.path),
                   diagnosticLabels,
-                  { outsideSource: sources.length > 0 && !isInsideMusicSource(file.path, sources) },
+                  {
+                    outsideSource:
+                      libraryRoots !== null && !isInsideMusicSource(file.path, libraryRoots),
+                  },
                 )}
               </span>
             </span>

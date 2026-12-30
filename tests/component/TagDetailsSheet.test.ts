@@ -215,7 +215,8 @@ describe('TagDetailsSheet', () => {
   it('shows the outside-source banner even over HTTP without a tag report', async () => {
     const stub = stubServices();
     stub.connection.mode = 'http';
-    stub.files.getSources.mockResolvedValue([{ path: '/other/', label: 'Other' }]);
+    stub.files.getSources.mockResolvedValue([{ path: '/music/', label: 'Music' }]);
+    stub.files.getLibrarySources.mockResolvedValue([{ path: '/other/', label: 'Other' }]);
 
     renderWithServices(stub.services, TagDetailsSheet, {
       file: sampleFile,
@@ -224,7 +225,7 @@ describe('TagDetailsSheet', () => {
 
     expect(
       await screen.findByText(
-        'Diese Datei liegt außerhalb der eingerichteten Musikquellen in Kodi und wird daher nicht in die Bibliothek aufgenommen.',
+        'Diese Datei liegt außerhalb der Bibliotheksordner in Kodi und wird daher nicht in die Bibliothek aufgenommen.',
       ),
     ).toBeVisible();
     expect(stub.tagInspector.inspect).not.toHaveBeenCalled();

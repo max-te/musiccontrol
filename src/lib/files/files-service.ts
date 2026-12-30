@@ -14,7 +14,7 @@ export class FolderNotFoundError extends Error {
   }
 }
 
-type FilesApi = Pick<KodiApi, 'getMusicSources' | 'getDirectory'>;
+type FilesApi = Pick<KodiApi, 'getMusicSources' | 'getLibrarySources' | 'getDirectory'>;
 
 export class FilesService {
   readonly #api: FilesApi;
@@ -30,6 +30,10 @@ export class FilesService {
 
   async getSources(): Promise<MusicSource[]> {
     return mapSources(await this.#api.getMusicSources());
+  }
+
+  async getLibrarySources(): Promise<MusicSource[]> {
+    return mapSources(await this.#api.getLibrarySources());
   }
 
   async getDirectory(path: string): Promise<FolderListing> {

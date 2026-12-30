@@ -230,4 +230,16 @@ describe('displayName', () => {
   ])('%s -> %s', (input, expected) => {
     expect(displayName(input)).toBe(expected);
   });
+
+  it('expands multipath:// library roots in isInsideMusicSource', () => {
+    const multipath: MusicSource[] = [
+      {
+        path: 'multipath://%2fmusic%2fa%2f/%2fmusic%2fb%2f/',
+        label: 'Combined',
+      },
+    ];
+    expect(isInsideMusicSource('/music/a/01.mp3', multipath)).toBe(true);
+    expect(isInsideMusicSource('/music/b/sub/02.mp3', multipath)).toBe(true);
+    expect(isInsideMusicSource('/music/c/03.mp3', multipath)).toBe(false);
+  });
 });

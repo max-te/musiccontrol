@@ -3,6 +3,7 @@ import type { Breadcrumb, MusicSource } from './types';
 const PLAYLIST_EXTENSIONS = ['.m3u', '.m3u8', '.pls', '.xsp', '.cue'];
 const URL_ENCODED_SCHEME = /^(?:https?|davs?):\/\//i;
 const ARCHIVE_SCHEME = /^(?:zip|rar|tar|gz|bz2|7z):\/\//i;
+const MULTIPATH_SCHEME = /^multipath:\/\//i;
 
 type ArchivePath = {
   /** Archive root URI including trailing slash, e.g. `zip://http%3a%2f%2f...zip/`. */
@@ -124,9 +125,25 @@ function matchingSource(path: string, sources: readonly MusicSource[]): MusicSou
   return best;
 }
 
+function expandSourcePaths(sources: readonly MusicSource[]): MusicSource[] {
+  const expanded: MusicSource[] = [];
+  for (const source of sources) {
+    if (!MULTIPATH_SCHEME.test(source.path)) {
+      expanded.push(source);
+      continue;
+    }
+    const rest = stripTrailingSeparators(source.path.slice('multipath://'.length));
+    for (const part of rest.split('/')) {
+      if (!part) continue;
+      expanded.push({ path: decodeSegment(part), label: source.label });
+    }
+  }
+  return expanded;
+}
+
 export function isInsideMusicSource(path: string, sources: readonly MusicSource[]): boolean {
   const archive = parseArchivePath(path);
-  return matchingSource(archive ? archive.inner : path, sources) !== null;
+  return matchingSource(archive ? archive.inner : path, expandSourcePaths(sources)) !== null;
 }
 
 export function parentFolder(path: string, sources: readonly MusicSource[]): string | null {

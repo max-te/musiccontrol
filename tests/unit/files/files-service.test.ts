@@ -21,6 +21,20 @@ describe('FilesService', () => {
     ]);
   });
 
+  it('lists and sorts library sources', async () => {
+    const rpc = new FakeRpc().respond('AudioLibrary.GetSources', {
+      sources: [
+        { file: '/music/b/', label: 'B', sourceid: 2 },
+        { file: '/music/a/', label: 'A', sourceid: 1 },
+      ],
+    });
+    const service = new FilesService(new KodiApi(rpc));
+    expect(await service.getLibrarySources()).toEqual([
+      { path: '/music/a/', label: 'A' },
+      { path: '/music/b/', label: 'B' },
+    ]);
+  });
+
   it('fetches directory contents and enriches them with tracksByFile', async () => {
     const track: Track = {
       id: kodiTrackId(3),

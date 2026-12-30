@@ -188,7 +188,7 @@
   "folders_file_count_other": "{count} files",
   "folders_unscanned_count": "{count} not in library",
   "folders_back_to_sources": "Back to folders",
-  "folders_tag_outside_source": "Outside music source",
+  "folders_tag_outside_source": "Outside library roots",
   "folders_tag_excluded": "Excluded from scan (advancedsettings.xml)",
   "folders_tag_nomedia": "Skipped (.nomedia)",
   "folders_tag_no_tags": "No tags",
@@ -225,7 +225,7 @@
   "tag_details_unreadable": "This file could not be read.",
   "tag_details_unsupported": "This file format is not supported for tag inspection.",
   "tag_details_read_error": "An error occurred while reading tags from this file.",
-  "tag_details_outside_source": "This file is outside Kodi's configured music sources, so it will not be scanned into the library.",
+  "tag_details_outside_source": "This file is outside Kodi's music library roots, so it will not be scanned into the library.",
   "tag_details_excluded": "This file matches an <excludefromscan> rule in advancedsettings.xml.",
   "tag_details_nomedia": "This folder (or a parent folder) contains a .nomedia marker, so Kodi skips it during scans.",
   "tag_details_no_tags": "No audio tags were found in this file."
