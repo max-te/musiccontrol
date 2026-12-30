@@ -303,7 +303,7 @@
     align-items: center;
     gap: var(--space-3);
     min-width: 0;
-    min-height: 56px;
+    min-height: 64px;
     padding: var(--space-2);
     border: none;
     border-radius: var(--radius-s);
@@ -331,8 +331,8 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
+    width: 64px;
+    min-height: 44px;
     color: var(--color-text-muted);
   }
   .text {
