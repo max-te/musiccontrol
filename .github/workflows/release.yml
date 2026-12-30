@@ -70,8 +70,12 @@ jobs:
           version="$(node -p "require('./package.json').version")"
           addon_zip="webinterface.musiccontrol-${version}.zip"
           repo_zip=(_repo_tmp/repository.musiccontrol/repository.musiccontrol-*.zip)
+          notes_file="$(mktemp)"
+          trap 'rm -f "${notes_file}"' EXIT
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" --clobber "${addon_zip}" "${repo_zip[@]}"
+          elif node scripts/changelog-notes.mjs "${version}" > "${notes_file}" && [ -s "${notes_file}" ]; then
+            gh release create "${GITHUB_REF_NAME}" --notes-file "${notes_file}" --title "${GITHUB_REF_NAME}" "${addon_zip}" "${repo_zip[@]}"
           else
             gh release create "${GITHUB_REF_NAME}" --generate-notes --title "${GITHUB_REF_NAME}" "${addon_zip}" "${repo_zip[@]}"
           fi

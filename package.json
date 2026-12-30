@@ -28,9 +28,13 @@
     "package": "pnpm run build && node scripts/package.mjs",
     "repo:build": "node scripts/build-repo.mjs",
     "deploy": "pnpm run build && scripts/deploy.sh",
+    "changeset": "changeset",
+    "release:version": "changeset version",
+    "release:tag": "changeset git-tag",
     "prepare": "if [ -z \"${CI:-}\" ] && git rev-parse --git-dir >/dev/null 2>&1; then prek install; fi"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.2.0",
     "@inlang/paraglide-js": "^3.5.1",
     "@playwright/test": "^1.66.1",
     "@sveltejs/ts-content-mapper": "^0.2.1",
