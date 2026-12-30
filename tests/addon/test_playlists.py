@@ -391,3 +391,85 @@ def test_non_ascii_names_work_under_ascii_filesystem_encoding(tmp_path):
     )
     assert result.stdout.strip().endswith("done"), result.stdout + result.stderr
     assert list(tmp_path.iterdir()) == []
+
+
+def test_handle_routes_inspect_tags_to_notify_tags(tmp_path):
+    import io
+
+    class DummyReader:
+        def __init__(self, data: bytes):
+            self._buf = io.BytesIO(data)
+            self._size = len(data)
+
+        def read(self, size: int) -> bytes:
+            return self._buf.read(size)
+
+        def seek(self, offset: int, whence: int = 0) -> int:
+            return self._buf.seek(offset, whence)
+
+        def size(self) -> int:
+            return self._size
+
+        def close(self) -> None:
+            self._buf.close()
+
+    opened = []
+    playlist_replies = []
+    tag_replies = []
+
+    def open_file(path: str):
+        opened.append(path)
+        return DummyReader(b"\xff\xfb\x90\x00" + b"\x00" * 32)
+
+    playlists.handle(
+        ["inspect_tags", "t1", "http://server/Unsorted/Track%25201.mp3"],
+        str(tmp_path),
+        no_rpc,
+        playlist_replies.append,
+        notify_tags=tag_replies.append,
+        open_file=open_file,
+    )
+
+    assert playlist_replies == []
+    assert opened == ["http://server/Unsorted/Track%201.mp3"]
+    assert len(tag_replies) == 2
+    assert tag_replies[0]["partial"] is True
+    assert tag_replies[0]["offset"] == 0
+    assert tag_replies[1]["ok"] is True
+    assert tag_replies[1]["request"] == "t1"
+    assert tag_replies[1]["results"][0]["file"] == "http://server/Unsorted/Track%201.mp3"
+
+
+def test_handle_routes_check_folder_to_notify_tags(tmp_path):
+    import sqlite3
+
+    db_path = tmp_path / "MyMusic83.db"
+    conn = sqlite3.connect(str(db_path))
+    try:
+        conn.execute("CREATE TABLE path (idPath INTEGER PRIMARY KEY, strPath TEXT)")
+        conn.execute("INSERT INTO path (strPath) VALUES (?)", ("http://server/music/",))
+        conn.commit()
+    finally:
+        conn.close()
+
+    playlist_replies = []
+    tag_replies = []
+    playlists.handle(
+        ["check_folder", "cf1", "dav://host/Audio/0%2520A.D/"],
+        str(tmp_path),
+        no_rpc,
+        playlist_replies.append,
+        notify_tags=tag_replies.append,
+        database_dir=str(tmp_path),
+    )
+
+    assert playlist_replies == []
+    assert tag_replies == [
+        {
+            "request": "cf1",
+            "ok": True,
+            "folder": "dav://host/Audio/0%20A.D/",
+            "reason": "not_in_library_path",
+        }
+    ]
+

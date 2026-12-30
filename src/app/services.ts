@@ -1,5 +1,6 @@
 import type { AlbumId, ArtistId, GenreId } from '../lib/library/ids';
 import { FilesService } from '../lib/files/files-service';
+import { TagInspector } from '../lib/files/tag-inspector.svelte';
 import type { FolderListing, MusicSource } from '../lib/files/types';
 import { artworkUrl, type ArtworkRef } from '../lib/artwork/artwork';
 import { Connection } from '../lib/connection/connection.svelte';
@@ -72,6 +73,7 @@ export interface Services {
   genre: (id: GenreId) => LiveResource<GenreAlbums>;
   musicSources: LiveResource<MusicSource[]>;
   folder: (path: string) => LiveResource<FolderListing>;
+  tagInspector: TagInspector;
   /** The Library page shelves. */
   shelves: Record<Shelf, LiveResource<AlbumSummary[]>>;
   /** The longer lists on the see-all pages. */
@@ -150,6 +152,7 @@ export function createServices(win: Window = window): Services {
   const artists = live(() => library.getArtists(), { on: [libraryChanged, reconnected] });
   const genres = live(() => library.getGenres(), { on: [libraryChanged, reconnected] });
   const filesService = new FilesService(api, () => library.tracksByFile());
+  const tagInspector = new TagInspector(api, { connection });
   const musicSources = live(() => filesService.getSources(), { on: [reconnected] });
   const detailOptions = {
     on: [libraryChanged, reconnected],
@@ -207,6 +210,7 @@ export function createServices(win: Window = window): Services {
     mediaSession.start(),
     maintenance.start(),
     maintenance.onJobFinished(() => {
+      tagInspector.clear();
       void mirror.check();
     }),
     library.onSnapshotChanged(() => void search.run()),
@@ -255,6 +259,7 @@ export function createServices(win: Window = window): Services {
     genre: (id) => live(() => library.getGenreAlbums(id), detailOptions),
     musicSources,
     folder: (path) => live(() => filesService.getDirectory(path), detailOptions),
+    tagInspector,
     shelves,
     shelfPages,
     search,
@@ -281,6 +286,7 @@ export function createServices(win: Window = window): Services {
       win.document.removeEventListener('visibilitychange', onVisibility);
       win.removeEventListener('online', onOnline);
       for (const stop of stops) stop();
+      tagInspector.clear();
       search.dispose();
       router.destroy();
       gate.stop();

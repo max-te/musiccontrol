@@ -22,9 +22,9 @@
 
 <script lang="ts">
   import { getServices } from '../app/context';
-  import { directoryOf } from '../lib/files/paths';
+  import { directoryOf, displayName } from '../lib/files/paths';
   import { m } from '../lib/i18n';
-  import { kodiTrackId } from '../lib/library/ids';
+  import { kodiNumericId, kodiTrackId } from '../lib/library/ids';
   import { canEditPlaylists } from '../lib/playlists/availability';
   import ActionSheet from '../ui/ActionSheet.svelte';
   import { joinSections } from '../ui/action-sheet';
@@ -33,13 +33,15 @@
   import { navigationActions } from './library-actions';
   import { playlistAddActions } from './playlist-actions';
   import PlaylistPicker, { type PlaylistPickerTarget } from './PlaylistPicker.svelte';
+  import TagDetailsSheet from './TagDetailsSheet.svelte';
 
   let { target, onclose }: { target: TrackMenuTarget | null; onclose: () => void } = $props();
 
-  const { queue, connection, router, library } = getServices();
+  const { queue, connection, router, library, tagInspector } = getServices();
   const disabled = $derived(connection.status !== 'connected');
   const playlistsAvailable = $derived(canEditPlaylists(connection));
   let picking = $state<PlaylistPickerTarget | null>(null);
+  let inspectingFile = $state<Pick<FolderFile, 'path' | 'filename' | 'songId'> | null>(null);
   let choosing = $state<{ artists: readonly ArtistRef[]; trigger: HTMLElement | null } | null>(
     null,
   );
@@ -138,6 +140,27 @@
       (lookedUpFile?.id === fileLookupId ? lookedUpFile.path : null),
   );
   const folderPath = $derived(filePath ? directoryOf(filePath) : null);
+  const tagTarget = $derived.by((): Pick<FolderFile, 'path' | 'filename' | 'songId'> | null => {
+    if (folderFile) {
+      return { path: folderFile.path, filename: folderFile.filename, songId: folderFile.songId };
+    }
+    if (!filePath) return null;
+    if (queued) {
+      return {
+        path: filePath,
+        filename: displayName(filePath),
+        songId: queued.trackId ? kodiNumericId(queued.trackId) : null,
+      };
+    }
+    if (libraryTracks.length === 1) {
+      return {
+        path: filePath,
+        filename: displayName(filePath),
+        songId: kodiNumericId(libraryTracks[0]!.id),
+      };
+    }
+    return null;
+  });
 
   const actions = $derived.by(() => {
     if (!target) return [];
@@ -160,6 +183,14 @@
         navigate: (route) => router.navigate(route),
         chooseArtist: (choices) => (choosing = { artists: choices, trigger }),
       }),
+      tagTarget && tagInspector.available
+        ? [
+            {
+              label: m.tag_details_action(),
+              onselect: () => (inspectingFile = tagTarget),
+            },
+          ]
+        : [],
       target.position ?? [],
     );
   });
@@ -183,3 +214,4 @@
   trigger={choosing?.trigger ?? null}
 />
 <PlaylistPicker target={picking} onclose={() => (picking = null)} />
+<TagDetailsSheet file={inspectingFile} onclose={() => (inspectingFile = null)} />

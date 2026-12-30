@@ -1,0 +1,375 @@
+{
+  "files": {
+    "/music/escape.mp3": {
+      "kind": "missing_title_mp3"
+    },
+    "/music/raw.mp3": {
+      "kind": "no_tags_mp3"
+    },
+    "/music/missing.mp3": {
+      "kind": "unreadable"
+    },
+    "/music/sound.wav": {
+      "kind": "unsupported_wav"
+    },
+    "http://server/Unsorted/Track%201.mp3": {
+      "kind": "percent_encoded_ok"
+    },
+    "/music/Excluded/Hidden Track.mp3": {
+      "kind": "percent_encoded_ok"
+    }
+  },
+  "cases": [
+    {
+      "name": "inspect_single_missing_title",
+      "request": ["inspect_tags", "t1", "/music/escape.mp3"],
+      "openedFiles": ["/music/escape.mp3"],
+      "messages": [
+        {
+          "request": "t1",
+          "ok": true,
+          "partial": true,
+          "offset": 0,
+          "results": [
+            {
+              "file": "/music/escape.mp3",
+              "status": "ok",
+              "container": "mp3",
+              "tagFormats": ["id3v2.3"],
+              "tags": {
+                "title": null,
+                "artist": "The Artist",
+                "albumArtist": null,
+                "album": "The Album",
+                "track": null,
+                "disc": null,
+                "year": null,
+                "genre": null
+              },
+              "presentKeys": ["TPE1", "TALB"],
+              "issues": ["missing_title"],
+              "truncated": false,
+              "hasArtwork": false
+            }
+          ]
+        },
+        {
+          "request": "t1",
+          "ok": true,
+          "results": [
+            {
+              "file": "/music/escape.mp3",
+              "status": "ok",
+              "container": "mp3",
+              "tagFormats": ["id3v2.3"],
+              "tags": {
+                "title": null,
+                "artist": "The Artist",
+                "albumArtist": null,
+                "album": "The Album",
+                "track": null,
+                "disc": null,
+                "year": null,
+                "genre": null
+              },
+              "presentKeys": ["TPE1", "TALB"],
+              "issues": ["missing_title"],
+              "truncated": false,
+              "hasArtwork": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "inspect_mixed_errors",
+      "request": [
+        "inspect_tags",
+        "t2",
+        "/music/raw.mp3",
+        "/music/missing.mp3",
+        "/music/sound.wav"
+      ],
+      "openedFiles": [
+        "/music/raw.mp3",
+        "/music/missing.mp3",
+        "/music/sound.wav"
+      ],
+      "messages": [
+        {
+          "request": "t2",
+          "ok": true,
+          "partial": true,
+          "offset": 0,
+          "results": [
+            {
+              "file": "/music/raw.mp3",
+              "status": "ok",
+              "container": "mp3",
+              "tagFormats": [],
+              "tags": {
+                "title": null,
+                "artist": null,
+                "albumArtist": null,
+                "album": null,
+                "track": null,
+                "disc": null,
+                "year": null,
+                "genre": null
+              },
+              "presentKeys": [],
+              "issues": ["no_tags"],
+              "truncated": false,
+              "hasArtwork": false
+            },
+            {
+              "file": "/music/missing.mp3",
+              "status": "unreadable",
+              "container": "unknown",
+              "tagFormats": [],
+              "tags": {
+                "title": null,
+                "artist": null,
+                "albumArtist": null,
+                "album": null,
+                "track": null,
+                "disc": null,
+                "year": null,
+                "genre": null
+              },
+              "presentKeys": [],
+              "issues": ["unreadable"],
+              "truncated": false,
+              "hasArtwork": false
+            },
+            {
+              "file": "/music/sound.wav",
+              "status": "unsupported",
+              "container": "wav",
+              "tagFormats": [],
+              "tags": {
+                "title": null,
+                "artist": null,
+                "albumArtist": null,
+                "album": null,
+                "track": null,
+                "disc": null,
+                "year": null,
+                "genre": null
+              },
+              "presentKeys": [],
+              "issues": ["unsupported_format"],
+              "truncated": false,
+              "hasArtwork": false
+            }
+          ]
+        },
+        {
+          "request": "t2",
+          "ok": true,
+          "results": [
+            {
+              "file": "/music/raw.mp3",
+              "status": "ok",
+              "container": "mp3",
+              "tagFormats": [],
+              "tags": {
+                "title": null,
+                "artist": null,
+                "albumArtist": null,
+                "album": null,
+                "track": null,
+                "disc": null,
+                "year": null,
+                "genre": null
+              },
+              "presentKeys": [],
+              "issues": ["no_tags"],
+              "truncated": false,
+              "hasArtwork": false
+            },
+            {
+              "file": "/music/missing.mp3",
+              "status": "unreadable",
+              "container": "unknown",
+              "tagFormats": [],
+              "tags": {
+                "title": null,
+                "artist": null,
+                "albumArtist": null,
+                "album": null,
+                "track": null,
+                "disc": null,
+                "year": null,
+                "genre": null
+              },
+              "presentKeys": [],
+              "issues": ["unreadable"],
+              "truncated": false,
+              "hasArtwork": false
+            },
+            {
+              "file": "/music/sound.wav",
+              "status": "unsupported",
+              "container": "wav",
+              "tagFormats": [],
+              "tags": {
+                "title": null,
+                "artist": null,
+                "albumArtist": null,
+                "album": null,
+                "track": null,
+                "disc": null,
+                "year": null,
+                "genre": null
+              },
+              "presentKeys": [],
+              "issues": ["unsupported_format"],
+              "truncated": false,
+              "hasArtwork": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "inspect_preserves_percent_encoded_uri",
+      "request": [
+        "inspect_tags",
+        "t3",
+        "http://server/Unsorted/Track%25201.mp3"
+      ],
+      "openedFiles": ["http://server/Unsorted/Track%201.mp3"],
+      "messages": [
+        {
+          "request": "t3",
+          "ok": true,
+          "partial": true,
+          "offset": 0,
+          "results": [
+            {
+              "file": "http://server/Unsorted/Track%201.mp3",
+              "status": "ok",
+              "container": "mp3",
+              "tagFormats": ["id3v2.3"],
+              "tags": {
+                "title": "Track 1",
+                "artist": "Artist",
+                "albumArtist": null,
+                "album": "Album",
+                "track": null,
+                "disc": null,
+                "year": null,
+                "genre": null
+              },
+              "presentKeys": ["TIT2", "TPE1", "TALB"],
+              "issues": [],
+              "truncated": false,
+              "hasArtwork": false
+            }
+          ]
+        },
+        {
+          "request": "t3",
+          "ok": true,
+          "results": [
+            {
+              "file": "http://server/Unsorted/Track%201.mp3",
+              "status": "ok",
+              "container": "mp3",
+              "tagFormats": ["id3v2.3"],
+              "tags": {
+                "title": "Track 1",
+                "artist": "Artist",
+                "albumArtist": null,
+                "album": "Album",
+                "track": null,
+                "disc": null,
+                "year": null,
+                "genre": null
+              },
+              "presentKeys": ["TIT2", "TPE1", "TALB"],
+              "issues": [],
+              "truncated": false,
+              "hasArtwork": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "inspect_nomedia_excluded",
+      "request": ["inspect_tags", "t4", "/music/Excluded/Hidden%20Track.mp3"],
+      "existingPaths": ["/music/Excluded/.nomedia"],
+      "openedFiles": ["/music/Excluded/Hidden Track.mp3"],
+      "messages": [
+        {
+          "request": "t4",
+          "ok": true,
+          "partial": true,
+          "offset": 0,
+          "results": [
+            {
+              "file": "/music/Excluded/Hidden Track.mp3",
+              "status": "ok",
+              "container": "mp3",
+              "tagFormats": ["id3v2.3"],
+              "tags": {
+                "title": "Track 1",
+                "artist": "Artist",
+                "albumArtist": null,
+                "album": "Album",
+                "track": null,
+                "disc": null,
+                "year": null,
+                "genre": null
+              },
+              "presentKeys": ["TIT2", "TPE1", "TALB"],
+              "issues": ["nomedia"],
+              "truncated": false,
+              "hasArtwork": false
+            }
+          ]
+        },
+        {
+          "request": "t4",
+          "ok": true,
+          "results": [
+            {
+              "file": "/music/Excluded/Hidden Track.mp3",
+              "status": "ok",
+              "container": "mp3",
+              "tagFormats": ["id3v2.3"],
+              "tags": {
+                "title": "Track 1",
+                "artist": "Artist",
+                "albumArtist": null,
+                "album": "Album",
+                "track": null,
+                "disc": null,
+                "year": null,
+                "genre": null
+              },
+              "presentKeys": ["TIT2", "TPE1", "TALB"],
+              "issues": ["nomedia"],
+              "truncated": false,
+              "hasArtwork": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "inspect_invalid_request",
+      "request": ["inspect_tags"],
+      "openedFiles": [],
+      "messages": [
+        {
+          "request": "",
+          "ok": false,
+          "error": "invalid_request"
+        }
+      ]
+    }
+  ]
+}

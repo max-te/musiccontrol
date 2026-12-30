@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/svelte';
+import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { toasts } from '../../src/ui/toasts.svelte';
 import { FolderNotFoundError } from '../../src/lib/files/files-service';
@@ -187,5 +187,309 @@ describe('Folders directory view', () => {
 
     await screen.findByText('02_demo.mp3');
     expect(screen.getByText('/other/dir/')).toBeVisible();
+  });
+
+  it('auto-inspects unscanned files on WebSocket when count is at or below the limit', async () => {
+    const stub = stubServices();
+    stub.connection.mode = 'websocket';
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue(listing);
+    stub.tagInspector.inspect.mockImplementation(async (files: readonly string[]) => {
+      for (const file of files) stub.tagPending.add(file);
+    });
+    renderWithServices(stub.services, Folders, { path: '/music/Rock/' });
+
+    await screen.findByText('02_demo.mp3');
+    expect(stub.tagInspector.inspect).toHaveBeenCalledWith(['/music/Rock/02_demo.mp3']);
+    expect(screen.getByText('0 / 1 geprüft…')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Tags werden geprüft…' })).toBeDisabled();
+  });
+
+  it('shows a manual Check tags button above 25 unscanned files and inspects on click', async () => {
+    const manyFiles: FolderFile[] = Array.from({ length: 26 }, (_, i) => ({
+      path: `/music/Big/track_${i}.mp3`,
+      filename: `track_${i}.mp3`,
+      duration: 120,
+      tagTitle: '',
+      tagArtist: '',
+      tagAlbum: '',
+      track: null,
+      songId: null,
+      albumId: null,
+      artists: [],
+    }));
+    const stub = stubServices();
+    stub.connection.mode = 'websocket';
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue({
+      path: '/music/Big/',
+      dirs: [],
+      files: manyFiles,
+    });
+    renderWithServices(stub.services, Folders, { path: '/music/Big/' });
+
+    const button = await screen.findByRole('button', { name: 'Tags prüfen' });
+    expect(screen.getByText('26 Dateien wurden nicht automatisch geprüft.')).toBeVisible();
+    expect(stub.tagInspector.inspect).not.toHaveBeenCalled();
+
+    await fireEvent.click(button);
+    expect(stub.tagInspector.inspect).toHaveBeenCalledWith(
+      manyFiles.map((f) => f.path),
+      undefined,
+    );
+    expect(
+      await screen.findByText('26 Dateien konnten nicht geprüft werden. Bitte erneut versuchen.'),
+    ).toBeVisible();
+
+    for (const file of manyFiles) {
+      stub.tagReports.set(file.path, {
+        file: file.path,
+        status: 'ok',
+        container: 'mp3',
+        tagFormats: [],
+        tags: {
+          title: null,
+          artist: null,
+          albumArtist: null,
+          album: null,
+          track: null,
+          disc: null,
+          year: null,
+          genre: null,
+        },
+        presentKeys: [],
+        issues: ['no_tags'],
+        truncated: false,
+        hasArtwork: false,
+      });
+    }
+    await waitFor(() => {
+      expect(screen.getByText('26 Dateien geprüft · 26 mit Tag-Problemen')).toBeVisible();
+    });
+    expect(screen.getByRole('button', { name: 'Erneut prüfen' })).toBeVisible();
+  });
+
+  it('does not inspect or show Check tags button when connected over HTTP', async () => {
+    const stub = stubServices();
+    stub.connection.mode = 'http';
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue({
+      path: '/music/Rock/',
+      dirs: [],
+      files: [unscannedFile],
+    });
+    renderWithServices(stub.services, Folders, { path: '/music/Rock/' });
+
+    await screen.findByText('02_demo.mp3');
+    expect(stub.tagInspector.inspect).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Tags prüfen' })).toBeNull();
+  });
+
+  it('renders diagnostic subtitle from tagInspector report', async () => {
+    const stub = stubServices();
+    stub.connection.mode = 'websocket';
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue(listing);
+    stub.tagReports.set('/music/Rock/02_demo.mp3', {
+      file: '/music/Rock/02_demo.mp3',
+      status: 'ok',
+      container: 'mp3',
+      tagFormats: ['id3v2.3'],
+      tags: {
+        title: null,
+        artist: 'Chip',
+        albumArtist: null,
+        album: 'Retro',
+        track: null,
+        disc: null,
+        year: null,
+        genre: null,
+      },
+      presentKeys: ['TPE1', 'TALB'],
+      issues: ['missing_title'],
+      truncated: false,
+      hasArtwork: false,
+    });
+    renderWithServices(stub.services, Folders, { path: '/music/Rock/' });
+
+    expect(
+      await screen.findByText('Nicht in der Bibliothek · Titel fehlt · Chip — Retro'),
+    ).toBeVisible();
+    expect(screen.getByText('1 Datei geprüft · 1 mit Tag-Problemen')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Erneut prüfen' })).toBeVisible();
+  });
+
+  it('flags files outside configured music sources even over HTTP', async () => {
+    const outsideFile: FolderFile = {
+      ...unscannedFile,
+      path: '/outside/dir/03_stray.mp3',
+      filename: '03_stray.mp3',
+    };
+    const stub = stubServices();
+    stub.connection.mode = 'http';
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue({
+      path: '/outside/dir/',
+      dirs: [],
+      files: [outsideFile],
+    });
+    renderWithServices(stub.services, Folders, { path: '/outside/dir/' });
+
+    expect(
+      await screen.findByText('Nicht in der Bibliothek · Nicht in einer Musikquelle'),
+    ).toBeVisible();
+    expect(stub.tagInspector.inspect).not.toHaveBeenCalled();
+  });
+
+  it('renders excluded_from_scan and nomedia diagnostics from tagInspector reports', async () => {
+    const excludedFile: FolderFile = {
+      ...unscannedFile,
+      path: '/music/Excluded/a.mp3',
+      filename: 'a.mp3',
+    };
+    const nomediaFile: FolderFile = {
+      ...unscannedFile,
+      path: '/music/Excluded/b.mp3',
+      filename: 'b.mp3',
+    };
+    const stub = stubServices();
+    stub.connection.mode = 'websocket';
+    stub.files.getSources.mockResolvedValue(sources);
+    stub.files.getDirectory.mockResolvedValue({
+      path: '/music/Excluded/',
+      dirs: [],
+      files: [excludedFile, nomediaFile],
+    });
+    stub.tagReports.set(excludedFile.path, {
+      file: excludedFile.path,
+      status: 'ok',
+      container: 'mp3',
+      tagFormats: ['id3v2.3'],
+      tags: {
+        title: 'A',
+        artist: null,
+        albumArtist: null,
+        album: null,
+        track: null,
+        disc: null,
+        year: null,
+        genre: null,
+      },
+      presentKeys: ['TIT2'],
+      issues: ['excluded_from_scan'],
+      truncated: false,
+      hasArtwork: false,
+    });
+    stub.tagReports.set(nomediaFile.path, {
+      file: nomediaFile.path,
+      status: 'ok',
+      container: 'mp3',
+      tagFormats: ['id3v2.3'],
+      tags: {
+        title: 'B',
+        artist: null,
+        albumArtist: null,
+        album: null,
+        track: null,
+        disc: null,
+        year: null,
+        genre: null,
+      },
+      presentKeys: ['TIT2'],
+      issues: ['nomedia'],
+      truncated: false,
+      hasArtwork: false,
+    });
+    renderWithServices(stub.services, Folders, { path: '/music/Excluded/' });
+
+    expect(
+      await screen.findByText(
+        'Nicht in der Bibliothek · Vom Scan ausgeschlossen (advancedsettings.xml)',
+      ),
+    ).toBeVisible();
+    expect(
+      await screen.findByText('Nicht in der Bibliothek · Übersprungen (.nomedia)'),
+    ).toBeVisible();
+  });
+
+  it('renders not_in_library_path diagnostic for unscanned folders', async () => {
+    const davFile: FolderFile = {
+      ...unscannedFile,
+      path: 'dav://100.75.177.31/Audio/weeding/Myst%205%20End%20of%20Ages/01%20Descent.mp3',
+      filename: '01 Descent.mp3',
+    };
+    const stub = stubServices();
+    stub.connection.mode = 'websocket';
+    stub.files.getSources.mockResolvedValue([
+      ...sources,
+      { path: 'dav://100.75.177.31/', label: 'media davs' },
+    ]);
+    stub.files.getDirectory.mockResolvedValue({
+      path: 'dav://100.75.177.31/Audio/weeding/Myst%205%20End%20of%20Ages/',
+      dirs: [],
+      files: [davFile],
+    });
+    stub.tagReports.set(davFile.path, {
+      file: davFile.path,
+      status: 'ok',
+      container: 'mp3',
+      tagFormats: ['id3v2.3'],
+      tags: {
+        title: 'Descent',
+        artist: 'Tim Larkin',
+        albumArtist: null,
+        album: 'Myst 5',
+        track: null,
+        disc: null,
+        year: null,
+        genre: null,
+      },
+      presentKeys: ['TIT2', 'TPE1', 'TALB'],
+      issues: ['not_in_library_path'],
+      truncated: false,
+      hasArtwork: false,
+    });
+    renderWithServices(stub.services, Folders, {
+      path: 'dav://100.75.177.31/Audio/weeding/Myst%205%20End%20of%20Ages/',
+    });
+
+    expect(await screen.findByText('Nicht in der Bibliothek · Ordner nie gescannt')).toBeVisible();
+  });
+
+  it('checks folder reason automatically even when a folder exceeds AUTO_INSPECT_LIMIT', async () => {
+    const manyFiles: FolderFile[] = Array.from({ length: 26 }, (_, i) => ({
+      path: `dav://nas/Audio/0%20A.D/track_${i}.mp3`,
+      filename: `track_${i}.mp3`,
+      duration: 120,
+      tagTitle: '',
+      tagArtist: '',
+      tagAlbum: '',
+      track: null,
+      songId: null,
+      albumId: null,
+      artists: [],
+    }));
+    const stub = stubServices();
+    stub.connection.mode = 'websocket';
+    stub.files.getSources.mockResolvedValue([
+      ...sources,
+      { path: 'dav://nas/', label: 'media davs' },
+    ]);
+    stub.files.getDirectory.mockResolvedValue({
+      path: 'dav://nas/Audio/0%20A.D/',
+      dirs: [],
+      files: manyFiles,
+    });
+    stub.folderReasons.set('dav://nas/Audio/0%20A.D/', 'not_in_library_path');
+    renderWithServices(stub.services, Folders, { path: 'dav://nas/Audio/0%20A.D/' });
+
+    expect(
+      await screen.findByText(
+        'Dieser Ordner ist nicht in Kodis Musikbibliothek. 26 Dateien wurden nicht automatisch geprüft.',
+      ),
+    ).toBeVisible();
+    expect(stub.tagInspector.checkFolder).toHaveBeenCalledWith('dav://nas/Audio/0%20A.D/');
+    expect(stub.tagInspector.inspect).not.toHaveBeenCalled();
+    expect(screen.getAllByText('Nicht in der Bibliothek · Ordner nie gescannt')).toHaveLength(26);
   });
 });
