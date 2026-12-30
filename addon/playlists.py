@@ -6,6 +6,7 @@ import sys
 import tempfile
 import traceback
 from collections.abc import Callable
+from typing import Any
 from urllib.parse import unquote
 
 SENDER = "webinterface.musiccontrol"
@@ -205,7 +206,15 @@ def handle(
     rpc: Callable[[str, dict], dict],
     notify: Callable[[dict], None],
     log: Callable[[str], None] = lambda _message: None,
+    *,
+    notify_tags: Callable[[dict], None] | None = None,
+    open_file: Callable[[str], Any] | None = None,
 ) -> None:
+    if argv and argv[0] == "inspect_tags":
+        import tags
+
+        tags.handle_inspect(argv[1:], open_file or tags.open_xbmcvfs_file, notify_tags or notify, log)
+        return
     request = argv[1] if len(argv) > 1 else ""
     try:
         if len(argv) < 2:
@@ -241,10 +250,15 @@ def main() -> None:
     def notify(reply: dict) -> None:
         rpc("JSONRPC.NotifyAll", {"sender": SENDER, "message": "playlists", "data": reply})
 
+    def notify_tags(reply: dict) -> None:
+        rpc("JSONRPC.NotifyAll", {"sender": SENDER, "message": "tags", "data": reply})
+
     def log(message: str) -> None:
         xbmc.log(f"[{SENDER}] {message}", xbmc.LOGERROR)
 
-    handle(sys.argv[1:], folder, rpc, notify, log)
+    import tags
+
+    handle(sys.argv[1:], folder, rpc, notify, log, notify_tags=notify_tags, open_file=tags.open_xbmcvfs_file)
 
 
 if __name__ == "__main__":

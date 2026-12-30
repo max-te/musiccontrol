@@ -8,4 +8,5 @@ writeFileSync('dist/addon.xml', renderAddonXml(template, version));
 copyFileSync('addon/icon.png', 'dist/icon.png');
 copyFileSync('addon/playlists.py', 'dist/playlists.py');
 copyFileSync('addon/stall_guard.py', 'dist/stall_guard.py');
+copyFileSync('addon/tags.py', 'dist/tags.py');
 console.log(`dist/addon.xml written for version ${version}`);
