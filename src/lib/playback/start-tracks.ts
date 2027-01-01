@@ -1,7 +1,6 @@
 import type { KodiApi } from '../kodi/api/api';
 import type { KodiPlaylistItemRef } from '../kodi/api/types';
 import { kodiNumericId, type TrackId } from '../library/ids';
-import type { Track } from '../library/types';
 
 export type PlayableItem = KodiPlaylistItemRef;
 
@@ -29,15 +28,4 @@ export async function startItems(
   await api.playlistClear();
   await api.playlistAddItems(items);
   await api.openPlaylist(position, shuffled);
-}
-
-/** Replaces Kodi's music playlist with `tracks` and starts playing at `startIndex`. Not serialized. */
-export async function startTracks(
-  api: Pick<KodiApi, 'playlistClear' | 'playlistAddItems' | 'openPlaylist'>,
-  tracks: readonly Track[],
-  startIndex = 0,
-  shuffled = false,
-): Promise<void> {
-  if (tracks.length === 0) return;
-  await startItems(api, playableItemsOf(tracks), startIndex, shuffled);
 }
