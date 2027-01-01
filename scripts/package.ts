@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { zipSync } from 'fflate';
+import { listAddonPythonFiles } from './addon-xml.ts';
 
 const ADDON_ID = 'webinterface.musiccontrol';
 const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
@@ -16,16 +17,7 @@ function collect(dir: string, files: Record<string, Uint8Array>): Record<string,
 }
 
 const files = collect('dist', {});
-for (const required of [
-  'addon.xml',
-  'index.html',
-  'icon.png',
-  'playlists.py',
-  'stall_guard.py',
-  'tags.py',
-  'tag_parsers.py',
-  'tag_scan.py',
-]) {
+for (const required of ['addon.xml', 'index.html', 'icon.png', ...listAddonPythonFiles()]) {
   if (!files[`${ADDON_ID}/${required}`]) {
     throw new Error(`dist/${required} missing. Run "pnpm run build" first.`);
   }
