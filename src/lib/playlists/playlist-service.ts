@@ -1,3 +1,9 @@
+import {
+  batchByByteBudget,
+  byteLength,
+  encodeArgument,
+  randomRequestId,
+} from '../kodi/addon-helper';
 import type { KodiApi } from '../kodi/api/api';
 import { MUSICCONTROL_ADDON_ID, type HelperProgress, type HelperReply } from '../kodi/api/types';
 import { compareKeys } from '../library/sort';
@@ -82,7 +88,8 @@ export class PlaylistService {
       entry.kind === 'pending' ? [{ position, file: entry.file }] : [],
     );
     if (unknown.length > 0) onProgress?.(detailOf(name, entries));
-    for (const batch of lookUpBatches(unknown)) {
+    const budget = MAX_REQUEST_BYTES - LOOK_UP_OVERHEAD_BYTES;
+    for (const batch of batchByByteBudget(unknown, (item) => item.file, budget)) {
       const positions = batch.map((item) => item.position);
       const looked = await this.#call(
         'look_up',
@@ -210,42 +217,4 @@ export class PlaylistService {
 
 function songArgs(tracks: readonly PlaylistSong[]): string[] {
   return songIdsOf(tracks).map((songid) => `song:${songid}`);
-}
-
-/** Splits files into `look_up` calls whose requests stay within MAX_REQUEST_BYTES. */
-function lookUpBatches<T extends { file: string }>(items: readonly T[]): T[][] {
-  const budget = MAX_REQUEST_BYTES - LOOK_UP_OVERHEAD_BYTES;
-  const batches: T[][] = [];
-  let batch: T[] = [];
-  let bytes = 0;
-  for (const item of items) {
-    // The comma that separates it from the previous argument counts too.
-    const size = byteLength(JSON.stringify(encodeArgument(item.file))) + 1;
-    if (batch.length > 0 && bytes + size > budget) {
-      batches.push(batch);
-      batch = [];
-      bytes = 0;
-    }
-    batch.push(item);
-    bytes += size;
-  }
-  if (batch.length > 0) batches.push(batch);
-  return batches;
-}
-
-const encoder = new TextEncoder();
-
-function byteLength(text: string): number {
-  return encoder.encode(text).length;
-}
-
-/** Percent-encodes a helper argument, because Kodi splits ExecuteAddon arguments at commas. */
-function encodeArgument(argument: string): string {
-  return encodeURIComponent(argument).replaceAll('%3A', ':').replaceAll('%2F', '/');
-}
-
-/** 16 hex characters; `crypto.randomUUID` needs a secure context, which the LAN origin is not. */
-function randomRequestId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(8));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }

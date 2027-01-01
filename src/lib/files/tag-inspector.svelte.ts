@@ -1,9 +1,13 @@
 import { untrack } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+import { batchByByteBudget, encodeArgument, randomRequestId } from '../kodi/addon-helper';
 import type { KodiApi } from '../kodi/api/api';
 import {
   MUSICCONTROL_ADDON_ID,
+  type FolderCheckReply,
   type FolderExclusionReason,
+  type TagProgress,
+  type TagReply,
   type TagReport,
 } from '../kodi/api/types';
 
@@ -89,37 +93,15 @@ export class TagInspector {
     const epoch = this.#epoch;
     const request = this.#requestId();
     const params = ['check_folder', request, encodeArgument(folder)];
-    return new Promise<void>((resolve) => {
-      let settled = false;
-      const timer = setTimeout(() => finish(true), this.#timeoutMs);
-      let unsubscribe: () => void = () => {};
-      const cancel = () => finish(false);
-      const finish = (clearPending: boolean) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        unsubscribe();
-        this.#active.delete(cancel);
-        if (clearPending && epoch === this.#epoch) {
-          this.#folderPending.delete(folder);
-        }
-        resolve();
-      };
-      unsubscribe = this.#api.on('Other.tags', (reply, sender) => {
-        if (settled || sender !== MUSICCONTROL_ADDON_ID || reply.request !== request) return;
-        if (epoch !== this.#epoch) {
-          finish(false);
-          return;
-        }
-        if ('partial' in reply) return;
+    return this.#sendRequest(params, epoch, request, {
+      onClearPending: () => this.#folderPending.delete(folder),
+      onReply: (reply) => {
+        if ('partial' in reply) return false;
         if (reply.ok && 'reason' in reply) {
           this.#folderReasons.set(folder, reply.reason);
         }
-        finish(true);
-      });
-      if (settled) return;
-      this.#active.add(cancel);
-      this.#api.executeAddon(MUSICCONTROL_ADDON_ID, params).catch(() => finish(true));
+        return true;
+      },
     });
   }
 
@@ -145,7 +127,8 @@ export class TagInspector {
     if (toInspect.length === 0) return;
 
     const epoch = this.#epoch;
-    for (const batch of chunkFiles(toInspect)) {
+    const budget = TAG_MAX_REQUEST_BYTES - REQUEST_OVERHEAD_BYTES;
+    for (const batch of batchByByteBudget(toInspect, (file) => file, budget)) {
       if (epoch !== this.#epoch) return;
       await this.#inspectChunk(batch, epoch);
     }
@@ -166,20 +149,53 @@ export class TagInspector {
   #inspectChunk(files: readonly string[], epoch: number): Promise<void> {
     const request = this.#requestId();
     const params = ['inspect_tags', request, ...files.map(encodeArgument)];
+    return this.#sendRequest(params, epoch, request, {
+      onClearPending: () => {
+        for (const file of files) this.#pending.delete(file);
+      },
+      onReply: (reply, restartTimer) => {
+        if ('partial' in reply) {
+          restartTimer();
+          for (const report of reply.results) {
+            this.#reports.set(report.file, report);
+            this.#pending.delete(report.file);
+          }
+          return false;
+        }
+        if (reply.ok && 'results' in reply) {
+          for (const report of reply.results) {
+            this.#reports.set(report.file, report);
+          }
+        }
+        return true;
+      },
+    });
+  }
+
+  #sendRequest(
+    params: readonly string[],
+    epoch: number,
+    request: string,
+    handlers: {
+      onReply: (
+        reply: TagReply | TagProgress | FolderCheckReply,
+        restartTimer: () => void,
+      ) => boolean;
+      onClearPending: () => void;
+    },
+  ): Promise<void> {
     return new Promise<void>((resolve) => {
       let settled = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
       let unsubscribe: () => void = () => {};
       const cancel = () => finish(false);
-      const finish = (clearFilePending: boolean) => {
+      const finish = (clearPending: boolean) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         unsubscribe();
         this.#active.delete(cancel);
-        if (clearFilePending && epoch === this.#epoch) {
-          for (const file of files) this.#pending.delete(file);
-        }
+        if (clearPending && epoch === this.#epoch) handlers.onClearPending();
         resolve();
       };
       const restartTimer = () => {
@@ -193,62 +209,12 @@ export class TagInspector {
           finish(false);
           return;
         }
-        if ('partial' in reply) {
-          restartTimer();
-          for (const report of reply.results) {
-            this.#reports.set(report.file, report);
-            this.#pending.delete(report.file);
-          }
-          return;
-        }
-        if (reply.ok && 'results' in reply) {
-          for (const report of reply.results) {
-            this.#reports.set(report.file, report);
-          }
-        }
-        finish(true);
+        if (handlers.onReply(reply, restartTimer)) finish(true);
       });
       if (settled) return;
       this.#active.add(cancel);
       restartTimer();
-      this.#api.executeAddon(MUSICCONTROL_ADDON_ID, params).catch(() => finish(true));
+      this.#api.executeAddon(MUSICCONTROL_ADDON_ID, [...params]).catch(() => finish(true));
     });
   }
-}
-
-function chunkFiles(files: readonly string[]): string[][] {
-  const budget = TAG_MAX_REQUEST_BYTES - REQUEST_OVERHEAD_BYTES;
-  const batches: string[][] = [];
-  let batch: string[] = [];
-  let bytes = 0;
-  for (const file of files) {
-    // Count the comma separating this argument from the previous one.
-    const size = byteLength(JSON.stringify(encodeArgument(file))) + 1;
-    if (batch.length > 0 && bytes + size > budget) {
-      batches.push(batch);
-      batch = [];
-      bytes = 0;
-    }
-    batch.push(file);
-    bytes += size;
-  }
-  if (batch.length > 0) batches.push(batch);
-  return batches;
-}
-
-const encoder = new TextEncoder();
-
-function byteLength(text: string): number {
-  return encoder.encode(text).length;
-}
-
-/** Percent-encodes a helper argument, because Kodi splits ExecuteAddon arguments at commas. */
-function encodeArgument(argument: string): string {
-  return encodeURIComponent(argument).replaceAll('%3A', ':').replaceAll('%2F', '/');
-}
-
-/** 16 hex characters; `crypto.randomUUID` needs a secure context, which the LAN origin is not. */
-function randomRequestId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(8));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }

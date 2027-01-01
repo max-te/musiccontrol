@@ -104,34 +104,33 @@ export class Queue {
 
   /** Inserts after the playing song; starts playback when nothing plays. */
   playNextItems(items: readonly PlayableItem[]): Promise<void> {
-    if (items.length === 0) return Promise.resolve();
-    let started = false;
-    return this.#run(
-      async () => {
-        const playerid = await this.#audioPlayer();
-        if (playerid === null) {
-          started = true;
-          return startItems(this.#api, items);
-        }
-        const { position } = await this.#api.getPlayerProperties(playerid);
-        await this.#api.playlistInsertItems(Math.max(position, -1) + 1, items);
-      },
-      () => started,
-    );
+    return this.#enqueueItems(items, async (playerid) => {
+      const { position } = await this.#api.getPlayerProperties(playerid);
+      await this.#api.playlistInsertItems(Math.max(position, -1) + 1, items);
+    });
   }
 
   /** Inserts after the playing song; starts playback when nothing plays. */
   playNext(tracks: readonly Track[]): Promise<void> {
-    if (tracks.length === 0) return Promise.resolve();
-    try {
-      return this.playNextItems(playableItemsOf(tracks));
-    } catch (error) {
-      return Promise.reject(error);
-    }
+    return this.#enqueueTracks(tracks, (items) => this.playNextItems(items));
   }
 
   /** Appends to the queue; starts playback when nothing plays. */
   appendItems(items: readonly PlayableItem[]): Promise<void> {
+    return this.#enqueueItems(items, async () => {
+      await this.#api.playlistAddItems(items);
+    });
+  }
+
+  /** Appends to the queue; starts playback when nothing plays. */
+  append(tracks: readonly Track[]): Promise<void> {
+    return this.#enqueueTracks(tracks, (items) => this.appendItems(items));
+  }
+
+  #enqueueItems(
+    items: readonly PlayableItem[],
+    whenPlaying: (playerid: number) => Promise<void>,
+  ): Promise<void> {
     if (items.length === 0) return Promise.resolve();
     let started = false;
     return this.#run(
@@ -141,17 +140,19 @@ export class Queue {
           started = true;
           return startItems(this.#api, items);
         }
-        await this.#api.playlistAddItems(items);
+        await whenPlaying(playerid);
       },
       () => started,
     );
   }
 
-  /** Appends to the queue; starts playback when nothing plays. */
-  append(tracks: readonly Track[]): Promise<void> {
+  #enqueueTracks(
+    tracks: readonly Track[],
+    enqueue: (items: readonly PlayableItem[]) => Promise<void>,
+  ): Promise<void> {
     if (tracks.length === 0) return Promise.resolve();
     try {
-      return this.appendItems(playableItemsOf(tracks));
+      return enqueue(playableItemsOf(tracks));
     } catch (error) {
       return Promise.reject(error);
     }
