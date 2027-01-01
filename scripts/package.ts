@@ -23,6 +23,8 @@ for (const required of [
   'playlists.py',
   'stall_guard.py',
   'tags.py',
+  'tag_parsers.py',
+  'tag_scan.py',
 ]) {
   if (!files[`${ADDON_ID}/${required}`]) {
     throw new Error(`dist/${required} missing. Run "pnpm run build" first.`);
