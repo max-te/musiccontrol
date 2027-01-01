@@ -254,6 +254,30 @@ def _discard_bytes(reader: FileReader, length: int) -> int:
     return discarded
 
 
+def _read_bounded(state: _ParseState, length: int) -> bytes | None:
+    if state.bytes_read + length > MAX_HEADER_BYTES:
+        state.truncated = True
+        return None
+    data = _read_exact(state.reader, length)
+    state.bytes_read += len(data)
+    if len(data) < length:
+        state.truncated = True
+        return None
+    return data
+
+
+def _discard_bounded(state: _ParseState, length: int) -> bool:
+    if state.bytes_read + length > MAX_HEADER_BYTES:
+        state.truncated = True
+        return False
+    discarded = _discard_bytes(state.reader, length)
+    state.bytes_read += discarded
+    if discarded < length:
+        state.truncated = True
+        return False
+    return True
+
+
 def _skip_payload(state: _ParseState, pos: int, length: int) -> tuple[bool, int]:
     """Advance past a payload via seek when possible, or bounded reads otherwise."""
     if length > MAX_TAG_SKIP_BYTES or state.skip_used + length > MAX_TAG_SKIP_BYTES:
@@ -266,14 +290,8 @@ def _skip_payload(state: _ParseState, pos: int, length: int) -> tuple[bool, int]
     if _try_seek(state.reader, target, os.SEEK_SET):
         state.skip_used += length
         return True, target
-    if state.bytes_read + length > MAX_HEADER_BYTES:
-        state.truncated = True
+    if not _discard_bounded(state, length):
         return False, pos
-    discarded = _discard_bytes(state.reader, length)
-    state.bytes_read += discarded
-    if discarded < length:
-        state.truncated = True
-        return False, pos + discarded
     return True, target
 
 
@@ -318,6 +336,56 @@ def _normalize_id3_genre(value: str | None) -> str | None:
     return cleaned
 
 
+def _skip_id3v2_ext_header(
+    state: _ParseState,
+    major: int,
+    pos: int,
+    tag_end: int,
+) -> int | None:
+    ext_hdr = _read_exact(state.reader, 4)
+    state.bytes_read += len(ext_hdr)
+    if len(ext_hdr) < 4:
+        state.truncated = True
+        return None
+    ext_size = _decode_synchsafe(ext_hdr) if major == 4 else struct.unpack(">I", ext_hdr)[0]
+    if ext_size is None:
+        state.truncated = True
+        return None
+    skip_ext = max(0, ext_size - 4) if major == 4 else ext_size
+    if pos + 4 + skip_ext > tag_end:
+        state.truncated = True
+        return None
+    ok, next_pos = _skip_payload(state, pos + 4, skip_ext)
+    if not ok:
+        state.truncated = True
+        return None
+    return next_pos
+
+
+def _decode_id3v2_frame_header(
+    state: _ParseState,
+    frame_hdr: bytes,
+    major: int,
+) -> tuple[str, int] | None:
+    if frame_hdr[0] == 0:
+        return None
+    id_len = 3 if major == 2 else 4
+    raw_id = frame_hdr[:id_len]
+    if not all((65 <= b <= 90) or (48 <= b <= 57) for b in raw_id):
+        return None
+    if major == 2:
+        frame_size = int.from_bytes(frame_hdr[3:6], "big")
+    elif major == 3:
+        frame_size = struct.unpack(">I", frame_hdr[4:8])[0]
+    else:
+        decoded_size = _decode_synchsafe(frame_hdr[4:8])
+        if decoded_size is None:
+            state.truncated = True
+            return None
+        frame_size = decoded_size
+    return raw_id.decode("ascii"), frame_size
+
+
 def _parse_id3v2(state: _ParseState, header: bytes) -> None:
     if len(header) < 10:
         state.truncated = True
@@ -338,53 +406,19 @@ def _parse_id3v2(state: _ParseState, header: bytes) -> None:
 
     # Skip extended header when flagged (v2.3 and v2.4).
     if major in (3, 4) and (flags & 0x40):
-        ext_hdr = _read_exact(state.reader, 4)
-        state.bytes_read += len(ext_hdr)
-        if len(ext_hdr) < 4:
-            state.truncated = True
+        next_pos = _skip_id3v2_ext_header(state, major, pos, tag_end)
+        if next_pos is None:
             return
-        ext_size = _decode_synchsafe(ext_hdr) if major == 4 else struct.unpack(">I", ext_hdr)[0]
-        if ext_size is None:
-            state.truncated = True
-            return
-        skip_ext = max(0, ext_size - 4) if major == 4 else ext_size
-        if pos + 4 + skip_ext > tag_end:
-            state.truncated = True
-            return
-        ok, pos = _skip_payload(state, pos + 4, skip_ext)
-        if not ok:
-            state.truncated = True
-            return
+        pos = next_pos
 
     while pos + frame_hdr_len <= tag_end:
-        if state.bytes_read + frame_hdr_len > MAX_HEADER_BYTES:
-            state.truncated = True
+        frame_hdr = _read_bounded(state, frame_hdr_len)
+        if frame_hdr is None:
             break
-        frame_hdr = _read_exact(state.reader, frame_hdr_len)
-        state.bytes_read += len(frame_hdr)
-        if len(frame_hdr) < frame_hdr_len:
-            state.truncated = True
+        decoded = _decode_id3v2_frame_header(state, frame_hdr, major)
+        if decoded is None:
             break
-        if frame_hdr[0] == 0:
-            break
-
-        id_len = 3 if major == 2 else 4
-        raw_id = frame_hdr[:id_len]
-        if not all((65 <= b <= 90) or (48 <= b <= 57) for b in raw_id):
-            break
-        frame_id = raw_id.decode("ascii")
-
-        if major == 2:
-            frame_size = int.from_bytes(frame_hdr[3:6], "big")
-        elif major == 3:
-            frame_size = struct.unpack(">I", frame_hdr[4:8])[0]
-        else:
-            decoded_size = _decode_synchsafe(frame_hdr[4:8])
-            if decoded_size is None:
-                state.truncated = True
-                break
-            frame_size = decoded_size
-
+        frame_id, frame_size = decoded
         pos += frame_hdr_len
         if frame_size == 0:
             continue
@@ -401,30 +435,17 @@ def _parse_id3v2(state: _ParseState, header: bytes) -> None:
             continue
 
         if frame_id in field_map:
-            if state.bytes_read + frame_size > MAX_HEADER_BYTES:
-                state.truncated = True
-                break
-            payload = _read_exact(state.reader, frame_size)
-            state.bytes_read += len(payload)
-            if len(payload) < frame_size:
-                state.truncated = True
+            payload = _read_bounded(state, frame_size)
+            if payload is None:
                 break
             pos += frame_size
             text = _decode_id3_text(payload)
             field = field_map[frame_id]
-            if field == "genre":
-                text = _normalize_id3_genre(text)
-            state.set_field(field, text)
-        else:
-            if state.bytes_read + frame_size > MAX_HEADER_BYTES:
-                state.truncated = True
-                break
-            discarded = _discard_bytes(state.reader, frame_size)
-            state.bytes_read += discarded
-            if discarded < frame_size:
-                state.truncated = True
-                break
+            state.set_field(field, _normalize_id3_genre(text) if field == "genre" else text)
+        elif _discard_bounded(state, frame_size):
             pos += frame_size
+        else:
+            break
 
 
 def _parse_id3v1(state: _ParseState) -> bool:
@@ -487,37 +508,24 @@ def _parse_vorbis_comments(state: _ParseState, data: bytes) -> None:
 def _parse_flac(state: _ParseState) -> None:
     pos = 4
     while True:
-        if state.bytes_read + 4 > MAX_HEADER_BYTES:
-            state.truncated = True
-            break
-        header = _read_exact(state.reader, 4)
-        state.bytes_read += len(header)
-        if len(header) < 4:
-            state.truncated = True
+        header = _read_bounded(state, 4)
+        if header is None:
             break
         is_last = bool(header[0] & 0x80)
         block_type = header[0] & 0x7F
         length = int.from_bytes(header[1:4], "big")
         pos += 4
 
-        if block_type == 6:
-            state.has_artwork = True
-            ok, pos = _skip_payload(state, pos, length)
-            if not ok:
-                break
-        elif block_type == 4:
+        if block_type == 4:
             state.add_format("vorbis")
-            if state.bytes_read + length > MAX_HEADER_BYTES:
-                state.truncated = True
-                break
-            payload = _read_exact(state.reader, length)
-            state.bytes_read += len(payload)
-            if len(payload) < length:
-                state.truncated = True
+            payload = _read_bounded(state, length)
+            if payload is None:
                 break
             pos += length
             _parse_vorbis_comments(state, payload)
         else:
+            if block_type == 6:
+                state.has_artwork = True
             ok, pos = _skip_payload(state, pos, length)
             if not ok:
                 break
@@ -529,16 +537,11 @@ def _parse_flac(state: _ParseState) -> None:
 def _read_mp4_box_header(state: _ParseState, pos: int, limit: int) -> tuple[str, int, int] | None:
     if pos + 8 > limit:
         return None
-    if state.bytes_read + 8 > MAX_HEADER_BYTES:
-        state.truncated = True
-        return None
     if not _try_seek(state.reader, pos, os.SEEK_SET):
         state.truncated = True
         return None
-    header = _read_exact(state.reader, 8)
-    state.bytes_read += len(header)
-    if len(header) < 8:
-        state.truncated = True
+    header = _read_bounded(state, 8)
+    if header is None:
         return None
     box_size = struct.unpack(">I", header[:4])[0]
     name = header[4:8].decode("latin-1")
@@ -547,18 +550,15 @@ def _read_mp4_box_header(state: _ParseState, pos: int, limit: int) -> tuple[str,
         if pos + 16 > limit:
             state.truncated = True
             return None
-        ext = _read_exact(state.reader, 8)
-        state.bytes_read += len(ext)
-        if len(ext) < 8:
-            state.truncated = True
+        ext = _read_bounded(state, 8)
+        if ext is None:
             return None
         box_size = struct.unpack(">Q", ext)[0]
         hdr_size = 16
     elif box_size == 0:
-        if state.file_size > pos:
-            box_size = state.file_size - pos
-        else:
+        if state.file_size <= pos:
             return None
+        box_size = state.file_size - pos
     if box_size < hdr_size:
         state.truncated = True
         return None
@@ -579,6 +579,22 @@ def _extract_mp4_data_atom(payload: bytes) -> tuple[int, bytes] | None:
     return None
 
 
+def _apply_mp4_atom(state: _ParseState, name: str, data_type: int, value_bytes: bytes) -> None:
+    text_field = _MP4_TEXT_ATOM_MAP.get(name)
+    if text_field is not None:
+        encoding = {1: "utf-8", 2: "utf-16-be"}.get(data_type)
+        if encoding is not None:
+            state.set_field(text_field, value_bytes.decode(encoding, errors="replace"))
+        return
+    if len(value_bytes) < 4:
+        return
+    number = struct.unpack_from(">H", value_bytes, 2)[0]
+    if number <= 0:
+        return
+    total = struct.unpack_from(">H", value_bytes, 4)[0] if len(value_bytes) >= 6 else 0
+    state.set_field(_MP4_PAIR_ATOM_MAP[name], f"{number}/{total}" if total > 0 else str(number))
+
+
 def _parse_mp4_ilst(state: _ParseState, start: int, end: int) -> None:
     pos = start
     boxes = 0
@@ -588,35 +604,17 @@ def _parse_mp4_ilst(state: _ParseState, start: int, end: int) -> None:
         if info is None:
             break
         name, payload_start, box_end = info
-        payload_len = box_end - payload_start
         state.add_format("mp4")
         state.add_key(name)
         if name == "covr":
             state.has_artwork = True
         elif name in _MP4_TEXT_ATOM_MAP or name in _MP4_PAIR_ATOM_MAP:
-            if state.bytes_read + payload_len > MAX_HEADER_BYTES:
-                state.truncated = True
-                break
-            payload = _read_exact(state.reader, payload_len)
-            state.bytes_read += len(payload)
-            if len(payload) < payload_len:
-                state.truncated = True
+            payload = _read_bounded(state, box_end - payload_start)
+            if payload is None:
                 break
             data_atom = _extract_mp4_data_atom(payload)
             if data_atom is not None:
-                data_type, value_bytes = data_atom
-                if name in _MP4_TEXT_ATOM_MAP:
-                    if data_type == 1:
-                        state.set_field(_MP4_TEXT_ATOM_MAP[name], value_bytes.decode("utf-8", errors="replace"))
-                    elif data_type == 2:
-                        state.set_field(_MP4_TEXT_ATOM_MAP[name], value_bytes.decode("utf-16-be", errors="replace"))
-                else:
-                    if len(value_bytes) >= 4:
-                        number = struct.unpack_from(">H", value_bytes, 2)[0]
-                        total = struct.unpack_from(">H", value_bytes, 4)[0] if len(value_bytes) >= 6 else 0
-                        if number > 0:
-                            formatted = f"{number}/{total}" if total > 0 else str(number)
-                            state.set_field(_MP4_PAIR_ATOM_MAP[name], formatted)
+                _apply_mp4_atom(state, name, *data_atom)
         pos = box_end
 
 
@@ -649,39 +647,52 @@ def _parse_mp4(state: _ParseState) -> None:
     _parse_mp4_container(state, 0, limit, ())
 
 
+def _read_ogg_page(state: _ParseState) -> tuple[int, bytes, bytes] | None:
+    if state.bytes_read + 27 > MAX_HEADER_BYTES:
+        state.truncated = True
+        return None
+    header = _read_exact(state.reader, 27)
+    state.bytes_read += len(header)
+    if len(header) < 27 or header[:4] != b"OggS":
+        return None
+    lacing = _read_bounded(state, header[26])
+    if lacing is None:
+        return None
+    body = _read_bounded(state, sum(lacing))
+    if body is None:
+        return None
+    return header[5], lacing, body
+
+
+def _apply_ogg_packet(state: _ParseState, packet: bytes) -> bool:
+    if packet.startswith(b"\x01vorbis"):
+        state.container = "ogg"
+        return False
+    if packet.startswith(b"\x03vorbis"):
+        state.container = "ogg"
+        state.add_format("vorbis")
+        _parse_vorbis_comments(state, packet[7:])
+        return True
+    if packet.startswith(b"OpusHead"):
+        state.container = "opus"
+        return False
+    if packet.startswith(b"OpusTags"):
+        state.container = "opus"
+        state.add_format("opus")
+        _parse_vorbis_comments(state, packet[8:])
+        return True
+    return False
+
+
 def _parse_ogg(state: _ParseState) -> None:
     packet_buf = bytearray()
     for _ in range(_MAX_OGG_PAGES):
-        if state.bytes_read + 27 > MAX_HEADER_BYTES:
-            state.truncated = True
+        page = _read_ogg_page(state)
+        if page is None:
             return
-        header = _read_exact(state.reader, 27)
-        state.bytes_read += len(header)
-        if len(header) < 27 or header[:4] != b"OggS":
-            return
-        header_type = header[5]
-        segment_count = header[26]
-        if state.bytes_read + segment_count > MAX_HEADER_BYTES:
-            state.truncated = True
-            return
-        lacing = _read_exact(state.reader, segment_count)
-        state.bytes_read += len(lacing)
-        if len(lacing) < segment_count:
-            state.truncated = True
-            return
-        body_len = sum(lacing)
-        if state.bytes_read + body_len > MAX_HEADER_BYTES:
-            state.truncated = True
-            return
-        body = _read_exact(state.reader, body_len)
-        state.bytes_read += len(body)
-        if len(body) < body_len:
-            state.truncated = True
-            return
-
+        header_type, lacing, body = page
         if not (header_type & 0x01):
             packet_buf.clear()
-
         cursor = 0
         for seg_len in lacing:
             packet_buf.extend(body[cursor : cursor + seg_len])
@@ -689,19 +700,7 @@ def _parse_ogg(state: _ParseState) -> None:
             if seg_len < 255:
                 packet = bytes(packet_buf)
                 packet_buf.clear()
-                if packet.startswith(b"\x01vorbis"):
-                    state.container = "ogg"
-                elif packet.startswith(b"\x03vorbis"):
-                    state.container = "ogg"
-                    state.add_format("vorbis")
-                    _parse_vorbis_comments(state, packet[7:])
-                    return
-                elif packet.startswith(b"OpusHead"):
-                    state.container = "opus"
-                elif packet.startswith(b"OpusTags"):
-                    state.container = "opus"
-                    state.add_format("opus")
-                    _parse_vorbis_comments(state, packet[8:])
+                if _apply_ogg_packet(state, packet):
                     return
 
 
@@ -894,6 +893,20 @@ class _PrefixedReader:
         self._reader.close()
 
 
+def _report_from_state(file_path: str, state: _ParseState, exclusion: str | None) -> dict:
+    return _build_report(
+        file_path,
+        "ok",
+        state.container,
+        state.tag_formats,
+        state.tags,
+        state.present_keys,
+        state.truncated,
+        state.has_artwork,
+        exclusion=exclusion,
+    )
+
+
 def inspect_file(
     path: str,
     open_file: Callable[[str], FileReader],
@@ -924,66 +937,26 @@ def inspect_file(
             state.bytes_read = min(len(head), 10)
             _parse_id3v2(state, head[:10])
             _parse_id3v1(state)
-            return _build_report(
-                path,
-                "ok",
-                state.container,
-                state.tag_formats,
-                state.tags,
-                state.present_keys,
-                state.truncated,
-                state.has_artwork,
-                exclusion=exclusion,
-            )
+            return _report_from_state(path, state, exclusion)
 
         if head.startswith(b"fLaC"):
             source = _PrefixedReader(head[4:], reader) if len(head) > 4 else reader
             state = _ParseState(source, "flac")
             state.bytes_read = 4
             _parse_flac(state)
-            return _build_report(
-                path,
-                "ok",
-                state.container,
-                state.tag_formats,
-                state.tags,
-                state.present_keys,
-                state.truncated,
-                state.has_artwork,
-                exclusion=exclusion,
-            )
+            return _report_from_state(path, state, exclusion)
 
         if len(head) >= 8 and head[4:8] == b"ftyp":
             state = _ParseState(reader, "m4a")
             state.bytes_read = len(head)
             _parse_mp4(state)
-            return _build_report(
-                path,
-                "ok",
-                state.container,
-                state.tag_formats,
-                state.tags,
-                state.present_keys,
-                state.truncated,
-                state.has_artwork,
-                exclusion=exclusion,
-            )
+            return _report_from_state(path, state, exclusion)
 
         if head.startswith(b"OggS"):
             state = _ParseState(_PrefixedReader(head, reader), "ogg")
             state.bytes_read = 0
             _parse_ogg(state)
-            return _build_report(
-                path,
-                "ok",
-                state.container,
-                state.tag_formats,
-                state.tags,
-                state.present_keys,
-                state.truncated,
-                state.has_artwork,
-                exclusion=exclusion,
-            )
+            return _report_from_state(path, state, exclusion)
 
         if len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WAVE":
             return _build_report(path, "unsupported", "wav", exclusion=exclusion)
@@ -993,17 +966,7 @@ def inspect_file(
             state = _ParseState(reader, "mp3")
             found_v1 = _parse_id3v1(state)
             if is_mp3_sync or found_v1:
-                return _build_report(
-                    path,
-                    "ok",
-                    "mp3",
-                    state.tag_formats,
-                    state.tags,
-                    state.present_keys,
-                    state.truncated,
-                    state.has_artwork,
-                    exclusion=exclusion,
-                )
+                return _report_from_state(path, state, exclusion)
 
         return _build_report(path, "unsupported", "unknown", exclusion=exclusion)
     except OSError:
@@ -1068,6 +1031,25 @@ def check_folder(
     return None
 
 
+def _run_tag_handler(
+    argv: list[str],
+    notify: Callable[[dict], None],
+    log: Callable[[str], None],
+    run: Callable[[str], dict | None],
+) -> None:
+    request = argv[0] if argv else ""
+    try:
+        payload = run(request)
+        if payload is None:
+            reply = {"request": request, "ok": False, "error": "invalid_request"}
+        else:
+            reply = {"request": request, "ok": True, **payload}
+    except Exception:
+        log(traceback.format_exc())
+        reply = {"request": request, "ok": False, "error": "failed"}
+    notify(reply)
+
+
 def handle_check_folder(
     argv: list[str],
     notify: Callable[[dict], None],
@@ -1078,11 +1060,9 @@ def handle_check_folder(
     scanned_paths: frozenset[str] | None = None,
 ) -> None:
     """Handle check_folder arguments ([request_id, encoded_folder]) and notify reply."""
-    request = argv[0] if argv else ""
-    try:
+    def run(request: str) -> dict | None:
         if len(argv) != 2 or not request or not argv[1]:
-            notify({"request": request, "ok": False, "error": "invalid_request"})
-            return
+            return None
         folder = unquote(argv[1])
         reason = check_folder(
             folder,
@@ -1090,11 +1070,9 @@ def handle_check_folder(
             exists=exists,
             scanned_paths=scanned_paths,
         )
-        reply = {"request": request, "ok": True, "folder": folder, "reason": reason}
-    except Exception:
-        log(traceback.format_exc())
-        reply = {"request": request, "ok": False, "error": "failed"}
-    notify(reply)
+        return {"folder": folder, "reason": reason}
+
+    _run_tag_handler(argv, notify, log, run)
 
 
 def handle_inspect(
@@ -1108,11 +1086,9 @@ def handle_inspect(
     scanned_paths: frozenset[str] | None = None,
 ) -> None:
     """Handle inspect_tags arguments ([request_id, *encoded_files]) and notify replies."""
-    request = argv[0] if argv else ""
-    try:
+    def run(request: str) -> dict | None:
         if not argv or not request:
-            notify({"request": request, "ok": False, "error": "invalid_request"})
-            return
+            return None
         # Decode once to undo frontend percent-encoding for Kodi's comma-splitting ExecuteAddon.
         files = [unquote(arg) for arg in argv[1:]]
 
@@ -1127,8 +1103,6 @@ def handle_inspect(
             exists=exists,
             scanned_paths=scanned_paths,
         )
-        reply = {"request": request, "ok": True, "results": results}
-    except Exception:
-        log(traceback.format_exc())
-        reply = {"request": request, "ok": False, "error": "failed"}
-    notify(reply)
+        return {"results": results}
+
+    _run_tag_handler(argv, notify, log, run)
